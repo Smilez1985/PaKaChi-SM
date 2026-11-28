@@ -37,7 +37,7 @@ function paintSource(target:HTMLCanvasElement,doc:ImageReferenceDocument,report:
  paintMask(target,report.regionMask,[80,190,140],[18,24,30]);
  const asset=doc.source.asset;if(!asset)return;
  const image=new Image();
- image.onload=()=>{if(target.isConnected){ctx.clearRect(0,0,target.width,target.height);ctx.drawImage(image,0,0,target.width,target.height);ctx.fillStyle='rgba(40,190,130,.22)';ctx.fillRect(0,0,target.width,target.height);ctx.globalCompositeOperation='destination-in';ctx.putImageData((()=>{const mask=ctx.createImageData(target.width,target.height);for(let i=0;i<report.regionMask.length;i++){const a=i*4+3;mask.data[a]=report.regionMask[i]?255:0;}return mask;})(),0,0);ctx.globalCompositeOperation='source-over';}};
+ image.onload=()=>{if(target.isConnected){ctx.clearRect(0,0,target.width,target.height);ctx.drawImage(image,0,0,target.width,target.height);ctx.fillStyle='rgba(40,190,130,.22)';ctx.fillRect(0,0,target.width,target.height);const maskCanvas=document.createElement('canvas');maskCanvas.width=target.width;maskCanvas.height=target.height;const maskContext=maskCanvas.getContext('2d');if(!maskContext)return;const mask=maskContext.createImageData(target.width,target.height);for(let i=0;i<report.regionMask.length;i++)mask.data[i*4+3]=report.regionMask[i]?255:0;maskContext.putImageData(mask,0,0);ctx.globalCompositeOperation='destination-in';ctx.drawImage(maskCanvas,0,0);ctx.globalCompositeOperation='source-over';}};
  image.src='data:'+asset.mediaType+';base64,'+asset.data;
 }
 
