@@ -1,3 +1,9 @@
+## Ergänzung 2026-11-28 – Silhouettenpanel-Browserprüfung
+
+Die Cluster-Landmark-CI wurde um `tests/cluster-form-silhouette.test.ts`, `tests/cluster-form-silhouette-session.test.ts` und `tests/e2e/cluster-form-silhouette-panel.spec.ts` erweitert. Die neue Browserprüfung lädt das echte Panelmodul, wählt Avatar/Form/Ansicht, stellt sicher, dass nur bestätigte Nicht-Helper-Regionen angeboten werden, übernimmt die passende Pose-/Koordinatenrahmen-ID und prüft die drei gerenderten Vergleichsansichten. Die Root-Frame-Regression prüft zusätzlich die Projektion eines im Scene-World-Raum verschobenen Meshes in den Modell-Root-Rahmen.
+
+**CI auf Commit `b31c4a34f1f0e8a757d72e6453e96fa5c25b1d7a`:** [Cluster-Landmark-Workflow #46185089839](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46185089839) vollständig **success** – 144/144 gezielte Tests, 6/6 Chromium-E2E, Dependency-Audit und TypeScript erfolgreich.
+
 ## Zwischenprüfung 2026-11-28 – Studio-Integration des 2D-/3D-Silhouettenvergleichs
 
 **Implementierung auf `develop`:** `src/cluster-form-silhouette-panel.ts` stellt die Auswahloberfläche und die Ergebnisvisualisierung bereit; `src/studio-editor.ts` bindet sie an das aktive Modell und die bestehende Bildreferenz. Ausgewählt werden Avatar, Form, Ansicht, bestätigte Nicht-Helper-Region, Pose, Zielmodell-Form und Koordinatenrahmen. Nur die exakte Kamerakalibrierung zum unveränderten Quellbildhash sowie zur ausgewählten Avatar-/Form-/Ansichts-/Pose-Kombination ist zulässig. Die explizite Bestätigung der Bildreferenz-/Zielmodell-Formzuordnung bleibt erforderlich.
