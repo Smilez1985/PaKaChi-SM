@@ -29,6 +29,12 @@ on:
       - 'tests/image-reference-crop.test.ts'
       - 'tests/generation-panel.test.ts'
       - 'tests/e2e/image-reference-crop.spec.ts'
+      - 'src/cluster-form-silhouette.ts'
+      - 'src/cluster-form-silhouette-session.ts'
+      - 'src/cluster-form-silhouette-panel.ts'
+      - 'tests/cluster-form-silhouette.test.ts'
+      - 'tests/cluster-form-silhouette-session.test.ts'
+      - 'tests/e2e/cluster-form-silhouette-panel.spec.ts'
       - 'playwright.config.ts'
       - 'tsconfig.json'
       - 'package.json'
@@ -60,6 +66,8 @@ jobs:
         run: node --test tests/studio-landmark-projection.test.ts tests/image-reference-cluster-pipeline.test.ts
       - name: Test source-region crop planning
         run: node --test tests/image-reference-crop.test.ts
+      - name: Test calibrated 2D-to-3D silhouette comparison
+        run: node --test tests/cluster-form-silhouette.test.ts tests/cluster-form-silhouette-session.test.ts
       - name: Test generation panel gating
         run: node --test tests/generation-panel.test.ts
       - name: Test generation HTTP transport and provenance sidecar
