@@ -178,7 +178,7 @@ export function compareClusterFormSilhouette(input: ClusterSilhouetteComparisonI
         if(!Number.isSafeInteger(vertexIndex)||vertexIndex<0||vertexIndex>=position.count)
           throw new Error('Silhouette triangle index is outside source geometry.');
         const world=new Vector3(position.getX(vertexIndex),position.getY(vertexIndex),position.getZ(vertexIndex)).applyMatrix4(meshToWorld);
-        const point=world.applyMatrix4(worldToCamera);
+        const point=world.applyMatrix4(worldToCoordinateFrame).applyMatrix4(worldToCamera);
         return {x:point.x,y:point.y,z:point.z};
       });
       const clipped=clipNearPlane(vertices,near);
