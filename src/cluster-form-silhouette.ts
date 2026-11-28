@@ -20,6 +20,8 @@ export interface ClusterSilhouetteComparisonInput {
   bindings: readonly ClusterMeshBinding[];
   camera: ClusterSilhouetteCamera;
   meshCoordinateFrameId: string;
+  /** Converts scene-world mesh transforms into the explicitly shared model-root frame. */
+  worldToCoordinateFrame?: readonly number[];
   imageWidth: number;
   imageHeight: number;
   /** Confirmed source-image region in pixel coordinates. */
@@ -156,6 +158,11 @@ export function compareClusterFormSilhouette(input: ClusterSilhouetteComparisonI
   const depth=new Float32Array(imageWidth*imageHeight);
   const cameraWorld=new Matrix4().fromArray([...camera.cameraToWorld]);
   const worldToCamera=cameraWorld.clone().invert();
+  const worldToCoordinateFrame=new Matrix4().fromArray([...(input.worldToCoordinateFrame??new Matrix4().toArray())]);
+  if(!worldToCoordinateFrame.elements.every(finite)||Math.abs(worldToCoordinateFrame.determinant())<1e-12||
+     Math.abs(worldToCoordinateFrame.elements[3]!)>1e-8||Math.abs(worldToCoordinateFrame.elements[7]!)>1e-8||
+     Math.abs(worldToCoordinateFrame.elements[11]!)>1e-8||Math.abs(worldToCoordinateFrame.elements[15]!-1)>1e-8)
+    throw new Error('Silhouette mesh-to-coordinate-frame transform must be a finite invertible affine matrix.');
   for(const source of manifest.meshes){
     const binding=byId.get(source.id)!;
     const geometry=binding.geometry,position=geometry.getAttribute('position');
