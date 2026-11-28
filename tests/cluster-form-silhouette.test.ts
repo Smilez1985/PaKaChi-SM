@@ -63,6 +63,7 @@ test('supports polygon holes and rejects malformed source regions',()=>{
 });
 
 test('projects scene-world mesh transforms into the shared model-root coordinate frame',()=>{
+ const cameraToWorld=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
  const f=fixture();f.mesh.position.x=5;f.mesh.updateMatrixWorld(true);
  const worldToCoordinateFrame=[1,0,0,0,0,1,0,0,0,0,1,0,-5,0,0,1];
  const report=compareClusterFormSilhouette({
