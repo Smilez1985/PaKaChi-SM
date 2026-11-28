@@ -11,7 +11,7 @@ function field(labelText:string,id:string,parent:HTMLElement):HTMLSelectElement{
  label.append(select);parent.append(label);return select;
 }
 function canvas(title:string,width:number,height:number):{wrap:HTMLElement;canvas:HTMLCanvasElement}{
- const wrap=document.createElement('div');wrap.className='cluster-silhouette-result';
+ const wrap=document.createElement('div');wrap.className='cluster-silhouette-result';wrap.style.minWidth='0';
  const heading=document.createElement('strong');heading.textContent=title;wrap.append(heading);
  const image=document.createElement('canvas');image.width=width;image.height=height;image.style.width='100%';image.style.height='auto';image.style.imageRendering='pixelated';image.setAttribute('aria-label',title);
  wrap.append(image);return {wrap,canvas:image};
@@ -84,7 +84,7 @@ export function mountClusterFormSilhouettePanel(container:HTMLElement,documentRe
   if(selected){pose.value=selected.poseId;if(!frame.value)frame.value=selected.coordinateFrameId??'';}
  };
  avatar.addEventListener('change',refreshForms);form.addEventListener('change',refreshViews);view.addEventListener('change',refreshRegions);
- pose.addEventListener('change',refreshPoses);
+ pose.addEventListener('change',()=>{const selected=(documentRef.cameraCalibrations??[]).find(camera=>camera.avatarId===avatar.value&&camera.formId===form.value&&camera.viewId===view.value&&camera.poseId===pose.value&&camera.sourceImageSha256.toLowerCase()===documentRef.source.sha256.toLowerCase());if(selected)frame.value=selected.coordinateFrameId??'';});
  refreshForms();
  button.addEventListener('click',()=>{void(async()=>{
   if(button.disabled)return;button.disabled=true;results.replaceChildren();status.textContent='Meshinventar und Kalibrierung prüfen …';
@@ -94,7 +94,7 @@ export function mountClusterFormSilhouettePanel(container:HTMLElement,documentRe
    if(!container.isConnected)return;
    status.textContent='Vergleich abgeschlossen · IoU '+(report.intersectionOverUnion*100).toFixed(2)+' % · Präzision '+(report.precision*100).toFixed(2)+' % · Trefferquote '+(report.recall*100).toFixed(2)+' %';
    const stats=document.createElement('p');stats.textContent='Referenzpixel: '+report.regionPixelCount+' · Modellpixel: '+report.modelPixelCount+' · Schnittmenge: '+report.intersectionPixelCount+' · Falsch positiv: '+report.falsePositivePixelCount+' · Falsch negativ: '+report.falseNegativePixelCount;results.append(stats);
-   const grid=document.createElement('div');grid.className='cluster-silhouette-grid';
+   const grid=document.createElement('div');grid.className='cluster-silhouette-grid';grid.style.display='grid';grid.style.gridTemplateColumns='repeat(auto-fit,minmax(180px,1fr))';grid.style.gap='12px';
    const source=canvas('Bestätigte 2D-Region',report.imageWidth,report.imageHeight),model=canvas('Projizierte 3D-Silhouette',report.imageWidth,report.imageHeight),overlay=canvas('Abweichungskarte',report.imageWidth,report.imageHeight);
    paintSource(source.canvas,documentRef,report);paintMask(model.canvas,report.modelMask,[50,205,160]);paintOverlay(overlay.canvas,report);
    grid.append(source.wrap,model.wrap,overlay.wrap);results.append(grid);
