@@ -673,7 +673,8 @@ export class StudioEditor {
       const inventory=collectClusterMeshInventory(this.rig.root,manifest.sourceAssetSha256);
       const bindings=resolveClusterMeshBindings(this.rig.root,inventory);
       this.rig.root.updateWorldMatrix(true,true);
-      return compareSelectedClusterFormSilhouette({document:doc,selection,manifest,bindings});
+      const worldToCoordinateFrame=this.rig.root.matrixWorld.clone().invert().toArray();
+      return compareSelectedClusterFormSilhouette({document:doc,selection,manifest,bindings,worldToCoordinateFrame});
     });
   }
 
