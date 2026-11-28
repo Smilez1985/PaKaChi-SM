@@ -25,6 +25,7 @@ export function compareSelectedClusterFormSilhouette(input: {
   selection: ClusterFormSilhouetteSelection;
   manifest: ClusterManifest;
   bindings: readonly ClusterMeshBinding[];
+  worldToCoordinateFrame?: readonly number[];
 }): ClusterSilhouetteComparisonReport {
   const {document,selection,manifest,bindings}=input;
   const issues=validateImageReferenceDocument(document);
@@ -59,6 +60,7 @@ export function compareSelectedClusterFormSilhouette(input: {
     manifest,bindings,
     camera:{coordinateFrameId:camera.coordinateFrameId,fx:camera.fx,fy:camera.fy,cx:camera.cx,cy:camera.cy,cameraToWorld:camera.cameraToWorld},
     meshCoordinateFrameId:selection.meshCoordinateFrameId,
+    worldToCoordinateFrame:input.worldToCoordinateFrame,
     imageWidth:document.source.width,imageHeight:document.source.height,
     region:region.geometry,
   });
