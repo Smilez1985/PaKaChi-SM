@@ -1,3 +1,17 @@
+## Zwischenprüfung 2026-11-28 – Studio-Integration des 2D-/3D-Silhouettenvergleichs
+
+**Implementierung auf `develop`:** `src/cluster-form-silhouette-panel.ts` stellt die Auswahloberfläche und die Ergebnisvisualisierung bereit; `src/studio-editor.ts` bindet sie an das aktive Modell und die bestehende Bildreferenz. Ausgewählt werden Avatar, Form, Ansicht, bestätigte Nicht-Helper-Region, Pose, Zielmodell-Form und Koordinatenrahmen. Nur die exakte Kamerakalibrierung zum unveränderten Quellbildhash sowie zur ausgewählten Avatar-/Form-/Ansichts-/Pose-Kombination ist zulässig. Die explizite Bestätigung der Bildreferenz-/Zielmodell-Formzuordnung bleibt erforderlich.
+
+**Koordinatenrahmen:** Die Meshes liegen im Scene-World-Raum. Da die Kalibrierung im Modell-Root-Rahmen angegeben wird, übergibt das Studio die inverse Root-Weltmatrix an den Silhouettenkern. Dieser transformiert jeden projizierten Meshpunkt zuerst in den gemeinsamen Modell-Root-Rahmen und danach in den Kamerarahmen. Eine neue Regression verschiebt das Mesh im Scene-World-Raum und bestätigt, dass die Silhouette nach Root-Transformation pixelgenau deckungsgleich bleibt.
+
+**Anzeige:** Drei Ansichten zeigen die bestätigte 2D-Region, die projizierte 3D-Silhouette und die Abweichungskarte. Grün markiert Überdeckung, Rot Modellpixel außerhalb der Referenz, Blau Referenzpixel ohne Modellabdeckung. Zusätzlich werden IoU, Precision, Recall sowie Referenz-/Modell-/Schnittmengen- und Fehlerpixel angezeigt. Die Quellbilddarstellung wird – sofern das Bildasset in der Referenzdatei eingebettet ist – auf die bestätigte Region maskiert.
+
+**Sicherheits- und Qualitätsgrenze:** Der Vergleich ist read-only. Er verändert weder Meshes, Manifeste, Zuordnungen noch Bildreferenzen und übernimmt keine Korrektur automatisch. Die Kennzahlen beurteilen nur die Silhouette; Fell, Gesicht, Pfoten, Farben, Materialien und anatomische Plausibilität benötigen weitere Prüfungen. Die Original-PaKaChi-Abnahme ist weiterhin offen.
+
+**CI auf Commit `3b23b90a89bcae50ea5e22adc73a45a9a4396f70`:** [Cluster-Landmark-Workflow #46184773012](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46184773012) vollständig **success**: Dependency-Audit erfolgreich, Cluster-/Landmark-Regressionen erfolgreich, Chromium-Browserprüfungen 5/5 bestanden, TypeScript `npx tsc --noEmit` erfolgreich.
+
+**Nächster Schritt:** Den Vergleich mit den tatsächlichen Original-PaKaChi-Bildreferenzen und realen Kamera-/Modellkalibrierungen durchführen, Abweichungen für Tier- und Arbeitsform dokumentieren und erst danach gezielt die Korrekturwerkzeuge anbinden. Kein Main-Meilenstein ohne visuelle Abnahme.
+
 ## Zwischenprüfung 2026-11-28 – Auswahlbindung für den Silhouettenvergleich
 
 **Implementierung auf `develop`:** `src/cluster-form-silhouette-session.ts` verbindet den read-only Pixelvergleich mit dem bestehenden `ImageReferenceDocument`. Der Aufruf verlangt explizite Avatar-, Form-, Ansicht-, Regions-, Pose-, Zielform- und Modell-Koordinatenrahmen-IDs. Die Region muss `confirmed`, darf kein `helper` sein und muss in der ausgewählten Ansicht liegen, die wiederum der gewählten Form und dem Avatar zugeordnet ist. Die Kamera wird ausschließlich über die exakte Kombination aus Quellbildhash, Avatar, Form, Pose und Ansicht aufgelöst; Mehrdeutigkeit oder fehlende Kalibrierung blockieren. Zielmanifest und Kamerarahmen müssen übereinstimmen.
