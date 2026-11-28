@@ -61,3 +61,14 @@ test('supports polygon holes and rejects malformed source regions',()=>{
  assert.ok(report.regionPixelCount>report.modelPixelCount);
  assert.throws(()=>compareClusterFormSilhouette({manifest:f.manifest,bindings:[f.binding],camera,meshCoordinateFrameId:frame,imageWidth:16,imageHeight:16,region:{type:'rectangle',x:15,y:0,width:2,height:2}}),/rectangle/i);
 });
+
+test('projects scene-world mesh transforms into the shared model-root coordinate frame',()=>{
+ const f=fixture();f.mesh.position.x=5;f.mesh.updateMatrixWorld(true);
+ const worldToCoordinateFrame=[1,0,0,0,0,1,0,0,0,0,1,0,-5,0,0,1];
+ const report=compareClusterFormSilhouette({
+  manifest:f.manifest,bindings:[f.binding],camera:{coordinateFrameId:frame,fx:.25,fy:.25,cx:.5,cy:.5,cameraToWorld},
+  meshCoordinateFrameId:frame,worldToCoordinateFrame,imageWidth:16,imageHeight:16,
+  region:{type:'polygon',points:[{x:6,y:10},{x:10,y:10},{x:8,y:6}]},
+ });
+ assert.equal(report.intersectionOverUnion,1);
+});
