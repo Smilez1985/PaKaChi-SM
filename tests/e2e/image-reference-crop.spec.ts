@@ -42,7 +42,7 @@ test('camera calibration records the explicit shared model coordinate frame',asy
  await mountEditor(page);
  await page.getByLabel('Camera calibration key').fill('Neutral:Front-01');
  await page.getByLabel('Shared coordinate frame ID').fill('pakachi:root.v1');
- for(const [label,value] of [['fx','1'],['fy','1'],['cx (0–1)','0.5'],['cy (0–1)','0.5'],['Position X','-1'],['Position Y','0'],['Position Z','0'],['Rotation X°','0'],['Rotation Y°','0'],['Rotation Z°','0']] as const){
+ for(const [label,value] of [['fx (norm. Bildbreite)','1'],['fy (norm. Bildhöhe)','1'],['cx (0–1)','0.5'],['cy (0–1)','0.5'],['Position X (Modell-Welteinheiten)','-1'],['Position Y (Modell-Welteinheiten)','0'],['Position Z (Modell-Welteinheiten)','0'],['Rotation X°','0'],['Rotation Y°','0'],['Rotation Z°','0']] as const){
   await page.getByLabel(label).fill(value);
  }
  await page.getByRole('button',{name:'Save calibration'}).click();
