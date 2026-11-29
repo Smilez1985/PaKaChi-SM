@@ -108,3 +108,19 @@ test('reports read-only triangulation quality, low view coverage and missing obs
  assert.equal(missing.items[0]!.status,'missing-observations');
 });
 
+
+test('accepts qualified stable IDs consistently with image-reference documents',()=>{
+ const doc=fixture();
+ doc.avatars[0]!.id='PaKaChi:Avatar.v1';
+ doc.forms[0]!.id='Animal.Form-01';
+ doc.avatars[0]!.formIds=['Animal.Form-01'];
+ doc.landmarks=doc.landmarks!.map(item=>({...item,poseId:'Neutral.Front-01',partId:'Head:Primary'}));
+ doc.cameraCalibrations=doc.cameraCalibrations!.map(item=>({...item,avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01',coordinateFrameId:'PaKaChi:Root.v1'}));
+ const observations=createCalibratedLandmarkObservations(doc,{avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01',radiusWorld:.12});
+ assert.equal(observations.length,2);
+ assert.equal(observations[0]!.camera.coordinateFrameId,'PaKaChi:Root.v1');
+ const coverage=createLandmarkCalibrationCoverageReport(doc,{avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01',radiusWorld:.12});
+ assert.equal(coverage.landmarksWithMultiViewCalibration,1);
+ const quality=createLandmarkTriangulationQualityReport(doc,{avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01'});
+ assert.equal(quality.readyCount,1);
+});
