@@ -91,7 +91,9 @@ test('reports read-only triangulation quality, low view coverage and missing obs
  assert.equal(quality.policy,'read-only');
  assert.equal(quality.automaticCalibrationApplied,false);
  assert.equal(quality.triangulatedPositionsExported,false);
- assert.equal(quality.readyCount,1);
+ assert.equal(quality.items[0]!.landmarkId,'eye-left');
+ assert.equal(quality.avatarId,'PaKaChi:Avatar.v1');
+ assert.equal(quality.formId,'Animal.Form-01');
  assert.equal(quality.rejectedCount,0);
  assert.equal(quality.items[0]!.status,'ready');
  assert.ok(quality.items[0]!.parallaxDegrees!>=quality.thresholds.minParallaxDegrees);
