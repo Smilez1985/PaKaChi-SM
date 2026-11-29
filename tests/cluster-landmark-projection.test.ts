@@ -111,3 +111,17 @@ test('rejects multi-view landmarks whose camera transforms declare different coo
   assert.match(report.rejected[0]!.reason,/do not share one explicit coordinate frame/);
 });
 
+
+test('accepts qualified uppercase, dotted and colon-delimited semantic and camera IDs',()=>{
+ const point=new Vector3(0.2,0.1,4);
+ const a={...camera('Front.View-01',new Vector3(-1,0,0),point),coordinateFrameId:'PaKaChi:Root.v1'};
+ const b={...camera('Side.View-01',new Vector3(1,0,0),point),coordinateFrameId:'PaKaChi:Root.v1'};
+ const make=(calibration:LandmarkCameraCalibration):Landmark2DObservation=>({
+  ...observation('Eye:Left.v1','Head:Primary',point,calibration),
+  avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01',surfaceLayerId:'Fur:Base.v1',
+ });
+ const report=triangulateLandmarkSeeds([make(a),make(b)],new Matrix4().toArray());
+ assert.equal(report.rejected.length,0);
+ assert.equal(report.seeds.length,1);
+ assert.equal(report.seeds[0]!.landmarkId,'Eye:Left.v1');
+});
