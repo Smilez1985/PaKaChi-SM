@@ -113,7 +113,7 @@ export function mountImageReferenceEditor(host:HTMLElement,source:File,language:
   const saveCamera=document.createElement('button');saveCamera.type='button';saveCamera.textContent=t('Kalibrierung speichern','Save calibration');saveCamera.disabled=!availableEntries.length;saveCamera.onclick=async()=>{try{
    const entry=availableEntries.find(item=>item.region.id===cameraRegion.value);if(!entry)throw new Error('camera-region-not-selected');
    const poseId=cameraPose.value.trim();if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(poseId))throw new Error('invalid-camera-pose-id');
-   const coordinateFrameId=cameraFrame.value.trim();if(!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(coordinateFrameId))throw new Error('invalid-camera-coordinate-frame-id');
+   const coordinateFrameId=cameraFrame.value.trim();if(!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(coordinateFrameId))throw new Error('invalid-camera-coordinate-frame-id');
    const values=Object.fromEntries([...cameraInputs].map(([key,input])=>[key,input.valueAsNumber])) as Record<string,number>;
    if(!Object.values(values).every(Number.isFinite)||values.fx!<=0||values.fy!<=0||values.cx!<0||values.cx!>1||values.cy!<0||values.cy!>1)throw new Error('invalid-camera-intrinsics-or-pose');
    const priorAvatar=original?.avatars.find(item=>item.label===entry.avatar),avatarId=priorAvatar?.id??'avatar-'+entry.avatar.toLowerCase().replace(/[^a-z0-9]+/g,'-');
@@ -134,7 +134,7 @@ export function mountImageReferenceEditor(host:HTMLElement,source:File,language:
   checkCoverage.onclick=async()=>{
    coverageResults.replaceChildren();
    try{
-    const poseId=cameraPose.value.trim();if(!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(poseId))throw new Error('invalid-coverage-pose-id');
+    const poseId=cameraPose.value.trim();if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(poseId))throw new Error('invalid-coverage-pose-id');
     const doc=await documentFor(),regionId=cameraRegion.value;
     const view=doc.views.find(item=>item.regionIds.includes(regionId));
     const form=view&&doc.forms.find(item=>item.viewIds.includes(view.id));
