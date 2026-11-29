@@ -1,3 +1,7 @@
+## 2026-11-30 – Paarbericht für Tier-/Arbeitsform-Kalibrierungsqualität
+
+Neu: `createClusterFormCalibrationPairReport()` verbindet zwei getrennte Bildreferenz-Dokumente zu einem atomaren Qualitätsbericht. Die Slotzuordnung `animal`/`humanoid` und die gemeinsame Avatar-ID werden vor der Berechnung validiert. Gültige, aber unvollständige Kalibrierung bleibt als `missing-observations` sichtbar; ein ungültiges Dokument blockiert den gesamten Bericht. Es werden weder 3D-Punkte exportiert noch Modell-/Referenzdaten verändert. Regressionen prüfen vollständiges Paar, fehlende Kalibrierung, vertauschte Slots, abweichende Avatar-ID und ungültige zweite Quelle. CI-Lauf [#46326194962](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46326194962) läuft.
+
 ## 2026-11-30 – Atomarer Tier-/Arbeitsform-Silhouettenvergleich
 
 Cluster-Landmark-CI [#46222267948](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46222267948) auf Commit `8ec38558fab87e4126aa05e42ac32b13caa1ef79` vollständig **success**: 147/147 Node-Regressionen, Chromium 6/6 Browser-E2E, TypeScript erfolgreich und Dependency-Audit ohne Schwachstellen. Der Lauf enthält `cluster-form-silhouette-pair.test.ts` und die Studio-Silhouettenpanel-E2E. Damit ist der atomare Zwei-Form-Kern getestet; eine gemeinsame Studio-Bedienoberfläche für den tatsächlichen Vergleich beider geladenen Originalmodelle ist davon ausdrücklich noch nicht abgedeckt.
