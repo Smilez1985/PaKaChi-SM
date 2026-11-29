@@ -40,7 +40,7 @@ test('selected polygon crop has a transparent interior hole and opaque exterior'
 
 test('camera calibration records the explicit shared model coordinate frame',async({page})=>{
  await mountEditor(page);
- await page.getByLabel('Camera calibration key').fill('Neutral.Front-01');
+ await page.getByLabel('Camera calibration key').fill('Neutral:Front-01');
  await page.getByLabel('Shared coordinate frame ID').fill('pakachi:root.v1');
  for(const [label,value] of [['fx','1'],['fy','1'],['cx (0–1)','0.5'],['cy (0–1)','0.5'],['Position X','-1'],['Position Y','0'],['Position Z','0'],['Rotation X°','0'],['Rotation Y°','0'],['Rotation Z°','0']] as const){
   await page.getByLabel(label).fill(value);
@@ -48,10 +48,12 @@ test('camera calibration records the explicit shared model coordinate frame',asy
  await page.getByRole('button',{name:'Save calibration'}).click();
  const calibration=await page.evaluate(async()=> (await (window as any).__imageReferenceEditor.reference()).cameraCalibrations[0]);
  expect(calibration.coordinateFrameId).toBe('pakachi:root.v1');
- expect(calibration.poseId).toBe('Neutral.Front-01');
- await page.getByLabel('Camera calibration key').fill('Neutral.Front-01');
+ expect(calibration.poseId).toBe('Neutral:Front-01');
+ await page.getByLabel('Camera calibration key').fill('Neutral:Front-01');
  await page.getByRole('button',{name:'Check landmark calibration coverage'}).click();
  await expect(page.locator('fieldset').filter({has:page.getByRole('button',{name:'Check landmark calibration coverage'})})).not.toContainText('invalid-coverage-pose-id');
+ await page.getByRole('button',{name:'Check triangulation quality'}).click();
+ await expect(page.locator('fieldset').filter({has:page.getByRole('button',{name:'Check triangulation quality'})})).not.toContainText('invalid-triangulation-pose-id');
  expect(calibration.formId).toBe('form-1');
  expect(calibration.viewId).toBe('view-1');
 });
