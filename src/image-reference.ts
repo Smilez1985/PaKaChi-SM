@@ -67,6 +67,40 @@ export interface ImageReferenceRelation {
  targetRegionId:string;
 }
 
+export interface ImageReferencePixelIntrinsics {
+  fxPx: number;
+  fyPx: number;
+  cxPx: number;
+  cyPx: number;
+  imageWidth: number;
+  imageHeight: number;
+}
+
+export interface NormalizedImageReferenceIntrinsics {
+  fx: number;
+  fy: number;
+  cx: number;
+  cy: number;
+}
+
+/** Convert measured source-image pixel intrinsics to the normalized image convention. */
+export function normalizeImageReferencePixelIntrinsics(
+  input: ImageReferencePixelIntrinsics,
+): NormalizedImageReferenceIntrinsics {
+  const { fxPx, fyPx, cxPx, cyPx, imageWidth, imageHeight } = input;
+  if (![fxPx, fyPx, cxPx, cyPx, imageWidth, imageHeight].every(Number.isFinite) ||
+      imageWidth <= 0 || imageHeight <= 0 || fxPx <= 0 || fyPx <= 0 ||
+      cxPx < 0 || cxPx > imageWidth || cyPx < 0 || cyPx > imageHeight) {
+    throw new Error('invalid-image-reference-pixel-intrinsics');
+  }
+  return {
+    fx: fxPx / imageWidth,
+    fy: fyPx / imageHeight,
+    cx: cxPx / imageWidth,
+    cy: cyPx / imageHeight,
+  };
+}
+
 export interface ImageReferenceCameraCalibration {
   id: string;
   sourceImageSha256: string;
