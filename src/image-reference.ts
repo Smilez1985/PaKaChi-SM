@@ -371,7 +371,7 @@ export function validateImageReferenceDocument(value:ImageReferenceDocument):Ima
     for(const [i,calibration] of calibrations.entries()){
       const p=`cameraCalibrations[${i}]`;
       addId(calibration.id,p+'.id');
-      const semanticId=/^[a-z0-9][a-z0-9_-]{0,127}$/;
+      const semanticId=idPattern;
       if(!hashPattern.test(calibration.sourceImageSha256)||calibration.sourceImageSha256!==source.sha256)issues.push({path:p+'.sourceImageSha256',message:'Kamerakalibrierung muss an den unveränderten Hash des aktuellen Quellbildes gebunden sein.'});
       for(const [field,id] of [['avatarId',calibration.avatarId],['formId',calibration.formId],['poseId',calibration.poseId],['viewId',calibration.viewId]] as const)if(typeof id!=='string'||!semanticId.test(id))issues.push({path:p+'.'+field,message:'Kamerakalibrierung benötigt gültige Avatar-, Form-, Pose- und Ansichts-IDs.'});
       if(calibration.coordinateFrameId!==undefined&&(typeof calibration.coordinateFrameId!=='string'||!semanticId.test(calibration.coordinateFrameId)))issues.push({path:p+'.coordinateFrameId',message:'Koordinatenrahmen-ID muss eine explizite gültige ID sein.'});
@@ -392,7 +392,7 @@ export function validateImageReferenceDocument(value:ImageReferenceDocument):Ima
     const p=`landmarks[${i}]`;
     addId(landmark.id,p+'.id');
     if(!regions.has(landmark.regionId))issues.push({path:p+'.regionId',message:'Landmarke verweist auf eine unbekannte Bildregion.'});
-    const semanticId=/^[a-z0-9][a-z0-9_-]{0,127}$/;
+    const semanticId=idPattern;
     if(landmark.correspondenceId!==undefined&&(typeof landmark.correspondenceId!=='string'||!semanticId.test(landmark.correspondenceId)))issues.push({path:p+'.correspondenceId',message:'Ansichtsübergreifende Landmarken-ID ist ungültig.'});
     if(typeof landmark.partId!=='string'||!semanticId.test(landmark.partId))issues.push({path:p+'.partId',message:'Anatomische Part-ID ist ungültig.'});
     if(landmark.surfaceLayerId!=null&&(typeof landmark.surfaceLayerId!=='string'||!semanticId.test(landmark.surfaceLayerId)))issues.push({path:p+'.surfaceLayerId',message:'Oberflächen-Layer-ID ist ungültig.'});
