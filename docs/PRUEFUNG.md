@@ -2,7 +2,7 @@
 
 `normalizeImageReferencePixelIntrinsics()` kapselt die Konvertierung von Quellpixeln in normierte Kameraintrinsiken unabhängig von der UI. Die Bildbreite normiert fx/cx, die Bildhöhe fy/cy. Die Funktion verwirft nicht positive Bilddimensionen, nicht positive Brennweiten, Hauptpunkte außerhalb der Quellbildgrenzen sowie NaN/Infinity. Unit-Regressionen verwenden sowohl quadratische als auch nichtquadratische Bilddimensionen und prüfen alle Ablehnungsfälle. Der Editor ruft ausschließlich diese Kernfunktion auf; bei Fehlern bleiben die vorhandenen normierten Eingabefelder unverändert.
 
-**CI:** Für die Quellcode-/Unit-Test-Extraktion steht die Image-Reference-CI noch aus.
+**CI:** Image-Reference-CI [#46318675295](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46318675295) auf Commit `15edef33aa81b112690dbe7daf30abd0494f3a7f` vollständig **success**: 125/125 gezielte Node-Regressionen, Chromium 23/23, TypeScript erfolgreich und Dependency-Audit ohne Schwachstellen.
 
 ## 2026-11-29 – Eingabekonvention der Kamerakalibrierung
 
