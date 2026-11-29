@@ -1,3 +1,7 @@
+## 2026-11-30 – Atomarer Tier-/Arbeitsform-Silhouettenvergleich
+
+Cluster-Landmark-CI [#46222267948](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46222267948) auf Commit `8ec38558fab87e4126aa05e42ac32b13caa1ef79` vollständig **success**: 147/147 Node-Regressionen, Chromium 6/6 Browser-E2E, TypeScript erfolgreich und Dependency-Audit ohne Schwachstellen. Der Lauf enthält `cluster-form-silhouette-pair.test.ts` und die Studio-Silhouettenpanel-E2E. Damit ist der atomare Zwei-Form-Kern getestet; eine gemeinsame Studio-Bedienoberfläche für den tatsächlichen Vergleich beider geladenen Originalmodelle ist davon ausdrücklich noch nicht abgedeckt.
+
 ## 2026-11-29 – Pixelintrinsiken als geprüfter Kernbaustein
 
 `normalizeImageReferencePixelIntrinsics()` kapselt die Konvertierung von Quellpixeln in normierte Kameraintrinsiken unabhängig von der UI. Die Bildbreite normiert fx/cx, die Bildhöhe fy/cy. Die Funktion verwirft nicht positive Bilddimensionen, nicht positive Brennweiten, Hauptpunkte außerhalb der Quellbildgrenzen sowie NaN/Infinity. Unit-Regressionen verwenden sowohl quadratische als auch nichtquadratische Bilddimensionen und prüfen alle Ablehnungsfälle. Der Editor ruft ausschließlich diese Kernfunktion auf; bei Fehlern bleiben die vorhandenen normierten Eingabefelder unverändert.
