@@ -268,7 +268,7 @@ test('stores and validates explicit source-pixel 2D landmarks with stable semant
  assert.ok(validateImageReferenceDocument(dangling).some(issue=>issue.path==='landmarks[0].regionId'));
  const duplicate=structuredClone(d);duplicate.landmarks![0]!.id='r-animal-front';
  assert.ok(validateImageReferenceDocument(duplicate).some(issue=>issue.path==='landmarks[0].id'));
- const invalidSemantic=structuredClone(d);invalidSemantic.landmarks![0]!.partId='Head';
+ const invalidSemantic=structuredClone(d);invalidSemantic.landmarks![0]!.partId='Head/Primary';
  assert.ok(validateImageReferenceDocument(invalidSemantic).some(issue=>issue.path==='landmarks[0].partId'));
 });
 
