@@ -20,7 +20,7 @@ export function createCalibratedLandmarkObservations(
   if (documentIssues.length > 0) {
     throw new Error(`invalid-image-reference-document:${documentIssues.map(issue => issue.path).join(',')}`);
   }
-  const validId = (value: string) => /^[a-z0-9][a-z0-9_-]{0,127}$/.test(value);
+  const validId = (value: string) => /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
   if (!identity || !validId(identity.avatarId) || !validId(identity.formId) || !validId(identity.poseId) ||
       !Number.isFinite(identity.radiusWorld) || identity.radiusWorld <= 0) {
     throw new Error('Select one explicit avatar, form and pose before reconstructing depth.');
