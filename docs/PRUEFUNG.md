@@ -2,7 +2,7 @@
 
 Die Kalibrierungsoberfläche kennzeichnet fx als auf die Bildbreite normierte Brennweite und fy als auf die Bildhöhe normierte Brennweite. cx/cy sind normierte Hauptpunktkoordinaten. Der Hilfetext dokumentiert die Umrechnung aus Quellpixeln: fx=fx_px/Bildbreite, fy=fy_px/Bildhöhe, cx=cx_px/Bildbreite und cy=cy_px/Bildhöhe. Kameratranslationen sind in Modell-Welteinheiten anzugeben; Kameras und Zielmodell müssen denselben Koordinatenrahmen und Maßstab verwenden. Die Rahmen-ID ist nur eine Bindungsprüfung und führt keine Transformation aus. Keine automatische Schätzung.
 
-Die Chromium-E2E-Kalibrierungsprüfung wurde auf die eindeutigen Feldbeschriftungen aktualisiert. Der zugehörige Image-Reference-Lauf [#46232431802](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46232431802) ist bei Erstellung dieses Eintrags noch nicht abgeschlossen; daher wird hier noch kein CI-Erfolg behauptet.
+Die Chromium-E2E-Kalibrierungsprüfung wurde auf die eindeutigen Feldbeschriftungen aktualisiert. Der zugehörige Image-Reference-Lauf [#46232431802](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46232431802) ist vollständig success: Dependency-Audit ohne Schwachstellen, alle gezielten Regressionen, 23/23 Chromium-E2E und TypeScript erfolgreich.
 
 ## Ergänzung 2026-11-28 – Silhouettenpanel-Browserprüfung
 
