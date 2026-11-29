@@ -69,8 +69,8 @@ function finiteMatrix(values: readonly number[]): Matrix4 {
 
 function makeRay(observation: Landmark2DObservation): Ray {
   const { camera } = observation;
-  if (!camera || !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(camera.viewId) ||
-      (camera.coordinateFrameId !== undefined && !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(camera.coordinateFrameId)) ||
+  if (!camera || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(camera.viewId) ||
+      (camera.coordinateFrameId !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(camera.coordinateFrameId)) ||
       ![camera.fx, camera.fy, camera.cx, camera.cy].every(Number.isFinite) ||
       camera.fx <= 0 || camera.fy <= 0 ||
       ![observation.x, observation.y].every(Number.isFinite) ||
@@ -206,13 +206,13 @@ export function triangulateLandmarkSeeds(
 
   const groups = new Map<string, Landmark2DObservation[]>();
   for (const observation of observations) {
-    if (!observation || !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.avatarId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.formId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.poseId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.landmarkId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.partId) ||
+    if (!observation || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.avatarId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.formId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.poseId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.landmarkId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.partId) ||
         !Number.isFinite(observation.radiusWorld) || observation.radiusWorld <= 0 ||
-        (observation.surfaceLayerId != null && !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.surfaceLayerId))) {
+        (observation.surfaceLayerId != null && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.surfaceLayerId))) {
       throw new Error('Invalid semantic landmark metadata or evidence radius.');
     }
     const key = JSON.stringify([observation.avatarId, observation.formId, observation.poseId, observation.landmarkId]);
