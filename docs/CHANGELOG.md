@@ -1,7 +1,7 @@
 ## [Unreleased]
 
 ### Added
-- Kamerakalibrierung im Bildreferenz-Editor präzisiert: fx/fy sind explizit auf Bildbreite/-höhe normiert, cx/cy auf [0,1]; die UI dokumentiert die Umrechnung aus Quellpixeln sowie die erforderliche Modell-Welteinheit und den identischen Koordinatenrahmen. Die Browserregression prüft die neuen Feldbeschriftungen. CI #46232431802 ist zum Dokumentationszeitpunkt noch in Bearbeitung. Stand: 2026-11-29T07:13:00+01:00 (Europe/Berlin).
+- Kamerakalibrierung im Bildreferenz-Editor präzisiert: fx/fy sind explizit auf Bildbreite/-höhe normiert, cx/cy auf [0,1]; die UI dokumentiert die Umrechnung aus Quellpixeln sowie die erforderliche Modell-Welteinheit und den identischen Koordinatenrahmen. Die Browserregression prüft die neuen Feldbeschriftungen. [Image-Reference-CI #46232431802](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46232431802): Dependency-Audit ohne Schwachstellen, alle Regressionen, 23/23 Chromium-E2E und TypeScript erfolgreich. Stand: 2026-11-29T07:13:00+01:00 (Europe/Berlin).
 
 - Atomarer Paarvergleich für beide kanonischen PaKaChi-Formen: `compareSelectedClusterFormSilhouettePair()` prüft Tierform und Arbeitsform gemeinsam, verlangt dieselbe Referenz-Avatar-ID und korrekte Formslots und gibt nur dann einen Bericht zurück, wenn beide Seiten ihre exakte Bildregion und Kamerakalibrierung erfolgreich aufgelöst haben. Neben den Einzelmetriken werden mittlere und minimale IoU sowie mittlere Precision/Recall ausgewiesen. Drei Regressionen; CI-Ausführung steht noch aus. Stand: 2026-11-29T04:50:00+01:00 (Europe/Berlin).
 
