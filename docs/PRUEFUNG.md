@@ -1,3 +1,9 @@
+## 2026-11-29 – Pixelintrinsiken als geprüfter Kernbaustein
+
+`normalizeImageReferencePixelIntrinsics()` kapselt die Konvertierung von Quellpixeln in normierte Kameraintrinsiken unabhängig von der UI. Die Bildbreite normiert fx/cx, die Bildhöhe fy/cy. Die Funktion verwirft nicht positive Bilddimensionen, nicht positive Brennweiten, Hauptpunkte außerhalb der Quellbildgrenzen sowie NaN/Infinity. Unit-Regressionen verwenden sowohl quadratische als auch nichtquadratische Bilddimensionen und prüfen alle Ablehnungsfälle. Der Editor ruft ausschließlich diese Kernfunktion auf; bei Fehlern bleiben die vorhandenen normierten Eingabefelder unverändert.
+
+**CI:** Für die Quellcode-/Unit-Test-Extraktion steht die Image-Reference-CI noch aus.
+
 ## 2026-11-29 – Eingabekonvention der Kamerakalibrierung
 
 Die Kalibrierungsoberfläche kennzeichnet fx als auf die Bildbreite normierte Brennweite und fy als auf die Bildhöhe normierte Brennweite. cx/cy sind normierte Hauptpunktkoordinaten. Der Hilfetext dokumentiert die Umrechnung aus Quellpixeln: fx=fx_px/Bildbreite, fy=fy_px/Bildhöhe, cx=cx_px/Bildbreite und cy=cy_px/Bildhöhe. Kameratranslationen sind in Modell-Welteinheiten anzugeben; Kameras und Zielmodell müssen denselben Koordinatenrahmen und Maßstab verwenden. Die Rahmen-ID ist nur eine Bindungsprüfung und führt keine Transformation aus. Keine automatische Schätzung.
