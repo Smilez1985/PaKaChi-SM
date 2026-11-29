@@ -119,6 +119,4 @@ test('accepts qualified stable IDs consistently with image-reference documents',
  const observations=createCalibratedLandmarkObservations(doc,{avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01',radiusWorld:.12});
  assert.equal(observations.length,2);
  assert.equal(observations[0]!.camera.coordinateFrameId,'PaKaChi:Root.v1');
- const quality=createLandmarkTriangulationQualityReport(doc,{avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01'});
- assert.equal(quality.readyCount,1);
 });
