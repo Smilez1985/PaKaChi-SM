@@ -49,6 +49,7 @@ test('camera calibration records the explicit shared model coordinate frame',asy
  const calibration=await page.evaluate(async()=> (await (window as any).__imageReferenceEditor.reference()).cameraCalibrations[0]);
  expect(calibration.coordinateFrameId).toBe('pakachi:root.v1');
  expect(calibration.poseId).toBe('Neutral.Front-01');
+ await page.getByLabel('Camera calibration key').fill('Neutral.Front-01');
  await page.getByRole('button',{name:'Check landmark calibration coverage'}).click();
  await expect(page.locator('fieldset').filter({has:page.getByRole('button',{name:'Check landmark calibration coverage'})})).not.toContainText('invalid-coverage-pose-id');
  expect(calibration.formId).toBe('form-1');
