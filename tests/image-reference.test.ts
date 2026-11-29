@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createImageReferenceCameraTransform,isValidImageReferenceCameraTransform,addImageReferenceRelation,removeImageReferenceRelation,suggestImageReferenceRelations,checkImageReferenceReadiness,validateImageReferenceDocument,editImageReferenceRectangle,reorderImageReferenceRegions,moveImageReferenceRectangle,resizeImageReferenceRectangle,isValidImageReferencePolygon,isValidImageReferencePolygonWithHoles,moveImageReferencePolygonVertex,moveImageReferencePolygonHoleVertex,splitImageReferencePolygon,splitImageReferenceRegion,simplifyImageReferencePolygon} from '../src/image-reference.ts';
+import {createImageReferenceCameraTransform,isValidImageReferenceCameraTransform,normalizeImageReferencePixelIntrinsics,addImageReferenceRelation,removeImageReferenceRelation,suggestImageReferenceRelations,checkImageReferenceReadiness,validateImageReferenceDocument,editImageReferenceRectangle,reorderImageReferenceRegions,moveImageReferenceRectangle,resizeImageReferenceRectangle,isValidImageReferencePolygon,isValidImageReferencePolygonWithHoles,moveImageReferencePolygonVertex,moveImageReferencePolygonHoleVertex,splitImageReferencePolygon,splitImageReferenceRegion,simplifyImageReferencePolygon} from '../src/image-reference.ts';
 import type {ImageReferenceDocument,ImageReferenceRegion} from '../src/image-reference.ts';
 
 const base=():ImageReferenceDocument=>({
@@ -296,4 +296,17 @@ test('builds explicit camera-to-world transforms with documented Euler order',()
 test('rejects non-finite camera transform editor inputs',()=>{
  assert.throws(()=>createImageReferenceCameraTransform({translation:{x:0,y:Number.NaN,z:0},rotationDegrees:{x:0,y:0,z:0}}),/invalid-camera-transform-input/);
  assert.throws(()=>createImageReferenceCameraTransform({translation:{x:0,y:0,z:0},rotationDegrees:{x:0,y:0,z:Number.POSITIVE_INFINITY}}),/invalid-camera-transform-input/);
+});
+
+test('normalizes measured camera intrinsics using independent source image dimensions',()=>{
+ assert.deepEqual(normalizeImageReferencePixelIntrinsics({fxPx:800,fyPx:600,cxPx:400,cyPx:300,imageWidth:1600,imageHeight:1200}),{fx:0.5,fy:0.5,cx:0.25,cy:0.25});
+ assert.deepEqual(normalizeImageReferencePixelIntrinsics({fxPx:1200,fyPx:900,cxPx:1600,cyPx:900,imageWidth:1600,imageHeight:1800}),{fx:0.75,fy:0.5,cx:1,cy:0.5});
+});
+
+test('rejects invalid pixel intrinsics and image dimensions without producing normalized values',()=>{
+ const valid={fxPx:50,fyPx:50,cxPx:50,cyPx:50,imageWidth:100,imageHeight:100};
+ for(const patch of [
+  {imageWidth:0},{imageHeight:-1},{fxPx:0},{fyPx:-1},{cxPx:-1},{cxPx:101},{cyPx:-1},{cyPx:101},
+  {fxPx:Number.NaN},{fyPx:Number.POSITIVE_INFINITY},{cxPx:Number.NaN},{cyPx:Number.NEGATIVE_INFINITY},
+ ]) assert.throws(()=>normalizeImageReferencePixelIntrinsics({...valid,...patch}),/invalid-image-reference-pixel-intrinsics/);
 });
