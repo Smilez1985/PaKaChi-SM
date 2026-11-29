@@ -232,3 +232,13 @@ Die Ergebnisse werden als getrennte, validierte `clusterSkinAnatomyProposals` im
 
 **Grenzen / nächster Integrationsschritt:** Der Adapter ist noch nicht an den Rig-Erzeugungsablauf angeschlossen. Dafür muss die vor dem Rigging inventarisierte Mesh-ID beim Ersetzen/Umwandeln der Meshes verlustfrei und eindeutig mit dem späteren `SkinnedMesh` verknüpft werden. Die derzeitige API verlangt diese Bindung explizit; sie versucht keine Zuordnung über Namen, Reihenfolge oder Ähnlichkeit. Erst nach einem geprüften Identitätstransfer kann die Evidenz direkt im Studio erzeugt werden. Auch dann bleiben die automatischen Part-Vorschläge prüfpflichtig und ersetzen keine visuelle Original-PaKaChi-Abnahme.
 
+
+## Zwischenprüfung 2026-11-29 – atomarer Tier-/Arbeitsform-Silhouettenvergleich
+
+**Änderung auf `develop`:** `src/cluster-form-silhouette-pair.ts` ergänzt den Einzelvergleich um `compareSelectedClusterFormSilhouettePair()`. Tierform und Arbeitsform müssen ausdrücklich in den passenden Slots liegen und auf dieselbe Referenz-Avatar-ID zeigen. Jede Seite durchläuft weiterhin unabhängig die vollständige Hierarchie-, bestätigte-Region-, Quellhash-, eindeutige Kamera- und Koordinatenrahmenprüfung des bestehenden Session-Adapters. Der Paarbericht liefert beide vollständigen Pixelberichte sowie Mittel- und Mindest-IoU, mittlere Precision und Recall. Wenn eine Seite nicht kalibriert oder ungültig ist, wird der gesamte Aufruf abgebrochen; es gibt kein irreführendes Teilergebnis.
+
+**Regressionen:** vollständiger Vergleich beider Formen; Ablehnung vertauschter Zielform-Slots und unterschiedlicher Avatar-IDs; Ablehnung eines Paars, wenn die Kalibrierung einer Form fehlt.
+
+**CI:** Der neue Test wurde in den Cluster-Landmark-Workflow aufgenommen. Der durch diese Änderung ausgelöste Lauf ist noch nicht abgeschlossen; keine Erfolgsmeldung vor Abschluss.
+
+**Grenze:** Der Paarvergleich ist eine gemeinsame technische Prüfschnittstelle, keine automatische Kalibrierung. Die tatsächlichen Originalvorlagen müssen weiterhin manuell mit bestätigten Regionen und gemessenen Kameraparametern gebunden werden. Erst danach sind belastbare Tier-/Arbeitsform-IoU-Werte verfügbar. Keine automatische Modellkorrektur und keine Freigabe von `main`.
