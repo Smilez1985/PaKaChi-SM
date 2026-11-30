@@ -1,3 +1,9 @@
+## 2026-11-30 – Adapter für gespeicherte Tier-/Arbeitsform-Modellpaare
+
+`compareStudioFormModelPairSilhouettes()` verbindet `StudioFormModelPair` mit dem bereits vorhandenen atomaren Silhouettenvergleich. Der Aufrufer übergibt den bereits aktiven und den separat geladenen inaktiven GLTF-Root; die Zuordnung zu Tier-/Arbeitsform erfolgt ausschließlich anhand von `pair.activeForm`. Für beide Modellassets werden getrennte SHA-256-gebundene Manifeste, Inventare und Mesh-Bindings erzeugt. Ein gemeinsamer Root, ein abweichendes aktives Modell sowie falsche Referenz-Formslots werden abgewiesen. Die Operation verändert weder Modell noch Referenz.
+
+Vier Regressionen prüfen den erfolgreichen Zwei-Root-Vergleich und die zentralen Ablehnungsfälle. **Noch nicht enthalten:** GLB-Parsing/Laden des inaktiven Assets und die gemeinsame Studio-Bedienoberfläche. CI-Lauf [#46331006528](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46331006528) läuft.
+
 ## 2026-11-30 – Paarbericht für Tier-/Arbeitsform-Kalibrierungsqualität
 
 Neu: `createClusterFormCalibrationPairReport()` verbindet zwei getrennte Bildreferenz-Dokumente zu einem atomaren Qualitätsbericht. Die Slotzuordnung `animal`/`humanoid` und die gemeinsame Avatar-ID werden vor der Berechnung validiert. Gültige, aber unvollständige Kalibrierung bleibt als `missing-observations` sichtbar; ein ungültiges Dokument blockiert den gesamten Bericht. Es werden weder 3D-Punkte exportiert noch Modell-/Referenzdaten verändert. Regressionen prüfen vollständiges Paar, fehlende Kalibrierung, vertauschte Slots, abweichende Avatar-ID und ungültige zweite Quelle. **CI:** Cluster-Landmark-CI [#46326197216](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46326197216) auf Commit `5cb87a0c` vollständig **success**: 148/148 Node-Regressionen (einschließlich der neuen Paarberichtstests), Chromium 6/6 Browser-E2E, TypeScript erfolgreich und Dependency-Audit ohne Schwachstellen.
