@@ -12,9 +12,9 @@ import { validStudioFormModelPair } from './studio-form-model-pair.ts';
 export interface StudioFormSilhouettePairInput {
   pair: StudioFormModelPair;
   activeModel: string;
-  /** Parsed GLTF scene roots; each must correspond to the paired asset in the same slot. */
-  animalRoot: THREE.Object3D;
-  humanoidRoot: THREE.Object3D;
+  /** Parsed roots for the active and inactive pair slots; the active slot is derived from pair.activeForm. */
+  activeRoot: THREE.Object3D;
+  inactiveRoot: THREE.Object3D;
   document: ImageReferenceDocument;
   animalSelection: ClusterFormSilhouetteSelection;
   humanoidSelection: ClusterFormSilhouetteSelection;
@@ -29,7 +29,7 @@ export interface StudioFormSilhouettePairInput {
 export async function compareStudioFormModelPairSilhouettes(
   input: StudioFormSilhouettePairInput,
 ): Promise<ClusterFormSilhouettePairReport> {
-  const { pair, activeModel, animalRoot, humanoidRoot, document, animalSelection, humanoidSelection, catalog } = input;
+  const { pair, activeModel, activeRoot, inactiveRoot, document, animalSelection, humanoidSelection, catalog } = input;
   if (!pair || !validStudioFormModelPair(pair, pair.avatarId, activeModel)) {
     throw new Error('Das gespeicherte Tier-/Arbeitsform-Modellpaar passt nicht zum aktiven Quellmodell.');
   }
@@ -37,7 +37,7 @@ export async function compareStudioFormModelPairSilhouettes(
       animalSelection.avatarId !== pair.avatarId || humanoidSelection.avatarId !== pair.avatarId) {
     throw new Error('Beide Silhouettenauswahlen müssen die kanonischen Formen desselben Studio-Avatars referenzieren.');
   }
-  if (animalRoot === humanoidRoot) {
+  if (activeRoot === inactiveRoot) {
     throw new Error('Tierform und Arbeitsform benötigen zwei getrennte, unabhängig geladene GLTF-Szenen.');
   }
 
@@ -60,6 +60,8 @@ export async function compareStudioFormModelPairSilhouettes(
     };
   };
 
+  const animalRoot = pair.activeForm === 'animal' ? activeRoot : inactiveRoot;
+  const humanoidRoot = pair.activeForm === 'humanoid' ? activeRoot : inactiveRoot;
   const [animal, humanoid] = await Promise.all([
     createSide(animalRoot, pair.animal.model, 'animal', animalSelection),
     createSide(humanoidRoot, pair.humanoid.model, 'humanoid', humanoidSelection),
