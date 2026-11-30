@@ -63,8 +63,8 @@ test('builds two source-bound manifests and compares separate animal/work GLTF r
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
   });
   assert.equal(report.avatarId, 'pakachi');
-  assert.equal(report.animal.meshPixelCount > 0, true);
-  assert.equal(report.humanoid.meshPixelCount > 0, true);
+  assert.equal(report.animal.modelPixelCount > 0, true);
+  assert.equal(report.humanoid.modelPixelCount > 0, true);
   assert.equal(report.animal.intersectionOverUnion, report.humanoid.intersectionOverUnion);
 });
 
