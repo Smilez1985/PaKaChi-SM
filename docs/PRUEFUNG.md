@@ -2,7 +2,7 @@
 
 `compareStudioFormModelPairSilhouettes()` verbindet `StudioFormModelPair` mit dem bereits vorhandenen atomaren Silhouettenvergleich. Der Aufrufer übergibt den bereits aktiven und den separat geladenen inaktiven GLTF-Root; die Zuordnung zu Tier-/Arbeitsform erfolgt ausschließlich anhand von `pair.activeForm`. Für beide Modellassets werden getrennte SHA-256-gebundene Manifeste, Inventare und Mesh-Bindings erzeugt. Ein gemeinsamer Root, ein abweichendes aktives Modell sowie falsche Referenz-Formslots werden abgewiesen. Die Operation verändert weder Modell noch Referenz.
 
-Vier Regressionen prüfen den erfolgreichen Zwei-Root-Vergleich und die zentralen Ablehnungsfälle. **Noch nicht enthalten:** GLB-Parsing/Laden des inaktiven Assets und die gemeinsame Studio-Bedienoberfläche. CI-Lauf [#46331006528](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46331006528) läuft.
+Vier Regressionen prüfen den erfolgreichen Zwei-Root-Vergleich und die zentralen Ablehnungsfälle. **Noch nicht enthalten:** GLB-Parsing/Laden des inaktiven Assets und die gemeinsame Studio-Bedienoberfläche. **CI:** Cluster-Landmark-CI [#46331006528](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46331006528) auf Commit `7607f20240` vollständig **success**: 152/152 Node-Regressionen (einschließlich vier neuer Adapter-Regressionen), Chromium 6/6 Browser-E2E, TypeScript erfolgreich und Dependency-Audit ohne Schwachstellen.
 
 ## 2026-11-30 – Paarbericht für Tier-/Arbeitsform-Kalibrierungsqualität
 
