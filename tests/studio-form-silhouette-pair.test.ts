@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { compareStudioFormModelPairSilhouettes } from '../src/studio-form-silhouette-pair.ts';
+import type { StudioFormModelPair } from '../src/studio-form-model-pair.ts';
+import type { ImageReferenceDocument } from '../src/image-reference.ts';
+import type { ClusterFormSilhouetteSelection } from '../src/cluster-form-silhouette-session.ts';
+
+const sourceHash = 'a'.repeat(64);
+const frameId = 'pakachi-model-root';
+const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const document: ImageReferenceDocument = {
+  format: 'pakachi-image-reference', version: 1,
+  source: { sha256: sourceHash, width: 100, height: 100 },
+  regions: [
+    { id: 'animal-region', label: 'Tierform', kind: 'form', status: 'confirmed', geometry: { type: 'rectangle', x: 0, y: 0, width: 100, height: 100 } },
+    { id: 'work-region', label: 'Arbeitsform', kind: 'form', status: 'confirmed', geometry: { type: 'rectangle', x: 0, y: 0, width: 100, height: 100 } },
+  ],
+  views: [
+    { id: 'animal-view', label: 'Tierform-Ansicht', regionIds: ['animal-region'] },
+    { id: 'work-view', label: 'Arbeitsform-Ansicht', regionIds: ['work-region'] },
+  ],
+  forms: [
+    { id: 'animal-form', label: 'Tierform', viewIds: ['animal-view'] },
+    { id: 'work-form', label: 'Arbeitsform', viewIds: ['work-view'] },
+  ],
+  avatars: [{ id: 'pakachi', label: 'PaKaChi', formIds: ['animal-form', 'work-form'] }],
+  cameraCalibrations: [
+    { id: 'animal-camera', sourceImageSha256: sourceHash, avatarId: 'pakachi', formId: 'animal-form', poseId: 'animal-front', viewId: 'animal-view', coordinateFrameId: frameId, fx: .5, fy: .5, cx: .5, cy: .5, cameraToWorld: identity },
+    { id: 'work-camera', sourceImageSha256: sourceHash, avatarId: 'pakachi', formId: 'work-form', poseId: 'work-front', viewId: 'work-view', coordinateFrameId: frameId, fx: .5, fy: .5, cx: .5, cy: .5, cameraToWorld: identity },
+  ],
+};
+const selection = (targetForm: 'animal' | 'humanoid'): ClusterFormSilhouetteSelection => ({
+  avatarId: 'pakachi',
+  formId: targetForm === 'animal' ? 'animal-form' : 'work-form',
+  viewId: targetForm === 'animal' ? 'animal-view' : 'work-view',
+  regionId: targetForm === 'animal' ? 'animal-region' : 'work-region',
+  poseId: targetForm === 'animal' ? 'animal-front' : 'work-front',
+  targetForm,
+  meshCoordinateFrameId: frameId,
+});
+const pair: StudioFormModelPair = {
+  avatarId: 'pakachi', activeForm: 'animal',
+  animal: { formId: 'animal-form', label: 'Tierform', model: 'QUJD', generationReference: {} as never },
+  humanoid: { formId: 'work-form', label: 'Arbeitsform', model: 'REVG', generationReference: {} as never },
+};
+function modelRoot(name: string): THREE.Group {
+  const root = new THREE.Group();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    -.5, -.5, 1, .5, -.5, 1, 0, .5, 1,
+  ], 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+  mesh.name = name;
+  root.add(mesh);
+  return root;
+}
+
+test('builds two source-bound manifests and compares separate animal/work GLTF roots atomically', async () => {
+  const report = await compareStudioFormModelPairSilhouettes({
+    pair, activeModel: pair.animal.model,
+    animalRoot: modelRoot('AnimalMesh'), humanoidRoot: modelRoot('WorkMesh'),
+    document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
+  });
+  assert.equal(report.avatarId, 'pakachi');
+  assert.equal(report.animal.meshPixelCount > 0, true);
+  assert.equal(report.humanoid.meshPixelCount > 0, true);
+  assert.equal(report.animal.intersectionOverUnion, report.humanoid.intersectionOverUnion);
+});
+
+test('rejects reusing one scene root for both forms', async () => {
+  const root = modelRoot('OnlyOneModel');
+  await assert.rejects(() => compareStudioFormModelPairSilhouettes({
+    pair, activeModel: pair.animal.model,
+    animalRoot: root, humanoidRoot: root,
+    document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
+  }), /zwei getrennte/);
+});
+
+test('rejects a pair whose active model does not match the project model', async () => {
+  await assert.rejects(() => compareStudioFormModelPairSilhouettes({
+    pair, activeModel: pair.humanoid.model,
+    animalRoot: modelRoot('AnimalMesh'), humanoidRoot: modelRoot('WorkMesh'),
+    document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
+  }), /passt nicht zum aktiven Quellmodell/);
+});
+
+test('rejects wrong form slots before creating either manifest', async () => {
+  await assert.rejects(() => compareStudioFormModelPairSilhouettes({
+    pair, activeModel: pair.animal.model,
+    animalRoot: modelRoot('AnimalMesh'), humanoidRoot: modelRoot('WorkMesh'),
+    document, animalSelection: selection('humanoid'), humanoidSelection: selection('animal'),
+  }), /kanonischen Formen/);
+});
