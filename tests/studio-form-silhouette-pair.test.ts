@@ -59,7 +59,7 @@ function modelRoot(name: string): THREE.Group {
 test('builds two source-bound manifests and compares separate animal/work GLTF roots atomically', async () => {
   const report = await compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.animal.model,
-    animalRoot: modelRoot('AnimalMesh'), humanoidRoot: modelRoot('WorkMesh'),
+    activeRoot: modelRoot('AnimalMesh'), inactiveRoot: modelRoot('WorkMesh'),
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
   });
   assert.equal(report.avatarId, 'pakachi');
@@ -72,7 +72,7 @@ test('rejects reusing one scene root for both forms', async () => {
   const root = modelRoot('OnlyOneModel');
   await assert.rejects(() => compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.animal.model,
-    animalRoot: root, humanoidRoot: root,
+    activeRoot: root, inactiveRoot: root,
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
   }), /zwei getrennte/);
 });
@@ -80,7 +80,7 @@ test('rejects reusing one scene root for both forms', async () => {
 test('rejects a pair whose active model does not match the project model', async () => {
   await assert.rejects(() => compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.humanoid.model,
-    animalRoot: modelRoot('AnimalMesh'), humanoidRoot: modelRoot('WorkMesh'),
+    activeRoot: modelRoot('AnimalMesh'), inactiveRoot: modelRoot('WorkMesh'),
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
   }), /passt nicht zum aktiven Quellmodell/);
 });
@@ -88,7 +88,7 @@ test('rejects a pair whose active model does not match the project model', async
 test('rejects wrong form slots before creating either manifest', async () => {
   await assert.rejects(() => compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.animal.model,
-    animalRoot: modelRoot('AnimalMesh'), humanoidRoot: modelRoot('WorkMesh'),
+    activeRoot: modelRoot('AnimalMesh'), inactiveRoot: modelRoot('WorkMesh'),
     document, animalSelection: selection('humanoid'), humanoidSelection: selection('animal'),
   }), /kanonischen Formen/);
 });
