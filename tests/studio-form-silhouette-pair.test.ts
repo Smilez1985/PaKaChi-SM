@@ -59,7 +59,7 @@ function modelRoot(name: string): THREE.Group {
 test('builds two source-bound manifests and compares separate animal/work GLTF roots atomically', async () => {
   const report = await compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.animal.model,
-    activeRoot: modelRoot('AnimalMesh'), inactiveRoot: modelRoot('WorkMesh'),
+    activeRoot: modelRoot('AnimalMesh'), parseModel: async () => ({ scene: modelRoot('WorkMesh') }),
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
   });
   assert.equal(report.avatarId, 'pakachi');
@@ -72,7 +72,7 @@ test('rejects reusing one scene root for both forms', async () => {
   const root = modelRoot('OnlyOneModel');
   await assert.rejects(() => compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.animal.model,
-    activeRoot: root, inactiveRoot: root,
+    activeRoot: root, parseModel: async () => ({ scene: root }),
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
   }), /zwei getrennte/);
 });
@@ -80,7 +80,7 @@ test('rejects reusing one scene root for both forms', async () => {
 test('rejects a pair whose active model does not match the project model', async () => {
   await assert.rejects(() => compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.humanoid.model,
-    activeRoot: modelRoot('AnimalMesh'), inactiveRoot: modelRoot('WorkMesh'),
+    activeRoot: modelRoot('AnimalMesh'), parseModel: async () => ({ scene: modelRoot('WorkMesh') }),
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
   }), /passt nicht zum aktiven Quellmodell/);
 });
@@ -88,7 +88,36 @@ test('rejects a pair whose active model does not match the project model', async
 test('rejects wrong form slots before creating either manifest', async () => {
   await assert.rejects(() => compareStudioFormModelPairSilhouettes({
     pair, activeModel: pair.animal.model,
-    activeRoot: modelRoot('AnimalMesh'), inactiveRoot: modelRoot('WorkMesh'),
+    activeRoot: modelRoot('AnimalMesh'), parseModel: async () => ({ scene: modelRoot('WorkMesh') }),
     document, animalSelection: selection('humanoid'), humanoidSelection: selection('animal'),
   }), /kanonischen Formen/);
+});
+
+test('loads the inactive GLB bytes from the correct saved pair slot', async () => {
+  let parsed = '';
+  await compareStudioFormModelPairSilhouettes({
+    pair, activeModel: pair.animal.model, activeRoot: modelRoot('AnimalMesh'),
+    parseModel: async buffer => {
+      parsed = new TextDecoder().decode(buffer);
+      return { scene: modelRoot('LoadedWorkMesh') };
+    },
+    document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
+  });
+  assert.equal(parsed, atob(pair.humanoid.model));
+});
+
+test('maps an active humanoid root and loads the animal slot as inactive', async () => {
+  const humanoidPair = { ...pair, activeForm: 'humanoid' as const };
+  let parsed = '';
+  const report = await compareStudioFormModelPairSilhouettes({
+    pair: humanoidPair, activeModel: humanoidPair.humanoid.model, activeRoot: modelRoot('ActiveWorkMesh'),
+    parseModel: async buffer => {
+      parsed = new TextDecoder().decode(buffer);
+      return { scene: modelRoot('LoadedAnimalMesh') };
+    },
+    document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
+  });
+  assert.equal(parsed, atob(pair.animal.model));
+  assert.equal(report.animal.modelPixelCount > 0, true);
+  assert.equal(report.humanoid.modelPixelCount > 0, true);
 });
