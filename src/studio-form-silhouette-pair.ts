@@ -51,8 +51,9 @@ export async function compareStudioFormModelPairSilhouettes(
     throw new Error('Das gespeicherte Tier-/Arbeitsform-Modellpaar passt nicht zum aktiven Quellmodell.');
   }
   if (animalSelection.targetForm !== 'animal' || humanoidSelection.targetForm !== 'humanoid' ||
-      animalSelection.avatarId !== pair.avatarId || humanoidSelection.avatarId !== pair.avatarId) {
-    throw new Error('Beide Silhouettenauswahlen müssen die kanonischen Formen desselben Studio-Avatars referenzieren.');
+      animalSelection.avatarId !== pair.avatarId || humanoidSelection.avatarId !== pair.avatarId ||
+      animalSelection.formId !== pair.animal.formId || humanoidSelection.formId !== pair.humanoid.formId) {
+    throw new Error('Beide Silhouettenauswahlen müssen die kanonischen Formen und gespeicherten Form-IDs desselben Studio-Avatars referenzieren.');
   }
 
   const inactiveForm = pair.activeForm === 'animal' ? 'humanoid' : 'animal';
