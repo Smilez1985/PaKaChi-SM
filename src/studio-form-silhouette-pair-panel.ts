@@ -70,6 +70,94 @@ function selectionFields(
   };
 }
 
+function visual(title: string, width: number, height: number): { wrap: HTMLElement; canvas: HTMLCanvasElement } {
+  const wrap = document.createElement('div');
+  wrap.className = 'cluster-silhouette-result';
+  wrap.style.minWidth = '0';
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.style.width = '100%';
+  canvas.style.height = 'auto';
+  canvas.style.imageRendering = 'pixelated';
+  canvas.setAttribute('aria-label', title);
+  wrap.append(heading, canvas);
+  return { wrap, canvas };
+}
+
+function paintPairSide(section: HTMLElement, label: string, documentRef: ImageReferenceDocument, report: ClusterFormSilhouettePairReport['animal']): void {
+  const grid = document.createElement('div');
+  grid.className = 'cluster-silhouette-grid';
+  grid.style.display = 'grid';
+  grid.style.gridTemplateColumns = 'repeat(auto-fit,minmax(180px,1fr))';
+  grid.style.gap = '12px';
+  const source = visual(label + ' · bestätigte 2D-Region', report.imageWidth, report.imageHeight);
+  const model = visual(label + ' · projizierte 3D-Silhouette', report.imageWidth, report.imageHeight);
+  const deviation = visual(label + ' · Abweichungskarte', report.imageWidth, report.imageHeight);
+  const sourceContext = source.canvas.getContext('2d');
+  if (sourceContext) {
+    sourceContext.fillStyle = '#12181e';
+    sourceContext.fillRect(0, 0, report.imageWidth, report.imageHeight);
+    const asset = documentRef.source.asset;
+    if (asset) {
+      const image = new Image();
+      image.onload = () => {
+        if (!source.canvas.isConnected) return;
+        sourceContext.drawImage(image, 0, 0, report.imageWidth, report.imageHeight);
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = report.imageWidth;
+        maskCanvas.height = report.imageHeight;
+        const maskContext = maskCanvas.getContext('2d');
+        if (!maskContext) return;
+        const mask = maskContext.createImageData(report.imageWidth, report.imageHeight);
+        for (let i = 0; i < report.regionMask.length; i++) mask.data[i * 4 + 3] = report.regionMask[i] ? 255 : 0;
+        maskContext.putImageData(mask, 0, 0);
+        sourceContext.globalCompositeOperation = 'destination-in';
+        sourceContext.drawImage(maskCanvas, 0, 0);
+        sourceContext.globalCompositeOperation = 'source-over';
+      };
+      image.src = 'data:' + asset.mediaType + ';base64,' + asset.data;
+    } else {
+      const pixels = sourceContext.createImageData(report.imageWidth, report.imageHeight);
+      for (let i = 0; i < report.regionMask.length; i++) {
+        const offset = i * 4;
+        if (report.regionMask[i]) { pixels.data[offset] = 80; pixels.data[offset + 1] = 190; pixels.data[offset + 2] = 140; }
+        pixels.data[offset + 3] = 255;
+      }
+      sourceContext.putImageData(pixels, 0, 0);
+    }
+  }
+  const modelContext = model.canvas.getContext('2d');
+  if (modelContext) {
+    const pixels = modelContext.createImageData(report.imageWidth, report.imageHeight);
+    for (let i = 0; i < report.modelMask.length; i++) {
+      const offset = i * 4, inside = report.modelMask[i] === 1;
+      pixels.data[offset] = inside ? 50 : 18;
+      pixels.data[offset + 1] = inside ? 205 : 24;
+      pixels.data[offset + 2] = inside ? 160 : 30;
+      pixels.data[offset + 3] = 255;
+    }
+    modelContext.putImageData(pixels, 0, 0);
+  }
+  const deviationContext = deviation.canvas.getContext('2d');
+  if (deviationContext) {
+    const pixels = deviationContext.createImageData(report.imageWidth, report.imageHeight);
+    for (let i = 0; i < report.regionMask.length; i++) {
+      const region = report.regionMask[i] === 1, projected = report.modelMask[i] === 1, offset = i * 4;
+      const color = region && projected ? [35, 210, 145] : projected ? [245, 90, 75] : region ? [65, 145, 245] : [18, 24, 30];
+      pixels.data[offset] = color[0]!;
+      pixels.data[offset + 1] = color[1]!;
+      pixels.data[offset + 2] = color[2]!;
+      pixels.data[offset + 3] = 255;
+    }
+    deviationContext.putImageData(pixels, 0, 0);
+  }
+  grid.append(source.wrap, model.wrap, deviation.wrap);
+  section.append(grid);
+}
+
 export function mountStudioFormSilhouettePairPanel(
   container: HTMLElement,
   documentRef: ImageReferenceDocument,
@@ -146,6 +234,7 @@ export function mountStudioFormSilhouettePairPanel(
           ' · Modellüberhang ' + side.falsePositivePixelCount +
           ' · fehlende Abdeckung ' + side.falseNegativePixelCount;
         section.append(metrics);
+        paintPairSide(section, label, documentRef, side);
         results.append(section);
       }
       const note = document.createElement('p');
