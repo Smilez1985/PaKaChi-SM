@@ -1,3 +1,13 @@
+## 2026-12-01 – Gemeinsamer Studio-Silhouettenvergleich für Tier- und Arbeitsform
+
+Das Studio bietet jetzt eine gemeinsame Oberfläche für beide kanonischen Formen. Die Form-Identitäten stammen jeweils aus dem gespeicherten `generationReference` des Modellpaars; Avatar, Form, Ansicht und bestätigte Region werden nicht aus Bildposition oder Modellnamen geraten. Pose und Koordinatenrahmen werden je Form separat aus den Kamerakalibrierungen ausgewählt. `StudioEditor` übergibt den aktiven Root und lädt das inaktive GLB automatisch aus dem jeweils anderen Slot von `StudioFormModelPair`. Beide Seiten werden als ein atomarer, read-only Vergleich ausgewertet; die UI zeigt die Einzelmetriken sowie mittlere und minimale IoU. Ein Fehler oder eine fehlende Kalibrierung auf einer Seite verhindert den Gesamtbericht. Die neue Browserregression prüft die korrekte Trennung der beiden gespeicherten Referenz-/Kalibrierungsbindungen.
+
+**CI:** Cluster-Landmark-Workflow [#46592537440](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46592537440) auf Commit `9e8089e921d4ea789e1a4ebde81b8e0ffaa72262` vollständig **success**: 154/154 Node-Regressionen, 7/7 Chromium-E2E, TypeScript erfolgreich, Dependency-Audit ohne Schwachstellen. Ergänzend Image-Reference-Workflow [#46592225541](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46592225541) und Studio-Topology-Workflow [#46592225654](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46592225654) erfolgreich.
+
+## 2026-12-01 – Kritisches cross-spawn-Update
+
+Die am 30.11.2026 veröffentlichte Schwachstelle GHSA-ghv9-86vm-4v8m / CVE-2026-137199 betrifft `cross-spawn` ab 7.0.0 bis einschließlich 7.0.x vor 7.1.0 und ermöglicht unter bestimmten Windows-Aufrufbedingungen Command Injection über Batch-Dateien. Der transitive Eintrag des MCP-SDK wurde deshalb mit einem npm-Override auf `7.1.0` festgesetzt und das Lockfile entsprechend aktualisiert. `npm ci` und der projektweite Dependency-Audit liefen danach erfolgreich; keine Ausnahme oder Audit-Unterdrückung wurde ergänzt.
+
 ## 2026-12-01 – Inaktives GLB beim Zwei-Form-Silhouettenvergleich laden
 
 Der Adapter `compareStudioFormModelPairSilhouettes()` lädt jetzt das gespeicherte inaktive Modellasset aus `StudioFormModelPair` mit Three.js `GLTFLoader.parseAsync`. Die aktive Szene wird vom Studio übergeben; die inaktive Form wird strikt anhand `pair.activeForm` aus dem jeweils anderen Slot dekodiert. Ein identischer Root wird abgewiesen. Die sechs Adapter-Regressionen prüfen beide möglichen aktiven Formslots, das tatsächlich dekodierte Quellasset und Ablehnungsfälle.
