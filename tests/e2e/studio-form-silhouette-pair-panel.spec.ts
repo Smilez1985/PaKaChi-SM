@@ -36,7 +36,7 @@ test('paired Studio panel binds each canonical form to its own saved reference a
    animal:{formId:'animal-form',label:'Tierform',model:'QUJD',generationReference:generationReference('animal-form','animal-view','animal-region','Tierform')},
    humanoid:{formId:'work-form',label:'Arbeitsform',model:'REVG',generationReference:generationReference('work-form','work-view','work-region','Arbeitsform')},
   };
-  const side={imageWidth:100,imageHeight:100,regionPixelCount:100,modelPixelCount:90,intersectionPixelCount:80,falsePositivePixelCount:10,falseNegativePixelCount:20,intersectionOverUnion:.8,precision:80/90,recall:.8};
+  const side={imageWidth:10,imageHeight:10,regionPixelCount:100,modelPixelCount:90,intersectionPixelCount:80,falsePositivePixelCount:10,falseNegativePixelCount:20,intersectionOverUnion:.8,precision:80/90,recall:.8,regionMask:new Uint8Array(100).fill(1),modelMask:new Uint8Array(100).fill(1)};
   const report={avatarId:'pakachi',animal:side,humanoid:{...side,intersectionOverUnion:.7},meanIntersectionOverUnion:.75,minimumIntersectionOverUnion:.7,meanPrecision:.85,meanRecall:.75};
   const panelModuleUrl='/src/studio-form-silhouette-pair-panel.ts';
   const {mountStudioFormSilhouettePairPanel}=await import(/* @vite-ignore */ panelModuleUrl);
@@ -54,6 +54,7 @@ test('paired Studio panel binds each canonical form to its own saved reference a
  await page.getByRole('button',{name:'Tierform + Arbeitsform gemeinsam vergleichen'}).click();
  await expect(page.locator('#panel')).toContainText('Mittlere IoU: 75.00 %');
  await expect(page.locator('#panel')).toContainText('schwächste Form: 70.00 %');
+ await expect(page.locator('#panel canvas')).toHaveCount(6);
  const selections=await page.evaluate(()=> (window as any).__pairSelections);
  expect(selections.animal).toMatchObject({avatarId:'pakachi',formId:'animal-form',viewId:'animal-view',regionId:'animal-region',poseId:'animal-front',targetForm:'animal',meshCoordinateFrameId:'pakachi-root'});
  expect(selections.humanoid).toMatchObject({avatarId:'pakachi',formId:'work-form',viewId:'work-view',regionId:'work-region',poseId:'work-front',targetForm:'humanoid',meshCoordinateFrameId:'pakachi-root'});
