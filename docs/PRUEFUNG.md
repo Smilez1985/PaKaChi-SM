@@ -1,3 +1,9 @@
+## 2026-12-01 – Inaktives GLB beim Zwei-Form-Silhouettenvergleich laden
+
+Der Adapter `compareStudioFormModelPairSilhouettes()` lädt jetzt das gespeicherte inaktive Modellasset aus `StudioFormModelPair` mit Three.js `GLTFLoader.parseAsync`. Die aktive Szene wird vom Studio übergeben; die inaktive Form wird strikt anhand `pair.activeForm` aus dem jeweils anderen Slot dekodiert. Ein identischer Root wird abgewiesen. Die sechs Adapter-Regressionen prüfen beide möglichen aktiven Formslots, das tatsächlich dekodierte Quellasset und Ablehnungsfälle.
+
+Die Parser-Injektion ist ein Test-Seam; im Produktivpfad wird der echte GLTFLoader verwendet. Noch offen: gemeinsame Studio-Auswahloberfläche für beide Referenzansichten und visuelle Gegenüberstellung der beiden Ergebnisbilder. CI-Lauf [#46553100499](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46553100499) läuft.
+
 ## 2026-11-30 – Adapter für gespeicherte Tier-/Arbeitsform-Modellpaare
 
 `compareStudioFormModelPairSilhouettes()` verbindet `StudioFormModelPair` mit dem bereits vorhandenen atomaren Silhouettenvergleich. Der Aufrufer übergibt den bereits aktiven und den separat geladenen inaktiven GLTF-Root; die Zuordnung zu Tier-/Arbeitsform erfolgt ausschließlich anhand von `pair.activeForm`. Für beide Modellassets werden getrennte SHA-256-gebundene Manifeste, Inventare und Mesh-Bindings erzeugt. Ein gemeinsamer Root, ein abweichendes aktives Modell sowie falsche Referenz-Formslots werden abgewiesen. Die Operation verändert weder Modell noch Referenz.
