@@ -121,3 +121,12 @@ test('maps an active humanoid root and loads the animal slot as inactive', async
   assert.equal(report.animal.modelPixelCount > 0, true);
   assert.equal(report.humanoid.modelPixelCount > 0, true);
 });
+
+test('rejects a selection whose reference form ID differs from its saved model slot', async () => {
+  const wrongAnimal = { ...selection('animal'), formId: 'other-animal-form' };
+  await assert.rejects(() => compareStudioFormModelPairSilhouettes({
+    pair, activeModel: pair.animal.model,
+    activeRoot: modelRoot('AnimalMesh'), parseModel: async () => ({ scene: modelRoot('WorkMesh') }),
+    document, animalSelection: wrongAnimal, humanoidSelection: selection('humanoid'),
+  }), /gespeicherten Form-IDs/);
+});
