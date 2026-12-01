@@ -74,7 +74,7 @@ test('rejects reusing one scene root for both forms', async () => {
     pair, activeModel: pair.animal.model,
     activeRoot: root, parseModel: async () => ({ scene: root }),
     document, animalSelection: selection('animal'), humanoidSelection: selection('humanoid'),
-  }), /zwei getrennte/);
+  }), /separate GLTF-Szene/);
 });
 
 test('rejects a pair whose active model does not match the project model', async () => {
