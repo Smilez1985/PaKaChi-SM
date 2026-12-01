@@ -2,7 +2,7 @@
 
 Der Adapter `compareStudioFormModelPairSilhouettes()` lädt jetzt das gespeicherte inaktive Modellasset aus `StudioFormModelPair` mit Three.js `GLTFLoader.parseAsync`. Die aktive Szene wird vom Studio übergeben; die inaktive Form wird strikt anhand `pair.activeForm` aus dem jeweils anderen Slot dekodiert. Ein identischer Root wird abgewiesen. Die sechs Adapter-Regressionen prüfen beide möglichen aktiven Formslots, das tatsächlich dekodierte Quellasset und Ablehnungsfälle.
 
-Die Parser-Injektion ist ein Test-Seam; im Produktivpfad wird der echte GLTFLoader verwendet. Noch offen: gemeinsame Studio-Auswahloberfläche für beide Referenzansichten und visuelle Gegenüberstellung der beiden Ergebnisbilder. CI-Lauf [#46553100499](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46553100499) läuft.
+Die Parser-Injektion ist ein Test-Seam; im Produktivpfad wird der echte GLTFLoader verwendet. Noch offen: gemeinsame Studio-Auswahloberfläche für beide Referenzansichten und visuelle Gegenüberstellung der beiden Ergebnisbilder. **CI:** Cluster-Landmark-CI [#46553100499](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46553100499) auf Commit `5d9379b004` vollständig **success**: 154/154 Node-Regressionen, Chromium 6/6 Browser-E2E, TypeScript erfolgreich und Dependency-Audit ohne Schwachstellen.
 
 ## 2026-11-30 – Adapter für gespeicherte Tier-/Arbeitsform-Modellpaare
 
