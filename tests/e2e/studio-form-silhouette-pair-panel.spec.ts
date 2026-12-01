@@ -44,6 +44,10 @@ test('paired Studio panel binds each canonical form to its own saved reference a
   mountStudioFormSilhouettePairPanel(document.querySelector('#panel')!,doc,pair,async(animal:any,humanoid:any)=>{
    (window as any).__pairSelections={animal,humanoid};return report;
   });
+  const invalidPair=structuredClone(pair);
+  invalidPair.animal.formId='wrong-saved-slot';
+  const invalidPanel=document.createElement('section');invalidPanel.id='invalid-panel';document.body.append(invalidPanel);
+  mountStudioFormSilhouettePairPanel(invalidPanel,doc,invalidPair,async()=>report);
  });
  await expect(page.getByRole('heading',{name:'Tierform'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Arbeitsform'})).toBeVisible();
@@ -55,6 +59,7 @@ test('paired Studio panel binds each canonical form to its own saved reference a
  await expect(page.locator('#panel')).toContainText('Mittlere IoU: 75.00 %');
  await expect(page.locator('#panel')).toContainText('schwächste Form: 70.00 %');
  await expect(page.locator('#panel canvas')).toHaveCount(6);
+ await expect(page.locator('#invalid-panel')).toContainText('Modellslot-ID und Originalreferenz-Identität stimmen nicht überein');
  const selections=await page.evaluate(()=> (window as any).__pairSelections);
  expect(selections.animal).toMatchObject({avatarId:'pakachi',formId:'animal-form',viewId:'animal-view',regionId:'animal-region',poseId:'animal-front',targetForm:'animal',meshCoordinateFrameId:'pakachi-root'});
  expect(selections.humanoid).toMatchObject({avatarId:'pakachi',formId:'work-form',viewId:'work-view',regionId:'work-region',poseId:'work-front',targetForm:'humanoid',meshCoordinateFrameId:'pakachi-root'});
