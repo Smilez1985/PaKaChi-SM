@@ -49,8 +49,8 @@ test('paired Studio panel binds each canonical form to its own saved reference a
   const invalidPanel=document.createElement('section');invalidPanel.id='invalid-panel';document.body.append(invalidPanel);
   mountStudioFormSilhouettePairPanel(invalidPanel,doc,invalidPair,async()=>report);
  });
- await expect(page.getByRole('heading',{name:'Tierform'})).toBeVisible();
- await expect(page.getByRole('heading',{name:'Arbeitsform'})).toBeVisible();
+ await expect(page.locator('#panel').getByRole('heading',{name:'Tierform'})).toBeVisible();
+ await expect(page.locator('#panel').getByRole('heading',{name:'Arbeitsform'})).toBeVisible();
  await expect(page.locator('select').nth(0)).toHaveValue('animal-front');
  await expect(page.locator('select').nth(1)).toHaveValue('work-front');
  const frames=await page.locator('input').evaluateAll(inputs=>inputs.map(input=>(input as HTMLInputElement).value));
