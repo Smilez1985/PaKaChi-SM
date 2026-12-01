@@ -49,6 +49,9 @@ import { compareSelectedClusterFormSilhouette } from './cluster-form-silhouette-
 import { mountClusterFormSilhouettePanel } from './cluster-form-silhouette-panel.ts';
 import { compareStudioFormModelPairSilhouettes } from './studio-form-silhouette-pair.ts';
 import { mountStudioFormSilhouettePairPanel } from './studio-form-silhouette-pair-panel.ts';
+import { createClusterFormCalibrationPairReport } from './cluster-form-calibration-pair.ts';
+import { mountStudioFormCalibrationPairPanel } from './studio-form-calibration-pair-panel.ts';
+import { validStudioFormModelPair } from './studio-form-model-pair.ts';
 import type { StudioSurfacePickHit } from './studio-landmark-picking.ts';
 interface Snapshot {data:StudioData;values:Record<string,Transform>;semanticCatalog?:Cluster2DSemanticCatalog;clusterFormManifests?:StudioProject['clusterFormManifests']}
 interface Hooks { suspend:()=>void; resume:()=>void; changed:()=>void; feedback:(s:string)=>void }
@@ -659,6 +662,35 @@ export class StudioEditor {
     })();};
   }
 
+  private renderClusterFormCalibrationPairPanel(){
+    const panel=this.host.querySelector<HTMLElement>('#cluster-form-calibration-pair-panel');
+    if(!panel)return;
+    const doc=this.landmarkDocument;
+    const pair=this.project.formModels;
+    if(!doc){
+      panel.replaceChildren();
+      const note=document.createElement('p');note.className='subtle';
+      note.textContent='Nicht verfügbar: zuerst die zugehörige Bildreferenz mit bestätigten Landmarken und Kamerakalibrierungen laden.';
+      panel.append(note);
+      return;
+    }
+    if(!pair||!validStudioFormModelPair(pair,this.project.avatar.id,this.project.model)){
+      panel.replaceChildren();
+      const note=document.createElement('p');note.className='subtle';
+      note.textContent='Nicht verfügbar: ein gültiges, zum geöffneten Avatar und Modell passendes Tier-/Arbeitsform-Paar wird benötigt.';
+      panel.append(note);
+      return;
+    }
+    mountStudioFormCalibrationPairPanel(panel,doc,pair,async(animalIdentity,humanoidIdentity)=>{
+      const report=createClusterFormCalibrationPairReport({
+        animal:{document:doc,identity:animalIdentity},
+        humanoid:{document:doc,identity:humanoidIdentity},
+      });
+      if(this.disposed)throw new Error('Studio wurde während der Berechnung geschlossen.');
+      return report;
+    });
+  }
+
   private renderClusterFormSilhouettePanel(){
     const panel=this.host.querySelector<HTMLElement>('#cluster-form-silhouette-panel');
     if(!panel)return;
@@ -718,7 +750,7 @@ export class StudioEditor {
     <section class="studio-semantic-catalog" aria-labelledby="semantic-catalog-title"><h3 id="semantic-catalog-title">Gemeinsame Anatomie &amp; Oberflächen</h3><p class="subtle">Ein Charakterkatalog für Tierform und Arbeitsform. IDs bleiben stabil; Umbenennen ändert nur die lesbare Bezeichnung.</p>
       <h4>Anatomische Teile</h4><label for="catalog-part">Teil auswählen</label><select id="catalog-part"></select><label for="catalog-part-id">Stabile Part-ID</label><input id="catalog-part-id" maxlength="128" pattern="[a-z0-9][a-z0-9_-]*"><label for="catalog-part-label">Bezeichnung</label><input id="catalog-part-label" maxlength="100"><label for="catalog-part-parent">Übergeordnetes Teil</label><select id="catalog-part-parent"></select><div class="studio-actions"><button id="catalog-part-save">Teil speichern / hinzufügen</button><button id="catalog-part-delete">Teil löschen</button></div>
       <h4>Oberflächen-Layer</h4><label for="catalog-layer">Layer auswählen</label><select id="catalog-layer"></select><label for="catalog-layer-id">Stabile Layer-ID</label><input id="catalog-layer-id" maxlength="128" pattern="[a-z0-9][a-z0-9_-]*"><label for="catalog-layer-label">Bezeichnung</label><input id="catalog-layer-label" maxlength="100"><label for="catalog-layer-part">Anatomische Zuordnung</label><select id="catalog-layer-part"></select><div class="studio-actions"><button id="catalog-layer-save">Layer speichern / hinzufügen</button><button id="catalog-layer-delete">Layer löschen</button></div><p class="subtle" id="catalog-feedback" role="status">Gelöschte Teile oder Layer mit abhängigen Kindern, Landmarken oder Bindungen werden geschützt.</p></section>
-    <section class="studio-form-manifest"><h3>Manifest für geöffnetes Modell erzeugen</h3><p class="subtle">Die Form wird ausdrücklich von dir ausgewählt. Das Quellasset wird per SHA-256 gebunden; alle Dreiecke bleiben zunächst anatomisch und als Oberflächen-Layer unklassifiziert.</p><label for="cluster-current-form">Form dieses Modells</label><select id="cluster-current-form"><option value="animal">Tierform</option><option value="humanoid">Arbeitsform</option></select><button id="cluster-export-current-manifest">Unklassifiziertes Form-Manifest exportieren</button><label class="check"><input id="cluster-landmark-form-mapping-confirm" type="checkbox"> Ich bestätige: Die Formauswahl oben entspricht der Form der verwendeten Bildreferenz.</label><button id="cluster-export-landmark-evidence">Bestätigte Landmarken-Belege exportieren</button><input id="cluster-import-landmark-evidence-file" type="file" accept="application/json,.json" hidden><button id="cluster-import-landmark-evidence">Landmarken-Beleg importieren und prüfen</button><input id="cluster-import-reviewed-manifest-file" type="file" accept="application/json,.json" hidden><button id="cluster-import-reviewed-manifest">Übernommenes Manifest wiederherstellen</button><div id="cluster-landmark-review" aria-live="polite"><p class="subtle">Noch keine Klassifikationsvorschläge geladen.</p></div><section class="draft-rig-landmark-review"><h4>Gelenkanker prüfen</h4><p class="subtle">Kandidaten aus dem 3D-Landmarken-Beleg. Jede Zuordnung und Position muss geprüft werden. Die Freigabe verändert das Rig nicht.</p><div id="draft-rig-landmark-review-panel" aria-live="polite"><p class="subtle">Noch kein Beleg geladen.</p></div></section><p id="cluster-manifest-status" role="status" aria-live="polite">Noch kein Manifest erzeugt.</p><section class="skin-anatomy-proposal"><h4>Skin-Weight-Anatomie-Vorschläge</h4><p class="subtle">Automatisch aus dem Draft-Rig abgeleitet. Nur prüfen und exportieren; die Vorschläge verändern das Manifest nicht.</p><div id="cluster-skin-anatomy-proposals" aria-live="polite"><p class="subtle">Noch keine Vorschläge vorhanden.</p></div></section><section id="cluster-image-reference-pipeline" class="studio-form-manifest" aria-live="polite"></section><section id="cluster-form-silhouette-panel" class="studio-form-manifest" aria-live="polite"></section><section id="cluster-form-silhouette-pair-panel" class="studio-form-manifest" aria-live="polite"></section></section><section class="studio-form-comparison"><div id="cluster-form-comparison"></div></section>
+    <section class="studio-form-manifest"><h3>Manifest für geöffnetes Modell erzeugen</h3><p class="subtle">Die Form wird ausdrücklich von dir ausgewählt. Das Quellasset wird per SHA-256 gebunden; alle Dreiecke bleiben zunächst anatomisch und als Oberflächen-Layer unklassifiziert.</p><label for="cluster-current-form">Form dieses Modells</label><select id="cluster-current-form"><option value="animal">Tierform</option><option value="humanoid">Arbeitsform</option></select><button id="cluster-export-current-manifest">Unklassifiziertes Form-Manifest exportieren</button><label class="check"><input id="cluster-landmark-form-mapping-confirm" type="checkbox"> Ich bestätige: Die Formauswahl oben entspricht der Form der verwendeten Bildreferenz.</label><button id="cluster-export-landmark-evidence">Bestätigte Landmarken-Belege exportieren</button><input id="cluster-import-landmark-evidence-file" type="file" accept="application/json,.json" hidden><button id="cluster-import-landmark-evidence">Landmarken-Beleg importieren und prüfen</button><input id="cluster-import-reviewed-manifest-file" type="file" accept="application/json,.json" hidden><button id="cluster-import-reviewed-manifest">Übernommenes Manifest wiederherstellen</button><div id="cluster-landmark-review" aria-live="polite"><p class="subtle">Noch keine Klassifikationsvorschläge geladen.</p></div><section class="draft-rig-landmark-review"><h4>Gelenkanker prüfen</h4><p class="subtle">Kandidaten aus dem 3D-Landmarken-Beleg. Jede Zuordnung und Position muss geprüft werden. Die Freigabe verändert das Rig nicht.</p><div id="draft-rig-landmark-review-panel" aria-live="polite"><p class="subtle">Noch kein Beleg geladen.</p></div></section><p id="cluster-manifest-status" role="status" aria-live="polite">Noch kein Manifest erzeugt.</p><section class="skin-anatomy-proposal"><h4>Skin-Weight-Anatomie-Vorschläge</h4><p class="subtle">Automatisch aus dem Draft-Rig abgeleitet. Nur prüfen und exportieren; die Vorschläge verändern das Manifest nicht.</p><div id="cluster-skin-anatomy-proposals" aria-live="polite"><p class="subtle">Noch keine Vorschläge vorhanden.</p></div></section><section id="cluster-image-reference-pipeline" class="studio-form-manifest" aria-live="polite"></section><section id="cluster-form-calibration-pair-panel" class="studio-form-manifest" aria-live="polite"></section><section id="cluster-form-silhouette-panel" class="studio-form-manifest" aria-live="polite"></section><section id="cluster-form-silhouette-pair-panel" class="studio-form-manifest" aria-live="polite"></section></section><section class="studio-form-comparison"><div id="cluster-form-comparison"></div></section>
     <button id="figure-select" ${this.edit?'hidden':''}>Gesamte Figur bewegen</button>
     <label for="studio-points">Gelenk / Gesichtspunkt</label><select id="studio-points"><option value="">Punkt auswählen …</option></select>
     <div class="studio-actions" ${this.edit?'':'hidden'}><label>Position auf der Knochenstrecke <output id="bone-ratio-value">${Math.round(this.insertionRatio*100)} %</output><input id="bone-ratio" type="range" min="10" max="90" step="1" value="${Math.round(this.insertionRatio*100)}" aria-label="Position des Zwischengelenks"><span class="subtle">Vom Elternknochen zum ausgewählten Kindknochen; 50 % = Mitte.</span></label><button id="bone-add">＋ Knochen setzen</button><button id="bone-insert">Knochen dazwischen einfügen</button><button id="point-add">＋ Punkt setzen</button><button id="point-connect" ${this.point?'':'disabled'}>Verbinden / lösen</button></div>
@@ -750,6 +782,7 @@ export class StudioEditor {
     mountClusterFormComparison(q('cluster-form-comparison'),()=>this.project.semanticCatalog,()=>this.project.clusterFormManifests,pair=>this.setClusterFormManifests(pair));
     this.renderClusterSkinAnatomyProposalPanel();
     this.renderImageReferenceClusterPipelinePanel();
+    this.renderClusterFormCalibrationPairPanel();
     this.renderClusterFormSilhouettePanel();
     q<HTMLButtonElement>('cluster-export-current-manifest').onclick=()=>{void (async()=>{
       const button=q<HTMLButtonElement>('cluster-export-current-manifest'),status=q('cluster-manifest-status');
