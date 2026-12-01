@@ -20,6 +20,10 @@ function selectionFields(
   heading.textContent = form === 'animal' ? 'Tierform' : 'Arbeitsform';
   parent.append(heading);
   const identity = reference.selection;
+  if (identity.avatar.id !== pair.avatarId || identity.form.id !== asset.formId) {
+    throw new Error((form === 'animal' ? 'Tierform' : 'Arbeitsform') +
+      ': gespeicherte Modellslot-ID und Originalreferenz-Identität stimmen nicht überein.');
+  }
   const region = documentRef.regions.find(item => item.id === identity.regionId);
   const view = documentRef.views.find(item => item.id === identity.view.id);
   const refForm = documentRef.forms.find(item => item.id === identity.form.id);
