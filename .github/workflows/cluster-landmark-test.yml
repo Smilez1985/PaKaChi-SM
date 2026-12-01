@@ -15,6 +15,7 @@ on:
       - 'src/studio-landmark-evidence.ts'
       - 'src/studio-form-manifest.ts'
       - 'src/studio-form-silhouette-pair.ts'
+      - 'src/studio-form-silhouette-pair-panel.ts'
       - 'src/studio-editor.ts'
       - 'src/main.ts'
       - 'src/style.css'
