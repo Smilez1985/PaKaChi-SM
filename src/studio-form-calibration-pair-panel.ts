@@ -304,7 +304,7 @@ export function mountStudioFormCalibrationPairPanel(
       renderSide(results, 'Arbeitsform', report.humanoid);
       const note = document.createElement('p');
       note.className = 'subtle';
-      note.textContent = 'Nur Diagnose: Es werden weder Kameras automatisch kalibriert noch 3D-Punkte exportiert oder Modell-/Referenzdaten verändert. Erst nach bestandener Kalibrierungsprüfung ist der Silhouettenvergleich sinnvoll.';
+      note.textContent = 'Nur Diagnose: Es werden keine Kameras automatisch kalibriert, keine 3D-Punkte exportiert und keine Modell-/Referenzdaten verändert. Erst nach bestandener Kalibrierungsprüfung ist der Silhouettenvergleich sinnvoll.';
       results.append(note);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : String(error);
