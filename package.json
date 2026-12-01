@@ -56,5 +56,8 @@
     "prebuild": "npm run prepare:pakachi -- --if-needed",
     "local": "node scripts/prepare-pakachi.mjs --if-needed && npm run build && node server/local.mjs",
     "check:pakachi-surface": "node scripts/check-pakachi-surface.mjs"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.0"
   }
 }
