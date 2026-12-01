@@ -26,7 +26,7 @@ test('paired Studio panel binds each canonical form to its own saved reference a
     {id:'work-cal',sourceImageSha256:hash,avatarId:'pakachi',formId:'work-form',viewId:'work-view',poseId:'work-front',coordinateFrameId:frame,fx:.5,fy:.5,cx:.5,cy:.5,cameraToWorld:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
    ],
   };
-  const generationReference=(formId,viewId,regionId,label)=>({
+  const generationReference=(formId:string,viewId:string,regionId:string,label:string)=>({
    format:'pakachi-image-reference-generation',version:1,source:{sha256:hash,width:100,height:100},
    selection:{regionId,label,kind:'form',avatar:{id:'pakachi',label:'PaKaChi'},form:{id:formId,label},view:{id:viewId,label},
     crop:{x:0,y:0,width:45,height:90,sha256:'d'.repeat(64)},mask:{type:'rectangle',vertices:4,holes:0}},
@@ -38,7 +38,8 @@ test('paired Studio panel binds each canonical form to its own saved reference a
   };
   const side={imageWidth:100,imageHeight:100,regionPixelCount:100,modelPixelCount:90,intersectionPixelCount:80,falsePositivePixelCount:10,falseNegativePixelCount:20,intersectionOverUnion:.8,precision:80/90,recall:.8};
   const report={avatarId:'pakachi',animal:side,humanoid:{...side,intersectionOverUnion:.7},meanIntersectionOverUnion:.75,minimumIntersectionOverUnion:.7,meanPrecision:.85,meanRecall:.75};
-  const {mountStudioFormSilhouettePairPanel}=await import('/src/studio-form-silhouette-pair-panel.ts');
+  const panelModuleUrl='/src/studio-form-silhouette-pair-panel.ts';
+  const {mountStudioFormSilhouettePairPanel}=await import(/* @vite-ignore */ panelModuleUrl);
   (window as any).__pairSelections=null;
   mountStudioFormSilhouettePairPanel(document.querySelector('#panel')!,doc,pair,async(animal:any,humanoid:any)=>{
    (window as any).__pairSelections={animal,humanoid};return report;
