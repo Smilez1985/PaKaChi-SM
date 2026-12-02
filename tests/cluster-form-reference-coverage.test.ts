@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClusterFormReferenceCoverageReport } from '../src/cluster-form-reference-coverage.ts';
+import type { ClusterFormReferenceCoverageInput } from '../src/cluster-form-reference-coverage.ts';
 import type { ClusterManifest } from '../src/cluster-architecture.ts';
 import type { ImageReferenceDocument } from '../src/image-reference.ts';
 import type { StudioLandmarkEvidenceBundle } from '../src/studio-landmark-evidence.ts';
@@ -28,7 +29,7 @@ function imageDocument(formId: string, viewId: string, regionId: string, hash: s
     landmarks: [{ id: 'body-center-' + formId, regionId, partId: 'body', surfaceLayerId: 'fur', poseId: 'neutral', x: 50, y: 50, radiusPx: 20 }],
   };
 }
-const input = () => ({
+const input = (): ClusterFormReferenceCoverageInput => ({
   catalog: {
     schemaVersion: 1 as const, characterId: 'pakachi',
     parts: [{ id: 'body', label: 'Body', parentPartId: null }],
