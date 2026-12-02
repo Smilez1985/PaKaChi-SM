@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
 import { mountClusterFormReferenceCoverage } from '../src/cluster-form-reference-coverage-panel.ts';
-import { createPaKaChiSemanticCatalog } from '../src/cluster-2d-classifier.ts';
 import type { ClusterManifest } from '../src/cluster-architecture.ts';
 import type { ImageReferenceDocument } from '../src/image-reference.ts';
 
