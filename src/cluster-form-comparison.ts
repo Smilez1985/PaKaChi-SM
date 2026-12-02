@@ -8,6 +8,8 @@ export interface ClusterFormSemanticCoverage {
   sourceAssetSha256: string;
   totalTriangles: number;
   unassignedTriangles: number;
+  assignedTrianglePercent: number;
+  unassignedTrianglePercent: number;
   parts: Array<{ id: string; triangleCount: number; meshIds: string[] }>;
   surfaceLayers: Array<{ id: string; triangleCount: number; meshIds: string[] }>;
 }
@@ -22,6 +24,9 @@ export interface ClusterFormComparison {
     animalTriangles: number;
     humanoidTriangles: number;
     triangleDelta: number;
+    animalSharePercent: number;
+    humanoidSharePercent: number;
+    shareDeltaPercentagePoints: number;
   }>;
   surfaceLayers: Array<{
     id: string;
@@ -94,6 +99,8 @@ export function compareClusterCharacterForms(
       sourceAssetSha256: manifest.sourceAssetSha256,
       totalTriangles: manifest.assignments.length,
       unassignedTriangles,
+      assignedTrianglePercent: manifest.assignments.length ? ((manifest.assignments.length - unassignedTriangles) / manifest.assignments.length) * 100 : 0,
+      unassignedTrianglePercent: manifest.assignments.length ? (unassignedTriangles / manifest.assignments.length) * 100 : 0,
       parts: rows(catalog.parts.map(part => part.id), partCounts),
       surfaceLayers: rows(catalog.surfaceLayers.map(layer => layer.id), layerCounts),
     };
@@ -108,9 +115,13 @@ export function compareClusterCharacterForms(
   ) => entries.map(entry => {
     const animalTriangles = left.find(item => item.id === entry.id)?.triangleCount ?? 0;
     const humanoidTriangles = right.find(item => item.id === entry.id)?.triangleCount ?? 0;
+    const animalSharePercent = animalCoverage.totalTriangles ? animalTriangles / animalCoverage.totalTriangles * 100 : 0;
+    const humanoidSharePercent = humanoidCoverage.totalTriangles ? humanoidTriangles / humanoidCoverage.totalTriangles * 100 : 0;
     return {
       id: entry.id, label: entry.label, animalTriangles, humanoidTriangles,
       triangleDelta: humanoidTriangles - animalTriangles,
+      animalSharePercent, humanoidSharePercent,
+      shareDeltaPercentagePoints: humanoidSharePercent - animalSharePercent,
     };
   });
 

@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Der gemeinsame Tier-/Arbeitsform-Anatomievergleich zeigt neben absoluten Dreieckszahlen jetzt je Form normierte Prozentanteile pro anatomischem Part und Oberflächen-Layer sowie die gesamte zugeordnete/unaufgelöste Topologie-Abdeckung. Die Anzeige warnt ausdrücklich, dass diese Anteile von der Triangulierungsdichte abhängen und keine Flächenanteile oder geometrische Gleichheit darstellen. Regressionen prüfen vollständige und teilweise unaufgelöste Manifeste.
 - Gemeinsame Studio-Oberfläche `mountStudioFormSilhouettePairPanel()` für den atomaren Tier-/Arbeitsform-Silhouettenvergleich: beide Formslots übernehmen ihre eigene gespeicherte Generierungsreferenz und bieten unabhängige Pose-/Koordinatenrahmen-Auswahl. Das Studio lädt die inaktive GLB-Szene automatisch aus dem gespeicherten Modellpaar; je Form werden bestätigte 2D-Region, projizierte 3D-Silhouette und Abweichungskarte neben Einzelwerten und gemeinsamen Mittel-/Mindest-IoU angezeigt. Browserregression prüft Form-/Referenzbindungen, alle sechs visuellen Ergebnis-Canvas, falsche gespeicherte Formslot-IDs sowie den sichtbaren Zurückweisungszustand. Der Adapter erzwingt dieselbe Slotbindung auch unabhängig von der UI. Cluster-Landmark-CI [#46595656358](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/46595656358): 155/155 Node-Regressionen, 7/7 Chromium-E2E, TypeScript und Audit erfolgreich.
 
 ### Security
