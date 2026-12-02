@@ -42,6 +42,7 @@ on:
       - 'src/studio-surface-hit.ts'
       - 'src/studio-view.ts'
       - 'tests/cluster-*.test.ts'
+      - 'tests/cluster-form-reference-coverage-panel.test.ts'
       - 'tests/studio-landmark-picking.test.ts'
       - 'tests/studio-form-manifest.test.ts'
       - 'tests/studio-form-silhouette-pair.test.ts'
