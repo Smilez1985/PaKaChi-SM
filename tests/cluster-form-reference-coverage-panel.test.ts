@@ -48,14 +48,14 @@ test('Studio reference coverage panel accepts both form references and displays 
       surfaceLayers: [{ id: 'fur', label: 'Fur', partId: null }],
     }));
     const files = host.querySelectorAll('input[type="file"]');
-    installFile(files[0]!, reference('animal-form', 'animal-front', 'animal-body', 'c'));
-    installFile(files[1]!, manifest('animal', 'animal-mesh'));
-    installFile(files[2]!, reference('work-form', 'work-front', 'work-body', 'd'));
-    installFile(files[3]!, manifest('humanoid', 'work-mesh'));
+    installFile(files[0] as unknown as FakeInput, reference('animal-form', 'animal-front', 'animal-body', 'c'));
+    installFile(files[1] as unknown as FakeInput, manifest('animal', 'animal-mesh'));
+    installFile(files[2] as unknown as FakeInput, reference('work-form', 'work-front', 'work-body', 'd'));
+    installFile(files[3] as unknown as FakeInput, manifest('humanoid', 'work-mesh'));
     const textInputs = host.querySelectorAll('input[type="text"]');
     for (const [index, value] of ['pakachi-avatar', 'animal-form', 'work-form'].entries()) {
       (textInputs[index] as unknown as FakeInput).value = value;
-      textInputs[index]!.dispatchEvent(new Event('input', { bubbles: true }));
+      (textInputs[index] as unknown as FakeInput).dispatchEvent(new window.Event('input', { bubbles: true }));
     }
     const button = host.querySelector('button') as unknown as FakeInput;
     assert.equal(button.disabled, false);
