@@ -21,6 +21,15 @@ function render(host: HTMLElement, report: ClusterFormReferenceCoverageReport): 
   host.replaceChildren();
   const summary = node('p', 'Charakter ' + report.characterId + ' · Referenzavatar ' + report.avatarId + ' · Nur lesende Prüfung');
   host.append(summary);
+  for (const [label, side] of [['Tierform', report.animal], ['Arbeitsform', report.humanoid]] as const) {
+    const rows = [...side.parts, ...side.surfaceLayers];
+    const count = (status: string) => rows.filter(row => row.status === status).length;
+    host.append(node('p', label + ': ' + side.referenceLandmarks + ' bestätigte Landmarken · ' +
+      side.referenceRegions + ' Referenzregionen · ' + side.assignedTriangles + '/' + side.totalTriangles +
+      ' zugeordnete Dreiecke · Evidenz: ' + count('reference-and-mesh') + ' Referenz + Mesh, ' +
+      count('reference-only') + ' nur Referenz, ' + count('mesh-only') + ' nur Mesh, ' +
+      count('missing') + ' ohne Evidenz'));
+  }
   const table = node('table');
   const header = node('tr');
   for (const title of ['Form', 'Semantik', 'Evidenz', 'Referenzregionen', 'Ansichten / Posen', 'Dreiecke', 'Mesh-IDs']) header.append(node('th', title));
