@@ -35,8 +35,8 @@ test('compares animal and humanoid semantic coverage using shared IDs and form-l
   assert.equal(result.parts.find(item => item.id === 'head')?.humanoidTriangles, 1);
   assert.equal(result.animal.assignedTrianglePercent, 100);
   assert.equal(result.animal.unassignedTrianglePercent, 0);
-  assert.equal(result.parts.find(item => item.id === 'body')?.animalSharePercent, 200 / 3);
-  assert.equal(result.parts.find(item => item.id === 'head')?.humanoidSharePercent, 100 / 3);
+  assert.equal(result.parts.find(item => item.id === 'body')?.animalSharePercent, 2 / 3 * 100);
+  assert.equal(result.parts.find(item => item.id === 'head')?.humanoidSharePercent, 1 / 3 * 100);
   assert.equal(result.parts.find(item => item.id === 'head')?.shareDeltaPercentagePoints, 0);
   assert.deepEqual(result.animal.parts.find(item => item.id === 'body')?.meshIds, ['animal-mesh-body']);
   assert.deepEqual(result.humanoid.parts.find(item => item.id === 'body')?.meshIds, ['humanoid-mesh-body']);
@@ -58,7 +58,7 @@ test('reports missing semantic coverage and unresolved triangles without inventi
   assert.equal(result.parts.find(item => item.id === 'body')?.triangleDelta, -1);
   assert.equal(result.parts.find(item => item.id === 'body')?.animalSharePercent, 200 / 3);
   assert.equal(result.parts.find(item => item.id === 'body')?.humanoidSharePercent, 100 / 3);
-  assert.equal(result.parts.find(item => item.id === 'body')?.shareDeltaPercentagePoints, -100 / 3);
+  assert.equal(result.parts.find(item => item.id === 'body')?.shareDeltaPercentagePoints, (1 / 3 * 100) - (2 / 3 * 100));
   assert.equal(result.humanoid.parts.find(item => item.id === 'body')?.meshIds[0], 'humanoid-mesh-body');
   assert.equal(result.humanoid.parts.find(item => item.id === 'tail')?.triangleCount, 0);
 });
