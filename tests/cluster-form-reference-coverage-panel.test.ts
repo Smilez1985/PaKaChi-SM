@@ -28,7 +28,7 @@ function reference(formId: string, viewId: string, regionId: string, hash: strin
     landmarks: [{ id: 'center-' + formId, regionId, partId: 'body', surfaceLayerId: 'fur', poseId: 'neutral', x: 50, y: 50, radiusPx: 20 }],
   };
 }
-type FakeInput = HTMLInputElement & { files: FileList | Array<{ size: number; text(): Promise<string> }> };
+type FakeInput = { files?: unknown; value: string; dispatchEvent(event: any): boolean; click(): void; disabled: boolean };
 function installFile(input: FakeInput, value: unknown): void {
   Object.defineProperty(input, 'files', { configurable: true, value: [{ size: JSON.stringify(value).length, text: async () => JSON.stringify(value) }] });
   input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -47,17 +47,17 @@ test('Studio reference coverage panel accepts both form references and displays 
       parts: [{ id: 'body', label: 'Body', parentPartId: null }],
       surfaceLayers: [{ id: 'fur', label: 'Fur', partId: null }],
     }));
-    const files = host.querySelectorAll('input[type="file"]') as unknown as NodeListOf<FakeInput>;
+    const files = host.querySelectorAll('input[type="file"]');
     installFile(files[0]!, reference('animal-form', 'animal-front', 'animal-body', 'c'));
     installFile(files[1]!, manifest('animal', 'animal-mesh'));
     installFile(files[2]!, reference('work-form', 'work-front', 'work-body', 'd'));
     installFile(files[3]!, manifest('humanoid', 'work-mesh'));
     const textInputs = host.querySelectorAll('input[type="text"]');
     for (const [index, value] of ['pakachi-avatar', 'animal-form', 'work-form'].entries()) {
-      (textInputs[index] as HTMLInputElement).value = value;
+      (textInputs[index] as unknown as FakeInput).value = value;
       textInputs[index]!.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    const button = host.querySelector('button') as HTMLButtonElement;
+    const button = host.querySelector('button') as unknown as FakeInput;
     assert.equal(button.disabled, false);
     button.click();
     await new Promise(resolve => setTimeout(resolve, 0));
