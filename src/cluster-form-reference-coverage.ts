@@ -5,11 +5,13 @@ import type { Cluster2DSemanticCatalog } from './cluster-2d-classifier.ts';
 import { compareClusterCharacterForms } from './cluster-form-comparison.ts';
 import type { ImageReferenceDocument } from './image-reference.ts';
 import { validateImageReferenceDocument } from './image-reference.ts';
+import type { StudioLandmarkEvidenceBundle } from './studio-landmark-evidence.ts';
 
 export interface ClusterFormReferenceSide {
   document: ImageReferenceDocument;
   identity: { avatarId: string; formId: string };
   manifest: ClusterManifest;
+  landmarkEvidence?: StudioLandmarkEvidenceBundle | null;
 }
 export interface ClusterFormReferenceCoverageInput {
   catalog: Cluster2DSemanticCatalog;
@@ -28,6 +30,13 @@ export interface ClusterFormReferenceCoverageRow {
   meshIds: string[];
   status: ClusterReferenceEvidenceStatus;
 }
+export interface ClusterFormLandmarkCorrespondenceCoverage {
+  sidecarProvided: boolean;
+  reviewedLandmarks: number;
+  referenceLandmarksWithoutReview: number;
+  reviewedTriangles: number;
+  landmarkIds: string[];
+}
 export interface ClusterFormReferenceCoverageSide {
   form: 'animal' | 'humanoid';
   avatarId: string;
@@ -39,6 +48,7 @@ export interface ClusterFormReferenceCoverageSide {
   unassignedTriangles: number;
   referenceLandmarks: number;
   referenceRegions: number;
+  landmarkCorrespondence: ClusterFormLandmarkCorrespondenceCoverage;
   parts: ClusterFormReferenceCoverageRow[];
   surfaceLayers: ClusterFormReferenceCoverageRow[];
 }
@@ -54,6 +64,60 @@ export interface ClusterFormReferenceCoverageReport {
 
 type Evidence = { count: number; regions: Set<string>; views: Set<string>; poses: Set<string> };
 type Topology = { count: number; meshes: Set<string> };
+
+function validateCorrespondenceSidecar(
+  side: ClusterFormReferenceSide,
+  form: 'animal' | 'humanoid',
+  seeds: ReturnType<typeof imageReferenceLandmarksToCluster2DSeeds>,
+): ClusterFormLandmarkCorrespondenceCoverage {
+  const bundle = side.landmarkEvidence;
+  if (bundle == null) return {
+    sidecarProvided: false, reviewedLandmarks: 0,
+    referenceLandmarksWithoutReview: seeds.length, reviewedTriangles: 0, landmarkIds: [],
+  };
+  if (bundle.format !== 'pakachi-cluster-landmark-evidence' || bundle.version !== 1 ||
+      bundle.formMappingConfirmed !== true || bundle.form !== form ||
+      bundle.avatarId !== side.identity.avatarId || bundle.formId !== side.identity.formId ||
+      bundle.sourceImageSha256 !== side.document.source.sha256 ||
+      bundle.sourceAssetSha256 !== side.manifest.sourceAssetSha256 ||
+      !Array.isArray(bundle.correspondences) || bundle.correspondences.length > 10000) {
+    throw new Error('Invalid ' + form + ' landmark evidence sidecar provenance.');
+  }
+  const seedById = new Map(seeds.map(seed => [seed.id, seed]));
+  const meshById = new Map(side.manifest.meshes.map(mesh => [mesh.id, mesh]));
+  const seen = new Set<string>();
+  const triangles = new Set<string>();
+  for (const item of bundle.correspondences) {
+    if (!item || typeof item !== 'object' || typeof item.landmarkId !== 'string' ||
+        seen.has(item.landmarkId) || item.origin !== 'user' || item.policy !== 'locked') {
+      throw new Error('Invalid or duplicate reviewed landmark correspondence.');
+    }
+    const seed = seedById.get(item.landmarkId);
+    if (!seed || item.viewId !== seed.viewId || item.poseId !== seed.poseId ||
+        item.partId !== seed.partId || (item.surfaceLayerId ?? null) !== (seed.surfaceLayerId ?? null)) {
+      throw new Error('Reviewed correspondence does not match the selected 2D reference landmark.');
+    }
+    const mesh = meshById.get(item.meshId);
+    if (!mesh || !Number.isSafeInteger(item.triangleIndex) || item.triangleIndex < 0 ||
+        item.triangleIndex >= mesh.triangleCount ||
+        !Array.isArray(item.barycentric) || item.barycentric.length !== 3 ||
+        !item.barycentric.every(value => Number.isFinite(value) && value >= 0 && value <= 1) ||
+        Math.abs(item.barycentric.reduce((sum, value) => sum + value, 0) - 1) > 1e-5 ||
+        !Array.isArray(item.position) || item.position.length !== 3 ||
+        !item.position.every(Number.isFinite) || !Number.isFinite(item.radius) || item.radius <= 0) {
+      throw new Error('Reviewed correspondence references invalid mesh geometry coordinates.');
+    }
+    seen.add(item.landmarkId);
+    triangles.add(item.meshId + ':' + item.triangleIndex);
+  }
+  return {
+    sidecarProvided: true,
+    reviewedLandmarks: seen.size,
+    referenceLandmarksWithoutReview: seeds.length - seen.size,
+    reviewedTriangles: triangles.size,
+    landmarkIds: [...seen].sort(),
+  };
+}
 
 function buildSide(
   side: ClusterFormReferenceSide,
@@ -79,6 +143,7 @@ function buildSide(
   }
   const seeds = imageReferenceLandmarksToCluster2DSeeds(side.document, catalog)
     .filter(seed => seed.avatarId === side.identity.avatarId && seed.formId === side.identity.formId);
+  const landmarkCorrespondence = validateCorrespondenceSidecar(side, form, seeds);
   const landmarks = new Map((side.document.landmarks ?? []).map(item => [item.id, item]));
   const partEvidence = new Map<string, Evidence>();
   const layerEvidence = new Map<string, Evidence>();
@@ -134,15 +199,16 @@ function buildSide(
     totalTriangles: side.manifest.assignments.length,
     assignedTriangles: side.manifest.assignments.length - unassignedTriangles,
     unassignedTriangles, referenceLandmarks: seeds.length, referenceRegions: referenceRegionIds.size,
-    parts: rows(catalog.parts, partEvidence, partTopology),
+    landmarkCorrespondence, parts: rows(catalog.parts, partEvidence, partTopology),
     surfaceLayers: rows(catalog.surfaceLayers, layerEvidence, layerTopology),
   };
 }
 
 /**
- * Joins confirmed 2D landmark evidence with semantic 3D topology coverage.
- * It never pairs individual image landmarks with mesh triangles and never
- * interprets 2D pixels as 3D geometry.
+ * Joins confirmed 2D landmarks with semantic 3D topology and, when supplied,
+ * source-bound manually reviewed surface correspondences. The sidecar check
+ * validates hashes, identity, landmark metadata, mesh IDs and triangle bounds;
+ * it does not re-open or geometrically compare the live model.
  */
 export function createClusterFormReferenceCoverageReport(
   input: ClusterFormReferenceCoverageInput,
@@ -153,7 +219,6 @@ export function createClusterFormReferenceCoverageReport(
   if (input.animal.identity.avatarId !== input.humanoid.identity.avatarId) {
     throw new Error('Both forms must belong to the same explicitly selected reference avatar.');
   }
-  // Validate both manifests atomically, including their shared semantic IDs and form slots.
   compareClusterCharacterForms(input.catalog, input.animal.manifest, input.humanoid.manifest);
   const animal = buildSide(input.animal, 'animal', input.catalog);
   const humanoid = buildSide(input.humanoid, 'humanoid', input.catalog);

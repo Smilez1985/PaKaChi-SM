@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createClusterFormReferenceCoverageReport } from '../src/cluster-form-reference-coverage.ts';
 import type { ClusterManifest } from '../src/cluster-architecture.ts';
 import type { ImageReferenceDocument } from '../src/image-reference.ts';
+import type { StudioLandmarkEvidenceBundle } from '../src/studio-landmark-evidence.ts';
 
 function manifest(form: 'animal' | 'humanoid', meshId: string): ClusterManifest {
   return {
@@ -16,7 +17,6 @@ function manifest(form: 'animal' | 'humanoid', meshId: string): ClusterManifest 
     overrides: [],
   };
 }
-
 function imageDocument(formId: string, viewId: string, regionId: string, hash: string): ImageReferenceDocument {
   return {
     format: 'pakachi-image-reference', version: 1,
@@ -37,6 +37,17 @@ const input = () => ({
   animal: { document: imageDocument('animal-form', 'animal-front', 'animal-body', 'c'), identity: { avatarId: 'pakachi-avatar', formId: 'animal-form' }, manifest: manifest('animal', 'animal-body-mesh') },
   humanoid: { document: imageDocument('work-form', 'work-front', 'work-body', 'd'), identity: { avatarId: 'pakachi-avatar', formId: 'work-form' }, manifest: manifest('humanoid', 'work-body-mesh') },
 });
+const sidecar = (form: 'animal' | 'humanoid', formId: string, imageHash: string, assetHash: string, meshId: string): StudioLandmarkEvidenceBundle => ({
+  format: 'pakachi-cluster-landmark-evidence', version: 1,
+  sourceAssetSha256: assetHash.repeat(64), sourceImageSha256: imageHash.repeat(64),
+  avatarId: 'pakachi-avatar', formId, form, formMappingConfirmed: true,
+  correspondences: [{
+    landmarkId: 'body-center-' + formId, viewId: form === 'animal' ? 'animal-front' : 'work-front',
+    poseId: 'neutral', meshId, triangleIndex: 0, barycentric: [0.2,0.3,0.5],
+    partId: 'body', surfaceLayerId: 'fur', position: [0.3,0.5,0],
+    radius: 0.1, origin: 'user', policy: 'locked',
+  }],
+});
 
 test('joins confirmed per-form 2D reference landmarks with semantic topology without pairing geometry', () => {
   const report = createClusterFormReferenceCoverageReport(input());
@@ -49,6 +60,33 @@ test('joins confirmed per-form 2D reference landmarks with semantic topology wit
   assert.equal(report.animal.surfaceLayers[0]!.status, 'reference-and-mesh');
   assert.equal(report.automaticCorrespondenceCreated, false);
   assert.equal(report.geometryCompared, false);
+  assert.equal(report.animal.landmarkCorrespondence.sidecarProvided, false);
+  assert.equal(report.animal.landmarkCorrespondence.referenceLandmarksWithoutReview, 1);
+});
+
+test('counts only source-bound, manually reviewed landmark-to-triangle sidecar evidence', () => {
+  const value = input();
+  value.animal.landmarkEvidence = sidecar('animal','animal-form','c','a','animal-body-mesh');
+  value.humanoid.landmarkEvidence = sidecar('humanoid','work-form','d','b','work-body-mesh');
+  const report = createClusterFormReferenceCoverageReport(value);
+  assert.equal(report.animal.landmarkCorrespondence.reviewedLandmarks, 1);
+  assert.equal(report.animal.landmarkCorrespondence.referenceLandmarksWithoutReview, 0);
+  assert.equal(report.animal.landmarkCorrespondence.reviewedTriangles, 1);
+  assert.deepEqual(report.humanoid.landmarkCorrespondence.landmarkIds, ['body-center-work-form']);
+});
+
+test('rejects stale provenance, unknown triangles and mismatched reference landmark metadata', () => {
+  const stale = input();
+  stale.animal.landmarkEvidence = sidecar('animal','animal-form','c','z','animal-body-mesh');
+  assert.throws(() => createClusterFormReferenceCoverageReport(stale), /sidecar provenance/);
+  const wrongTriangle = input();
+  wrongTriangle.animal.landmarkEvidence = sidecar('animal','animal-form','c','a','animal-body-mesh');
+  wrongTriangle.animal.landmarkEvidence.correspondences[0]!.triangleIndex = 1;
+  assert.throws(() => createClusterFormReferenceCoverageReport(wrongTriangle), /invalid mesh geometry coordinates/);
+  const wrongLandmark = input();
+  wrongLandmark.animal.landmarkEvidence = sidecar('animal','animal-form','c','a','animal-body-mesh');
+  wrongLandmark.animal.landmarkEvidence.correspondences[0]!.poseId = 'other-pose';
+  assert.throws(() => createClusterFormReferenceCoverageReport(wrongLandmark), /does not match/);
 });
 
 test('keeps absent and unconfirmed reference evidence distinct from existing mesh assignments', () => {

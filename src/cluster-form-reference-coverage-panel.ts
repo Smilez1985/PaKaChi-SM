@@ -3,6 +3,7 @@ import type { ClusterFormReferenceCoverageReport, ClusterFormReferenceCoverageRo
 import type { Cluster2DSemanticCatalog } from './cluster-2d-classifier.ts';
 import type { ClusterManifest } from './cluster-architecture.ts';
 import type { ImageReferenceDocument } from './image-reference.ts';
+import type { StudioLandmarkEvidenceBundle } from './studio-landmark-evidence.ts';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, value?: string): HTMLElementTagNameMap[K] {
@@ -19,16 +20,18 @@ async function readJson<T>(input: HTMLInputElement, label: string): Promise<T> {
 }
 function render(host: HTMLElement, report: ClusterFormReferenceCoverageReport): void {
   host.replaceChildren();
-  const summary = node('p', 'Charakter ' + report.characterId + ' · Referenzavatar ' + report.avatarId + ' · Nur lesende Prüfung');
-  host.append(summary);
+  host.append(node('p', 'Charakter ' + report.characterId + ' · Referenzavatar ' + report.avatarId + ' · Nur lesende Prüfung'));
   for (const [label, side] of [['Tierform', report.animal], ['Arbeitsform', report.humanoid]] as const) {
     const rows = [...side.parts, ...side.surfaceLayers];
     const count = (status: string) => rows.filter(row => row.status === status).length;
+    const mapped = side.landmarkCorrespondence;
     host.append(node('p', label + ': ' + side.referenceLandmarks + ' bestätigte Landmarken · ' +
       side.referenceRegions + ' Referenzregionen · ' + side.assignedTriangles + '/' + side.totalTriangles +
-      ' zugeordnete Dreiecke · Evidenz: ' + count('reference-and-mesh') + ' Referenz + Mesh, ' +
-      count('reference-only') + ' nur Referenz, ' + count('mesh-only') + ' nur Mesh, ' +
-      count('missing') + ' ohne Evidenz'));
+      ' zugeordnete Dreiecke · ' + (mapped.sidecarProvided
+        ? mapped.reviewedLandmarks + ' bestätigte 2D/3D-Korrespondenzen, ' + mapped.referenceLandmarksWithoutReview + ' ohne 3D-Zuordnung, ' + mapped.reviewedTriangles + ' betroffene Dreiecke'
+        : 'kein Landmarken-Korrespondenz-Sidecar geladen') + ' · Evidenz: ' +
+      count('reference-and-mesh') + ' Referenz + Mesh, ' + count('reference-only') +
+      ' nur Referenz, ' + count('mesh-only') + ' nur Mesh, ' + count('missing') + ' ohne Evidenz'));
   }
   const table = node('table');
   const header = node('tr');
@@ -49,7 +52,7 @@ function render(host: HTMLElement, report: ClusterFormReferenceCoverageReport): 
     appendRows('Layer', side.surfaceLayers);
   }
   host.append(table);
-  host.append(node('p', 'Wichtig: „Referenz + Mesh“ bedeutet nur gemeinsame semantische IDs. Es ist keine geprüfte Landmarken-zu-Dreieck-Korrespondenz und kein Geometrievergleich. Der Bericht erzeugt oder verändert keine Zuordnungen.'));
+  host.append(node('p', 'Wichtig: „Referenz + Mesh“ bedeutet nur gemeinsame semantische IDs. Der Sidecar-Abgleich prüft Quellhashes, Form-/Avatarbindung, Landmarkenmetadaten und Dreiecksgrenzen; er lädt die Live-Geometrie nicht erneut und beweist daher keine aktuelle geometrische Gleichheit. Der Bericht erzeugt oder verändert keine Zuordnungen.'));
 }
 export function mountClusterFormReferenceCoverage(
   host: HTMLElement,
@@ -57,7 +60,7 @@ export function mountClusterFormReferenceCoverage(
 ): { dispose: () => void } {
   const panel = node('section'); panel.className = 'form-comparison';
   panel.append(node('h3', '2D-Referenzabdeckung je Form'));
-  panel.append(node('p', 'Für beide Formen jeweils das Bildreferenz-Dokument und das passende Cluster-Manifest laden. Die Referenz-Avatar-ID und Form-ID werden explizit angegeben.'));
+  panel.append(node('p', 'Für beide Formen jeweils Bildreferenz, Cluster-Manifest und optional den exportierten Landmarken-Korrespondenz-Sidecar laden. Avatar- und Form-IDs werden ausdrücklich angegeben.'));
   const makeFile = (labelText: string) => {
     const label = node('label', labelText);
     const input = node('input'); input.type = 'file'; input.accept = '.json,application/json';
@@ -70,18 +73,23 @@ export function mountClusterFormReferenceCoverage(
   };
   const animalImage = makeFile('Tierform · Bildreferenz JSON');
   const animalManifest = makeFile('Tierform · Cluster-Manifest JSON');
+  const animalEvidence = makeFile('Tierform · Landmarken-Korrespondenz JSON (optional)');
   const humanoidImage = makeFile('Arbeitsform · Bildreferenz JSON');
   const humanoidManifest = makeFile('Arbeitsform · Cluster-Manifest JSON');
+  const humanoidEvidence = makeFile('Arbeitsform · Landmarken-Korrespondenz JSON (optional)');
   const avatar = makeText('Gemeinsame Referenz-Avatar-ID', 'z. B. pakachi');
   const animalForm = makeText('Tierform-ID im Referenzdokument', 'z. B. animal');
   const humanoidForm = makeText('Arbeitsform-ID im Referenzdokument', 'z. B. work');
   const button = node('button', 'Referenzabdeckung prüfen'); button.type = 'button'; button.disabled = true;
-  const status = node('p', 'Vier Dateien und alle drei IDs angeben.'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+  const status = node('p', 'Vier Pflichtdateien, optional zwei Sidecars und alle drei IDs angeben.'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const output = node('div'); output.className = 'form-comparison-report';
-  const controls = [animalImage.input, animalManifest.input, humanoidImage.input, humanoidManifest.input, avatar.input, animalForm.input, humanoidForm.input];
-  const update = () => { button.disabled = !controls.every(input => input.type === 'file' ? !!input.files?.length : !!input.value.trim()); };
+  const requiredFiles = [animalImage.input, animalManifest.input, humanoidImage.input, humanoidManifest.input];
+  const optionalFiles = [animalEvidence.input, humanoidEvidence.input];
+  const identityInputs = [avatar.input, animalForm.input, humanoidForm.input];
+  const controls = [...requiredFiles, ...optionalFiles, ...identityInputs];
+  const update = () => { button.disabled = !requiredFiles.every(input => !!input.files?.length) || !identityInputs.every(input => !!input.value.trim()); };
   controls.forEach(input => input.addEventListener('change', update));
-  controls.slice(4).forEach(input => input.addEventListener('input', update));
+  identityInputs.forEach(input => input.addEventListener('input', update));
   button.addEventListener('click', async () => {
     button.disabled = true; output.replaceChildren(); status.textContent = 'Referenzabdeckung wird geprüft …';
     try {
@@ -93,10 +101,14 @@ export function mountClusterFormReferenceCoverage(
         readJson<ImageReferenceDocument>(humanoidImage.input, 'Arbeitsform-Referenz'),
         readJson<ClusterManifest>(humanoidManifest.input, 'Arbeitsform-Manifest'),
       ]);
+      const [animalSidecar, humanoidSidecar] = await Promise.all([
+        animalEvidence.input.files?.length ? readJson<StudioLandmarkEvidenceBundle>(animalEvidence.input, 'Tierform-Landmarken') : Promise.resolve(null),
+        humanoidEvidence.input.files?.length ? readJson<StudioLandmarkEvidenceBundle>(humanoidEvidence.input, 'Arbeitsform-Landmarken') : Promise.resolve(null),
+      ]);
       const report = createClusterFormReferenceCoverageReport({
         catalog,
-        animal: { document: animalDoc, manifest: animalMesh, identity: { avatarId: avatar.input.value.trim(), formId: animalForm.input.value.trim() } },
-        humanoid: { document: humanoidDoc, manifest: humanoidMesh, identity: { avatarId: avatar.input.value.trim(), formId: humanoidForm.input.value.trim() } },
+        animal: { document: animalDoc, manifest: animalMesh, landmarkEvidence: animalSidecar, identity: { avatarId: avatar.input.value.trim(), formId: animalForm.input.value.trim() } },
+        humanoid: { document: humanoidDoc, manifest: humanoidMesh, landmarkEvidence: humanoidSidecar, identity: { avatarId: avatar.input.value.trim(), formId: humanoidForm.input.value.trim() } },
       });
       render(output, report);
       status.textContent = 'Referenzabdeckung erfolgreich erstellt. Es wurden keine Daten verändert.';
@@ -104,7 +116,8 @@ export function mountClusterFormReferenceCoverage(
       status.textContent = error instanceof Error ? error.message : String(error);
     } finally { update(); }
   });
-  panel.append(animalImage.label, animalManifest.label, humanoidImage.label, humanoidManifest.label,
+  panel.append(animalImage.label, animalManifest.label, animalEvidence.label,
+    humanoidImage.label, humanoidManifest.label, humanoidEvidence.label,
     avatar.label, animalForm.label, humanoidForm.label, button, status, output);
   host.replaceChildren(panel);
   return { dispose: () => { controls.forEach(input => { input.removeEventListener('change', update); input.removeEventListener('input', update); }); button.replaceWith(); host.replaceChildren(); } };

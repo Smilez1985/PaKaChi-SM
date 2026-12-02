@@ -8,6 +8,7 @@ Der Vergleich verwendet denselben charakterweiten Anatomie-/Oberflächenkatalog 
 - Anzahl zugewiesener Dreiecke je Form und Differenz
 - Unzugewiesene Dreiecke je Form
 - Die konkreten Mesh-IDs je Form als getrennte Inventare
+- Optional: bestätigte 2D-Landmarken-zu-3D-Oberflächenkorrespondenzen aus dem Studio-Sidecar, getrennt nach Form
 
 ## Was ausdrücklich nicht behauptet wird
 
@@ -15,6 +16,6 @@ Mesh-IDs bleiben an das jeweilige 3D-Quellasset gebunden. Gleiche semantische ID
 
 ## Nutzung im Avatar-Studio
 
-Im Bereich „2D-Referenzabdeckung je Form“ werden für Tier- und Arbeitsform jeweils das Bildreferenz-Dokument und das zugehörige Cluster-Manifest geladen. Die gemeinsame Referenz-Avatar-ID sowie die beiden Form-IDs müssen ausdrücklich eingetragen werden. Das Studio prüft die Bindung an den gemeinsamen Charakterkatalog und zeigt pro Part und Layer die bestätigten Referenzregionen, Ansichten, Posen, Mesh-IDs und Topologieabdeckung.
+Im Bereich „2D-Referenzabdeckung je Form“ werden für Tier- und Arbeitsform jeweils Bildreferenz und Cluster-Manifest geladen. Optional kann pro Form der aus dem Studio exportierte Landmarken-Korrespondenz-Sidecar ergänzt werden. Die gemeinsame Referenz-Avatar-ID sowie die beiden Form-IDs müssen ausdrücklich eingetragen werden. Der Bericht prüft die Quellhashes, Form-/Avatarbindung, Landmarkenmetadaten, Mesh-IDs und Dreiecksgrenzen und zeigt die Anzahl der bestätigten Korrespondenzen sowie noch nicht zugeordnete Referenz-Landmarken.
 
-Der Bericht ist lokal und read-only. „Referenz + Mesh“ zeigt das Vorhandensein beider Evidenzarten unter derselben semantischen ID, nicht die geometrische Übereinstimmung. Eine echte Landmarken-zu-Oberflächen-Korrespondenz muss weiterhin separat geprüft und bestätigt werden.
+Der Sidecar-Abgleich lädt die Live-Geometrie nicht erneut. Er bestätigt daher nicht, dass die gespeicherten Oberflächenpunkte noch mit einem aktuell geöffneten Modell übereinstimmen. „Referenz + Mesh“ zeigt nur gemeinsame semantische IDs. Der Bericht ist lokal und read-only; er erzeugt oder verändert keine Zuordnungen.
