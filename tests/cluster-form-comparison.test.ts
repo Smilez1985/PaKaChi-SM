@@ -53,12 +53,12 @@ test('reports missing semantic coverage and unresolved triangles without inventi
   ]);
   const result = compareClusterCharacterForms(catalog, animal, humanoid);
   assert.equal(result.humanoid.unassignedTriangles, 1);
-  assert.equal(result.humanoid.assignedTrianglePercent, 200 / 3);
-  assert.equal(result.humanoid.unassignedTrianglePercent, 100 / 3);
+  assert.ok(Math.abs(result.humanoid.assignedTrianglePercent - 200 / 3) < 1e-10);
+  assert.ok(Math.abs(result.humanoid.unassignedTrianglePercent - 100 / 3) < 1e-10);
   assert.equal(result.parts.find(item => item.id === 'body')?.triangleDelta, -1);
-  assert.equal(result.parts.find(item => item.id === 'body')?.animalSharePercent, 200 / 3);
-  assert.equal(result.parts.find(item => item.id === 'body')?.humanoidSharePercent, 100 / 3);
-  assert.equal(result.parts.find(item => item.id === 'body')?.shareDeltaPercentagePoints, (1 / 3 * 100) - (2 / 3 * 100));
+  assert.ok(Math.abs((result.parts.find(item => item.id === 'body')?.animalSharePercent ?? 0) - 200 / 3) < 1e-10);
+  assert.ok(Math.abs((result.parts.find(item => item.id === 'body')?.humanoidSharePercent ?? 0) - 100 / 3) < 1e-10);
+  assert.ok(Math.abs((result.parts.find(item => item.id === 'body')?.shareDeltaPercentagePoints ?? 0) - ((1 / 3 * 100) - (2 / 3 * 100))) < 1e-10);
   assert.equal(result.humanoid.parts.find(item => item.id === 'body')?.meshIds[0], 'humanoid-mesh-body');
   assert.equal(result.humanoid.parts.find(item => item.id === 'tail')?.triangleCount, 0);
 });

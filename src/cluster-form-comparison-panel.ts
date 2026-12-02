@@ -30,7 +30,7 @@ function render(host: HTMLElement, report: ClusterFormComparison): void {
     totals.append(card);
   }
   host.append(totals);
-  const rows = (title: string, values: Array<{id:string;label:string;animalTriangles:number;humanoidTriangles:number;triangleDelta:number}>) => {
+  const rows = (title: string, values: Array<{id:string;label:string;animalTriangles:number;humanoidTriangles:number;triangleDelta:number;animalSharePercent:number;humanoidSharePercent:number;shareDeltaPercentagePoints:number}>) => {
     host.append(node('h4', title));
     const table = node('table'), head = node('tr');
     for (const label of ['Semantik', 'Tierform (#)', 'Arbeitsform (#)', 'Dreiecke Δ', 'Anteil Tierform', 'Anteil Arbeitsform', 'Anteil Δ (Pp)']) head.append(node('th', label));

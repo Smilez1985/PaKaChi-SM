@@ -34,6 +34,9 @@ export interface ClusterFormComparison {
     animalTriangles: number;
     humanoidTriangles: number;
     triangleDelta: number;
+    animalSharePercent: number;
+    humanoidSharePercent: number;
+    shareDeltaPercentagePoints: number;
   }>;
 }
 
