@@ -2,6 +2,7 @@
 
 ### Fixed
 - Beim Wechsel oder erneuten Laden einer Bildreferenz wird eine aktive Landmarken-Deformationsvorschau vor dem Austausch des Review-Kontexts zurückgesetzt. So kann keine Geometriekopie aus einer alten Referenz im neuen Review-Kontext sichtbar bleiben.
+- Jede tatsächliche Studio-Änderung invalidiert und entfernt ebenfalls eine aktive Deformationsvorschau, bevor der neue Bearbeitungsstand weiterverwendet wird.
 
 ### Added
 - Studio-Integration für lokale Landmarken-Deformationsvorschläge: JSON-Import wird erneut gegen aktive Bildreferenz, Avatar/Form, Asset-SHA-256 und stabile Mesh-ID gebunden; Topologie und Selbstüberschneidungen werden im aktuellen Meshzustand neu geprüft. Nur `safe-for-human-review` darf temporär auf einer separaten Geometriekopie erscheinen. Formwechsel, explizites Zurücksetzen, Verlassen und Schließen stellen die Quellgeometrie wieder her; aktive Vorschau blockiert Export und weitere Bearbeitung. Vorschlag bleibt nicht übernehmbar und nicht exportierbar.
