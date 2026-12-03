@@ -205,6 +205,7 @@ export class StudioEditor {
   }
   configureLandmarkPicking(document:ImageReferenceDocument,inventory:ClusterMeshInventory){
     if(this.disposed)return;
+    this.restoreLandmarkDeformationPreview();
     const seeds=imageReferenceLandmarksToCluster2DSeeds(document);
     if(!seeds.length||inventory.schemaVersion!==1||!inventory.meshes.length)return;
     this.landmarkDocument=structuredClone(document);
