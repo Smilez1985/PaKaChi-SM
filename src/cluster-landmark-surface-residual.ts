@@ -31,6 +31,10 @@ export interface LandmarkSurfaceResidualInput {
 
 export interface LandmarkSurfaceResidualReport {
   meshId: string;
+  avatarId: string;
+  formId: string;
+  sourceAssetSha256: string;
+  sourceImageSha256: string;
   form: 'animal' | 'humanoid';
   poseId: string;
   rows: LandmarkSurfaceResidualRow[];
@@ -137,7 +141,9 @@ export function compareTriangulatedLandmarksToReviewedSurface(
   }
   const matchedIds = new Set(rows.filter(row => row.reviewedSurfacePosition).map(row => row.landmarkId));
   return {
-    meshId: input.meshId, form: input.form, poseId: input.poseId, rows,
+    meshId: input.meshId, avatarId: input.avatarId, formId: input.formId,
+    sourceAssetSha256: input.sourceAssetSha256, sourceImageSha256: input.sourceImageSha256,
+    form: input.form, poseId: input.poseId, rows,
     matched: matchedIds.size,
     withinRadius: rows.filter(row => row.status === 'within-radius').length,
     outsideRadius: rows.filter(row => row.status === 'outside-radius').length,

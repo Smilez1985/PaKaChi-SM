@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Preview-only lokale Landmarken-Verformung mit kompaktem Wendland-C2-Einflussfeld: berücksichtigt ausschließlich bestätigte Residuen außerhalb des Toleranzradius, gewichtet nach Konfidenz und begrenzt jede Vertex-Verschiebung hart. Neue Positionsarrays, keine Quellmesh-Mutation; Topologie und Selbstüberschneidungen sind ungeprüft, daher nicht exportierbar. Vier Regressionen.
 - Read-only Punktresidual-Bericht verbindet triangulierte Mehransichts-Landmarken mit explizit bestätigten baryzentrischen Oberflächenpunkten. Pro Landmarke werden mesh-lokaler Versatz, Distanz relativ zum kleineren Evidenzradius sowie fehlende/ungenutzte Zuordnungen ausgewiesen. Quellasset, Quellbild, Avatar, Form, Pose, Anatomie-Part und Layer werden gebunden; keine Mesh-Mutation oder Verformung. Vier Regressionen.
 - Verbindliches Abnahmeprotokoll für das Original-PaKaChi ergänzt: getrennte Kriterien für Tier- und Arbeitsform, definierte Statuswerte, Referenzquellen, Asset-Hash-Nachweise und klare Freigaberegeln. Die tatsächliche visuelle Prüfung bleibt ausdrücklich offen; es werden keine Qualitätswerte vorgetäuscht.
 - Die 2D/3D-Korrespondenzabdeckung wird jetzt auch pro Anatomie-Part und Surface Layer ausgewiesen: bestätigte Landmarken und betroffene Dreiecke erscheinen direkt in den Tabellenzeilen. So werden nicht nur globale, sondern auch lokale Lücken der manuellen Zuordnung sichtbar. Regressionen prüfen beide Ebenen.
