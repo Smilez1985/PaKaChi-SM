@@ -504,12 +504,22 @@ export class StudioEditor {
         const selected=file.files[0]!;if(selected.size>5_000_000)throw new Error('Der Deformationsvorschlag ist größer als 5 MB.');
         const manifest=this.landmarkReviewManifest,reference=this.landmarkReviewPreview,doc=this.landmarkDocument;
         if(!manifest||!reference||!doc)throw new Error('Zuerst einen gültigen Landmarken-Beleg für das aktuelle Modell laden.');
-        const activeForm=this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value;
+        const revision=this.revision;
+        const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
+        const activeForm=formSelect?.value;
         if(activeForm!=='animal'&&activeForm!=='humanoid')throw new Error('Tierform oder Arbeitsform ausdrücklich auswählen.');
+        const assertContext=()=>{
+          if(this.disposed)throw new Error('Studio wurde während der Prüfung geschlossen.');
+          if(this.revision!==revision||this.landmarkReviewManifest!==manifest||this.landmarkReviewPreview!==reference||
+             this.landmarkDocument!==doc||formSelect?.value!==activeForm){
+            throw new Error('Studio-, Referenz- oder Formkontext hat sich während der Prüfung geändert. Vorschlag bitte erneut laden.');
+          }
+        };
         const current=await createStudioFormManifest(this.rig.root,this.project.model,activeForm,new Date().toISOString(),this.project.semanticCatalog);
-        if(this.disposed)return;
+        assertContext();
         if(current.sourceAssetSha256!==manifest.sourceAssetSha256)throw new Error('Das aktuell geladene Quellmodell stimmt nicht mehr mit dem Landmarken-Manifest überein.');
         const parsed:unknown=JSON.parse(await selected.text());
+        assertContext();
         if(!parsed||typeof parsed!=='object')throw new Error('Ungültiger JSON-Deformationsvorschlag.');
         const proposal=parsed as LocalDeformationProposal;
         if(proposal.form!==activeForm||proposal.form!==reference.form||proposal.avatarId!==reference.avatarId||proposal.formId!==reference.formId||
