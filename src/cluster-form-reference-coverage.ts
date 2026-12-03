@@ -28,6 +28,8 @@ export interface ClusterFormReferenceCoverageRow {
   poseIds: string[];
   triangleCount: number;
   meshIds: string[];
+  reviewedLandmarkCount: number;
+  reviewedTriangleCount: number;
   status: ClusterReferenceEvidenceStatus;
 }
 export interface ClusterFormLandmarkCorrespondenceCoverage {
@@ -36,6 +38,8 @@ export interface ClusterFormLandmarkCorrespondenceCoverage {
   referenceLandmarksWithoutReview: number;
   reviewedTriangles: number;
   landmarkIds: string[];
+  reviewedByPart: Record<string, { landmarks: number; triangles: number }>;
+  reviewedBySurfaceLayer: Record<string, { landmarks: number; triangles: number }>;
 }
 export interface ClusterFormReferenceCoverageSide {
   form: 'animal' | 'humanoid';
@@ -74,6 +78,7 @@ function validateCorrespondenceSidecar(
   if (bundle == null) return {
     sidecarProvided: false, reviewedLandmarks: 0,
     referenceLandmarksWithoutReview: seeds.length, reviewedTriangles: 0, landmarkIds: [],
+    reviewedByPart: {}, reviewedBySurfaceLayer: {},
   };
   if (bundle.format !== 'pakachi-cluster-landmark-evidence' || bundle.version !== 1 ||
       bundle.formMappingConfirmed !== true || bundle.form !== form ||
@@ -87,6 +92,8 @@ function validateCorrespondenceSidecar(
   const meshById = new Map(side.manifest.meshes.map(mesh => [mesh.id, mesh]));
   const seen = new Set<string>();
   const triangles = new Set<string>();
+  const reviewedByPart = new Map<string, { landmarks: number; triangles: Set<string> }>();
+  const reviewedBySurfaceLayer = new Map<string, { landmarks: number; triangles: Set<string> }>();
   for (const item of bundle.correspondences) {
     if (!item || typeof item !== 'object' || typeof item.landmarkId !== 'string' ||
         seen.has(item.landmarkId) || item.origin !== 'user' || item.policy !== 'locked') {
@@ -108,7 +115,17 @@ function validateCorrespondenceSidecar(
       throw new Error('Reviewed correspondence references invalid mesh geometry coordinates.');
     }
     seen.add(item.landmarkId);
-    triangles.add(item.meshId + ':' + item.triangleIndex);
+    const triangleKey = item.meshId + ':' + item.triangleIndex;
+    triangles.add(triangleKey);
+    const addReviewed = (target: Map<string, { landmarks: number; triangles: Set<string> }>, id: string | null | undefined) => {
+      if (!id) return;
+      const current = target.get(id) ?? { landmarks: 0, triangles: new Set<string>() };
+      current.landmarks++;
+      current.triangles.add(triangleKey);
+      target.set(id, current);
+    };
+    addReviewed(reviewedByPart, item.partId);
+    addReviewed(reviewedBySurfaceLayer, item.surfaceLayerId);
   }
   return {
     sidecarProvided: true,
@@ -116,6 +133,8 @@ function validateCorrespondenceSidecar(
     referenceLandmarksWithoutReview: seeds.length - seen.size,
     reviewedTriangles: triangles.size,
     landmarkIds: [...seen].sort(),
+    reviewedByPart: Object.fromEntries([...reviewedByPart].map(([id, value]) => [id, { landmarks: value.landmarks, triangles: value.triangles.size }])),
+    reviewedBySurfaceLayer: Object.fromEntries([...reviewedBySurfaceLayer].map(([id, value]) => [id, { landmarks: value.landmarks, triangles: value.triangles.size }])) ,
   };
 }
 
@@ -175,7 +194,7 @@ function buildSide(
     if (assignment.partId) addTopology(partTopology, assignment.partId);
     if (assignment.surfaceLayerId) addTopology(layerTopology, assignment.surfaceLayerId);
   }
-  const rows = (entries: Array<{id:string;label:string}>, refs: Map<string,Evidence>, topology: Map<string,Topology>) =>
+  const rows = (entries: Array<{id:string;label:string}>, refs: Map<string,Evidence>, topology: Map<string,Topology>, reviewed: Record<string, { landmarks: number; triangles: number }>) =>
     entries.map(entry => {
       const evidence = refs.get(entry.id);
       const mesh = topology.get(entry.id);
@@ -188,7 +207,10 @@ function buildSide(
         referenceRegionIds: [...(evidence?.regions ?? [])].sort(),
         viewIds: [...(evidence?.views ?? [])].sort(),
         poseIds: [...(evidence?.poses ?? [])].sort(),
-        triangleCount, meshIds: [...(mesh?.meshes ?? [])].sort(), status,
+        triangleCount, meshIds: [...(mesh?.meshes ?? [])].sort(),
+        reviewedLandmarkCount: reviewed[entry.id]?.landmarks ?? 0,
+        reviewedTriangleCount: reviewed[entry.id]?.triangles ?? 0,
+        status,
       };
     });
   const referenceRegionIds = new Set(seeds.map(seed => landmarks.get(seed.id)?.regionId).filter((id): id is string => !!id));
@@ -199,8 +221,9 @@ function buildSide(
     totalTriangles: side.manifest.assignments.length,
     assignedTriangles: side.manifest.assignments.length - unassignedTriangles,
     unassignedTriangles, referenceLandmarks: seeds.length, referenceRegions: referenceRegionIds.size,
-    landmarkCorrespondence, parts: rows(catalog.parts, partEvidence, partTopology),
-    surfaceLayers: rows(catalog.surfaceLayers, layerEvidence, layerTopology),
+    landmarkCorrespondence,
+    parts: rows(catalog.parts, partEvidence, partTopology, landmarkCorrespondence.reviewedByPart),
+    surfaceLayers: rows(catalog.surfaceLayers, layerEvidence, layerTopology, landmarkCorrespondence.reviewedBySurfaceLayer),
   };
 }
 

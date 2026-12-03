@@ -73,6 +73,10 @@ test('counts only source-bound, manually reviewed landmark-to-triangle sidecar e
   assert.equal(report.animal.landmarkCorrespondence.reviewedLandmarks, 1);
   assert.equal(report.animal.landmarkCorrespondence.referenceLandmarksWithoutReview, 0);
   assert.equal(report.animal.landmarkCorrespondence.reviewedTriangles, 1);
+  assert.equal(report.animal.parts[0]!.reviewedLandmarkCount, 1);
+  assert.equal(report.animal.parts[0]!.reviewedTriangleCount, 1);
+  assert.equal(report.animal.surfaceLayers[0]!.reviewedLandmarkCount, 1);
+  assert.equal(report.humanoid.parts[0]!.reviewedLandmarkCount, 1);
   assert.deepEqual(report.humanoid.landmarkCorrespondence.landmarkIds, ['body-center-work-form']);
 });
 

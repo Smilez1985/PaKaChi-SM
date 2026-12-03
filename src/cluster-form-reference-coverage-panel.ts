@@ -35,7 +35,7 @@ function render(host: HTMLElement, report: ClusterFormReferenceCoverageReport): 
   }
   const table = node('table');
   const header = node('tr');
-  for (const title of ['Form', 'Semantik', 'Evidenz', 'Referenzregionen', 'Ansichten / Posen', 'Dreiecke', 'Mesh-IDs']) header.append(node('th', title));
+  for (const title of ['Form', 'Semantik', 'Evidenz', 'Referenzregionen', 'Ansichten / Posen', 'Dreiecke', 'Mesh-IDs', 'Bestätigte 2D/3D-Belege']) header.append(node('th', title));
   table.append(header);
   for (const [label, side] of [['Tierform', report.animal], ['Arbeitsform', report.humanoid]] as const) {
     const appendRows = (kind: string, rows: ClusterFormReferenceCoverageRow[]) => {
@@ -44,7 +44,8 @@ function render(host: HTMLElement, report: ClusterFormReferenceCoverageReport): 
         tr.append(node('th', label + ' · ' + kind), node('td', row.label + ' · ' + row.id),
           node('td', row.status), node('td', row.referenceRegionIds.join(', ') || '—'),
           node('td', [...row.viewIds, ...row.poseIds].join(' / ') || '—'),
-          node('td', String(row.triangleCount)), node('td', row.meshIds.join(', ') || '—'));
+          node('td', String(row.triangleCount)), node('td', row.meshIds.join(', ') || '—'),
+          node('td', row.reviewedLandmarkCount + ' Landmarken / ' + row.reviewedTriangleCount + ' Dreiecke'));
         table.append(tr);
       }
     };
