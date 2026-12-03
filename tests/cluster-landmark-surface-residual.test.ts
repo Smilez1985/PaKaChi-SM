@@ -43,6 +43,7 @@ test('reports out-of-radius targets, missing surface picks and unused reviewed p
     seed({ position: [1, 0, 0] }),
     seed({ landmarkId: 'right-eye', position: [0.5, 0.2, 0] }),
   ];
+  value.evidence.correspondences.push({ ...value.evidence.correspondences[0]!, landmarkId: 'unused-brow' });
   const report = compareTriangulatedLandmarksToReviewedSurface(value);
   assert.equal(report.outsideRadius, 1);
   assert.equal(report.missingSurfacePick, 1);
