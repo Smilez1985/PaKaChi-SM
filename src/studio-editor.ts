@@ -33,6 +33,10 @@ import type { ClusterMeshInventory, ClusterMeshBinding } from './cluster-invento
 import { proposeClusterManifestsFromImageReference } from './image-reference-cluster-pipeline.ts';
 import { createStudioFormManifest } from './studio-form-manifest.ts';
 import { createStudioLandmarkEvidenceBundle, validateStudioLandmarkEvidenceBundle } from './studio-landmark-evidence.ts';
+import { validateLocalDeformationTopology } from './cluster-landmark-deformation-validation.ts';
+import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
+import { applyValidatedLandmarkGeometryPreview } from './cluster-landmark-deformation-geometry-preview.ts';
+import type { LandmarkGeometryPreviewHandle } from './cluster-landmark-deformation-geometry-preview.ts';
 import { createClusterLandmarkClassificationPreview, createClusterLandmarkTriangulationPreview, acceptClusterLandmarkPreviewItem, restoreReviewedClusterManifest } from './cluster-landmark-preview.ts';
 import type { ClusterLandmarkClassificationPreview } from './cluster-landmark-preview.ts';
 import type { ClusterManifest } from './cluster-architecture.ts';
@@ -86,7 +90,7 @@ export class StudioEditor {
   private timeline:{move:Move;time:number;preview:boolean;sequence?:StudioMove}|null=null;
   private gesture:Snapshot|null=null;
   private gesturePosition:T.Vector3|null=null;
-  get interactionActive(){return this.playing||!!this.gesture||!!this.weightStroke||this.rig.skinPreviewActive;}
+  get interactionActive(){return this.playing||!!this.gesture||!!this.weightStroke||this.rig.skinPreviewActive||this.landmarkDeformationPreview!==null;}
   readonly session=crypto.randomUUID();
   private revision=0;
   private agentEditing=false;
@@ -104,6 +108,8 @@ export class StudioEditor {
   private confirmedDraftRigLandmarkPlan:ConfirmedDraftRigLandmarkPlan|null=null;
   private selectedLandmarkId:string|null=null;
   private pendingSurfaceHit:StudioSurfacePickHit|null=null;
+  private landmarkDeformationPreview:LandmarkGeometryPreviewHandle|null=null;
+  private landmarkDeformationPreviewForm:'animal'|'humanoid'|null=null;
   private landmarkPickRadius=.05;
   private exportingFigure=false;
   private moveCheck:AbortController|null=null;
@@ -232,7 +238,7 @@ export class StudioEditor {
     this.playbackTransition.begin(this.rig.surfaces.filter((_,i)=>points.some(p=>p.mesh===undefined||p.mesh===i)).map(s=>s.mesh));
   }
   enter(){this.playbackTransition.cancel();this.revision++;this.hooks.suspend();this.stopMove();this.active=true;this.rig.reset();if(this.data.draft)this.rig.apply(this.data.draft);this.view.setEnabled(true);this.render();}
-  leave(){this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();this.view.setAction('select');this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.agentEditing=false;this.revision++;if(this.active&&this.proposalOrigin)this.data.draft=structuredClone(this.proposalOrigin);else if(this.active&&!this.playing)this.data.draft=this.rig.capture();this.weightCorrection=null;this.active=false;this.stopMove();this.view.setEnabled(false);this.rig.restoreSource();this.hooks.resume();}
+  leave(){this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();this.view.setAction('select');this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.agentEditing=false;this.revision++;if(this.active&&this.proposalOrigin)this.data.draft=structuredClone(this.proposalOrigin);else if(this.active&&!this.playing)this.data.draft=this.rig.capture();this.weightCorrection=null;this.active=false;this.stopMove();this.view.setEnabled(false);this.rig.restoreSource();this.hooks.resume();}
   stopMove(){this.rig.stopSkinPreview();if(this.proposalOrigin){this.rig.apply(this.proposalOrigin);this.proposalOrigin=null;this.view.refresh();}if(this.inspectionOrigin){this.rig.apply(this.inspectionOrigin);this.inspectionOrigin=null;this.view.refresh();}this.timeline=null;this.paused=false;this.view.setEnabled(this.active);}
   stopPreview(){this.stopMove();this.render();}
   play(id:string,preview=false):boolean {
@@ -472,6 +478,60 @@ export class StudioEditor {
       this.view.setClusterSkinOverlay(null);
       this.hooks.feedback('3D-Review-Overlay konnte nicht aktualisiert werden: '+(error instanceof Error?error.message:String(error)));
     }
+  }
+
+  private restoreLandmarkDeformationPreview(){
+    this.landmarkDeformationPreview?.restore();
+    this.landmarkDeformationPreview=null;
+    this.landmarkDeformationPreviewForm=null;
+  }
+
+  private renderLandmarkDeformationPreview(panel:HTMLElement){
+    const section=document.createElement('section');section.dataset.landmarkDeformationPreview='';
+    const heading=document.createElement('h4');heading.textContent='Lokale Landmarken-Deformation · nur Vorschau';section.append(heading);
+    const help=document.createElement('p');help.className='subtle';help.textContent='Importiert einen vorbereiteten Deformationsvorschlag. Das Studio prüft Quell-Asset, Bildreferenz, Avatar, Form, Mesh und Topologie erneut gegen das aktuell geladene Modell. Nur safe-for-human-review wird angezeigt; keine Übernahme und kein Export.';section.append(help);
+    const file=document.createElement('input');file.type='file';file.accept='application/json,.json';file.setAttribute('aria-label','Deformationsvorschlag als JSON auswählen');
+    const load=document.createElement('button');load.type='button';load.textContent='Vorschlag prüfen und Vorschau anzeigen';
+    const clear=document.createElement('button');clear.type='button';clear.textContent='Vorschau zurücksetzen';clear.disabled=!this.landmarkDeformationPreview;
+    const status=document.createElement('p');status.className='subtle';status.setAttribute('role','status');status.textContent=this.landmarkDeformationPreview?'Vorschau aktiv · '+this.landmarkDeformationPreview.vertexCount+' Vertices · nicht exportierbar':'Noch keine Deformationsvorschau aktiv.';
+    clear.addEventListener('click',()=>{this.restoreLandmarkDeformationPreview();status.textContent='Vorschau zurückgesetzt. Originalgeometrie wieder aktiv.';clear.disabled=true;this.hooks.feedback('Landmarken-Deformationsvorschau zurückgesetzt.');});
+    load.addEventListener('click',()=>{void(async()=>{
+      if(load.disabled)return;load.disabled=true;status.textContent='Vorschlag und aktuelle Meshbindung prüfen …';
+      try{
+        if(this.landmarkDeformationPreview)throw new Error('Zuerst die aktive Vorschau zurücksetzen.');
+        if(file.files?.length!==1)throw new Error('Eine JSON-Datei mit einem Deformationsvorschlag auswählen.');
+        const selected=file.files[0]!;if(selected.size>5_000_000)throw new Error('Der Deformationsvorschlag ist größer als 5 MB.');
+        const manifest=this.landmarkReviewManifest,reference=this.landmarkReviewPreview,doc=this.landmarkDocument;
+        if(!manifest||!reference||!doc)throw new Error('Zuerst einen gültigen Landmarken-Beleg für das aktuelle Modell laden.');
+        const activeForm=this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value;
+        if(activeForm!=='animal'&&activeForm!=='humanoid')throw new Error('Tierform oder Arbeitsform ausdrücklich auswählen.');
+        const current=await createStudioFormManifest(this.rig.root,this.project.model,activeForm,new Date().toISOString(),this.project.semanticCatalog);
+        if(this.disposed)return;
+        if(current.sourceAssetSha256!==manifest.sourceAssetSha256)throw new Error('Das aktuell geladene Quellmodell stimmt nicht mehr mit dem Landmarken-Manifest überein.');
+        const parsed:unknown=JSON.parse(await selected.text());
+        if(!parsed||typeof parsed!=='object')throw new Error('Ungültiger JSON-Deformationsvorschlag.');
+        const proposal=parsed as LocalDeformationProposal;
+        if(proposal.form!==activeForm||proposal.form!==reference.form||proposal.avatarId!==reference.avatarId||proposal.formId!==reference.formId||
+           proposal.sourceAssetSha256!==current.sourceAssetSha256||proposal.sourceImageSha256!==doc.source.sha256){
+          throw new Error('Avatar, Form, Bild-Hash oder Quell-Asset des Vorschlags passen nicht zur aktuell geprüften Referenz.');
+        }
+        const inventory=collectClusterMeshInventory(this.rig.root,current.sourceAssetSha256);
+        const bindings=resolveClusterMeshBindings(this.rig.root,inventory);
+        const binding=bindings.find(item=>item.meshId===proposal.meshId);
+        if(!binding)throw new Error('Die stabile Mesh-ID ist im aktuellen Quellinventar nicht vorhanden.');
+        const report=validateLocalDeformationTopology(binding.positions,binding.indices,proposal);
+        if(report.status!=='safe-for-human-review')throw new Error('Topologieprüfung: '+report.status+' · '+report.reasons.join(', '));
+        this.landmarkDeformationPreview=applyValidatedLandmarkGeometryPreview(binding.mesh,binding.meshId,current.sourceAssetSha256,proposal,report);
+        this.landmarkDeformationPreviewForm=activeForm;
+        clear.disabled=false;
+        status.textContent='Topologieprüfung bestanden · '+proposal.affectedVertexCount+' betroffene Vertices · max. '+proposal.maxDisplacement.toFixed(5)+' · ausschließlich menschliche Sichtprüfung · nicht exportierbar.';
+        this.hooks.feedback('Topologiegeprüfte Landmarken-Deformationsvorschau angezeigt. Originalmodell bleibt unverändert.');
+      }catch(error){status.textContent=error instanceof Error?error.message:String(error);}
+      finally{if(!this.disposed)load.disabled=false;}
+    })();});
+    section.append(file,load,clear,status);panel.append(section);
+    const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
+    formSelect?.addEventListener('change',()=>{if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';clear.disabled=true;}});
   }
 
   private renderLandmarkReview(){
@@ -1356,7 +1416,7 @@ export class StudioEditor {
     const json=JSON.stringify(value);if(new Blob([json]).size>80*1024*1024)throw new Error('Projekt ist größer als 80 MB. Bitte das Quellbild verkleinern oder ein kleineres Modell verwenden.');
     const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`${this.project.avatar.id}.pakachi.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.dirty=false;this.render();this.hooks.feedback('Studio-Projekt mit Modell, Kontrollpunkten, Posen, Bewegungen und unverändertem Quellbild heruntergeladen.');
   }
-  dispose(){this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();if(this.proposalOrigin)this.stopMove();this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.disposed=true;this.view.dispose();this.rig.dispose();this.host.replaceChildren();}
+  dispose(){this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();if(this.proposalOrigin)this.stopMove();this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.disposed=true;this.view.dispose();this.rig.dispose();this.host.replaceChildren();}
 }
 export function encodeModel(buffer:ArrayBuffer):string {let s='';const bytes=new Uint8Array(buffer);for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);}
 export function decodeModel(base64:string):ArrayBuffer {return Uint8Array.from(atob(base64),c=>c.charCodeAt(0)).buffer;}
