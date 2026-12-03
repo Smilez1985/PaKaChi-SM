@@ -553,6 +553,7 @@ export class StudioEditor {
       });
       panel.append(exportButton);
     }
+    this.renderLandmarkDeformationPreview(panel);
   }
 
 
