@@ -545,6 +545,10 @@ export class StudioEditor {
       finally{if(!this.disposed)load.disabled=false;}
     })();});
     section.append(file,load,clear,status);panel.append(section);
+    file.addEventListener('change',()=>{
+      this.landmarkDeformationImportEpoch.invalidate();
+      if(this.landmarkDeformationPreview){this.restoreLandmarkDeformationPreview();status.textContent='Datei geändert; vorherige Deformationsvorschau zurückgesetzt.';clear.disabled=true;}
+    });
     const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
     formSelect?.addEventListener('change',()=>{this.landmarkDeformationImportEpoch.invalidate();if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';clear.disabled=true;}});
   }
