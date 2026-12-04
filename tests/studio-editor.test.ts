@@ -161,6 +161,6 @@ test('changing the deformation proposal file invalidates pending imports and res
  assert.equal(restored,1);
  assert.equal(internal.landmarkDeformationPreview,null);
  assert.equal(internal.landmarkDeformationPreviewForm,null);
- assert.match(panel.querySelector<HTMLElement>('[role="status"]')?.textContent??'',/Datei geändert/);
+ assert.match(panel.querySelector<HTMLElement>('[data-landmark-deformation-preview] [role="status"]')?.textContent??'',/Datei geändert/);
  editor.dispose();window.happyDOM.abort();
 });
