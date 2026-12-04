@@ -207,6 +207,7 @@ export class StudioEditor {
   }
   configureLandmarkPicking(document:ImageReferenceDocument,inventory:ClusterMeshInventory){
     if(this.disposed)return;
+    this.landmarkDeformationImportEpoch.invalidate();
     this.restoreLandmarkDeformationPreview();
     const seeds=imageReferenceLandmarksToCluster2DSeeds(document);
     if(!seeds.length||inventory.schemaVersion!==1||!inventory.meshes.length)return;
@@ -232,7 +233,7 @@ export class StudioEditor {
   private snapshot():Snapshot{return {data:structuredClone(this.data),values:this.rig.capture(),semanticCatalog:structuredClone(this.project.semanticCatalog!),...(this.project.clusterFormManifests?{clusterFormManifests:structuredClone(this.project.clusterFormManifests)}:{})};}
   private restore(s:Snapshot){this.rig.data=structuredClone(s.data);if(s.semanticCatalog)this.project.semanticCatalog=structuredClone(s.semanticCatalog);if(s.clusterFormManifests)this.project.clusterFormManifests=structuredClone(s.clusterFormManifests);else delete this.project.clusterFormManifests;this.rig.reset();this.rig.apply(s.values);this.mark();this.render();}
   private changeSemanticCatalog(next:Cluster2DSemanticCatalog){if(!this.active||this.interactionActive)throw Error('Katalog nur im aktiven, ruhenden Studio bearbeiten.');const before=this.snapshot();this.project.semanticCatalog=structuredClone(next);this.history.push(before);this.mark();this.render();this.hooks.feedback('Gemeinsamer Anatomie-/Oberflächenkatalog geändert. Rückgängig ist möglich; beide Formen verwenden denselben Katalog.');}
-  private mark(){this.restoreLandmarkDeformationPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.automaticOutcome='';this.moveCheck?.abort();this.surfaceCheck?.abort();this.weightCorrection=null;this.landmarkReviewManifest=null;this.landmarkReviewPreview=null;this.landmarkReviewHistory=[];this.landmarkReviewOverlayBindings=null;this.draftRigLandmarkEvidence=null;this.draftRigLandmarkReview=null;this.draftRigLandmarkAssignments.clear();this.draftRigLandmarkPositions.clear();this.confirmedDraftRigLandmarkPlan=null;this.revision++;this.dirty=true;this.hooks.changed();}
+  private mark(){this.landmarkDeformationImportEpoch.invalidate();this.restoreLandmarkDeformationPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.automaticOutcome='';this.moveCheck?.abort();this.surfaceCheck?.abort();this.weightCorrection=null;this.landmarkReviewManifest=null;this.landmarkReviewPreview=null;this.landmarkReviewHistory=[];this.landmarkReviewOverlayBindings=null;this.draftRigLandmarkEvidence=null;this.draftRigLandmarkReview=null;this.draftRigLandmarkAssignments.clear();this.draftRigLandmarkPositions.clear();this.confirmedDraftRigLandmarkPlan=null;this.revision++;this.dirty=true;this.hooks.changed();}
   private mutate(fn:()=>void){this.rig.stopSkinPreview();const before=this.snapshot();fn();flagAffectedPoses(before.data,this.data);this.history.push(before);this.mark();this.render();}
   beginPlaybackTransition(){
     const d=this.data;
@@ -241,7 +242,7 @@ export class StudioEditor {
     this.playbackTransition.begin(this.rig.surfaces.filter((_,i)=>points.some(p=>p.mesh===undefined||p.mesh===i)).map(s=>s.mesh));
   }
   enter(){this.playbackTransition.cancel();this.revision++;this.hooks.suspend();this.stopMove();this.active=true;this.rig.reset();if(this.data.draft)this.rig.apply(this.data.draft);this.view.setEnabled(true);this.render();}
-  leave(){this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();this.view.setAction('select');this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.agentEditing=false;this.revision++;if(this.active&&this.proposalOrigin)this.data.draft=structuredClone(this.proposalOrigin);else if(this.active&&!this.playing)this.data.draft=this.rig.capture();this.weightCorrection=null;this.active=false;this.stopMove();this.view.setEnabled(false);this.rig.restoreSource();this.hooks.resume();}
+  leave(){this.landmarkDeformationImportEpoch.invalidate();this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();this.view.setAction('select');this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.agentEditing=false;this.revision++;if(this.active&&this.proposalOrigin)this.data.draft=structuredClone(this.proposalOrigin);else if(this.active&&!this.playing)this.data.draft=this.rig.capture();this.weightCorrection=null;this.active=false;this.stopMove();this.view.setEnabled(false);this.rig.restoreSource();this.hooks.resume();}
   stopMove(){this.rig.stopSkinPreview();if(this.proposalOrigin){this.rig.apply(this.proposalOrigin);this.proposalOrigin=null;this.view.refresh();}if(this.inspectionOrigin){this.rig.apply(this.inspectionOrigin);this.inspectionOrigin=null;this.view.refresh();}this.timeline=null;this.paused=false;this.view.setEnabled(this.active);}
   stopPreview(){this.stopMove();this.render();}
   play(id:string,preview=false):boolean {
@@ -1430,7 +1431,7 @@ export class StudioEditor {
     const json=JSON.stringify(value);if(new Blob([json]).size>80*1024*1024)throw new Error('Projekt ist größer als 80 MB. Bitte das Quellbild verkleinern oder ein kleineres Modell verwenden.');
     const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`${this.project.avatar.id}.pakachi.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.dirty=false;this.render();this.hooks.feedback('Studio-Projekt mit Modell, Kontrollpunkten, Posen, Bewegungen und unverändertem Quellbild heruntergeladen.');
   }
-  dispose(){this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();if(this.proposalOrigin)this.stopMove();this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.disposed=true;this.view.dispose();this.rig.dispose();this.host.replaceChildren();}
+  dispose(){this.landmarkDeformationImportEpoch.invalidate();this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();if(this.proposalOrigin)this.stopMove();this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.disposed=true;this.view.dispose();this.rig.dispose();this.host.replaceChildren();}
 }
 export function encodeModel(buffer:ArrayBuffer):string {let s='';const bytes=new Uint8Array(buffer);for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);}
 export function decodeModel(base64:string):ArrayBuffer {return Uint8Array.from(atob(base64),c=>c.charCodeAt(0)).buffer;}
