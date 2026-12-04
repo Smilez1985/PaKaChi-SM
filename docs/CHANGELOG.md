@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Happy-DOM-Integrationstest prüft den Dateiaustausch im Deformationsvorschau-Panel: laufender Import wird invalidiert, aktive Vorschau restauriert und Status aktualisiert.
 - Regression coverage for asynchronous studio context invalidation, including switching forms away and back before a pending import completes.
 
 ### Fixed
