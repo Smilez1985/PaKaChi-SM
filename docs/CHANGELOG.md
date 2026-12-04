@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Invalidate pending landmark-deformation imports on every form switch, including switching away and back before an asynchronous file read completes.
+
+### Fixed
 - Deformationsvorschau-Import bricht ab, wenn sich während asynchroner Manifest- oder Dateiprüfung Revision, Bildreferenz, Landmarken-Review oder Formauswahl ändern. Ein verspäteter Prüflauf kann dadurch keine Vorschau mehr im falschen Kontext aktivieren.
 - Beim Wechsel oder erneuten Laden einer Bildreferenz wird eine aktive Landmarken-Deformationsvorschau vor dem Austausch des Review-Kontexts zurückgesetzt. So kann keine Geometriekopie aus einer alten Referenz im neuen Review-Kontext sichtbar bleiben.
 - Jede tatsächliche Studio-Änderung invalidiert und entfernt ebenfalls eine aktive Deformationsvorschau, bevor der neue Bearbeitungsstand weiterverwendet wird.

@@ -110,6 +110,7 @@ export class StudioEditor {
   private pendingSurfaceHit:StudioSurfacePickHit|null=null;
   private landmarkDeformationPreview:LandmarkGeometryPreviewHandle|null=null;
   private landmarkDeformationPreviewForm:'animal'|'humanoid'|null=null;
+  private landmarkDeformationImportEpoch=0;
   private landmarkPickRadius=.05;
   private exportingFigure=false;
   private moveCheck:AbortController|null=null;
@@ -505,12 +506,13 @@ export class StudioEditor {
         const manifest=this.landmarkReviewManifest,reference=this.landmarkReviewPreview,doc=this.landmarkDocument;
         if(!manifest||!reference||!doc)throw new Error('Zuerst einen gültigen Landmarken-Beleg für das aktuelle Modell laden.');
         const revision=this.revision;
+        const importEpoch=this.landmarkDeformationImportEpoch;
         const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
         const activeForm=formSelect?.value;
         if(activeForm!=='animal'&&activeForm!=='humanoid')throw new Error('Tierform oder Arbeitsform ausdrücklich auswählen.');
         const assertContext=()=>{
           if(this.disposed)throw new Error('Studio wurde während der Prüfung geschlossen.');
-          if(this.revision!==revision||this.landmarkReviewManifest!==manifest||this.landmarkReviewPreview!==reference||
+          if(this.revision!==revision||this.landmarkDeformationImportEpoch!==importEpoch||this.landmarkReviewManifest!==manifest||this.landmarkReviewPreview!==reference||
              this.landmarkDocument!==doc||formSelect?.value!==activeForm){
             throw new Error('Studio-, Referenz- oder Formkontext hat sich während der Prüfung geändert. Vorschlag bitte erneut laden.');
           }
@@ -542,7 +544,7 @@ export class StudioEditor {
     })();});
     section.append(file,load,clear,status);panel.append(section);
     const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
-    formSelect?.addEventListener('change',()=>{if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';clear.disabled=true;}});
+    formSelect?.addEventListener('change',()=>{this.landmarkDeformationImportEpoch++;if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';clear.disabled=true;}});
   }
 
   private renderLandmarkReview(){
