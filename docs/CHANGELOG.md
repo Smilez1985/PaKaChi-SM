@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Added
+- Regression coverage for asynchronous studio context invalidation, including switching forms away and back before a pending import completes.
+
 ### Fixed
 - Invalidate pending landmark-deformation imports on every form switch, including switching away and back before an asynchronous file read completes.
 - Deformationsvorschau-Import bricht ab, wenn sich während asynchroner Manifest- oder Dateiprüfung Revision, Bildreferenz, Landmarken-Review oder Formauswahl ändern. Ein verspäteter Prüflauf kann dadurch keine Vorschau mehr im falschen Kontext aktivieren.
