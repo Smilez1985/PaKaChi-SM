@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- Version-1-Studio-Projekte können jetzt begrenzte, audit-only Review-Entscheidungen für Landmarken-Deformationsvorschläge speichern. Jede Entscheidung bindet Avatar, Form, Pose, Mesh, Asset-, Bild-, Geometrie- und Vorschlags-SHA-256 sowie einen UTC-Zeitpunkt; ungültige, doppelte oder übergroße Einträge werden beim Laden abgelehnt. Das ist weder eine Geometrieübernahme noch eine Exportfreigabe.
+
+### Added
 - SHA-256-Fingerprint der tatsächlichen Mesh-Vertexkoordinaten ergänzt die Asset-/Mesh-/Formbindung von Landmarken-Deformationsvorschlägen. Der Import berechnet den Fingerprint aus der aktuell geladenen Geometrie neu und verwirft Vorschläge bei jeder Koordinatenabweichung; Vorschau bleibt weiterhin temporär und nicht exportierbar. Regressionen prüfen identische und veränderte Quellgeometrie.\n- Happy-DOM-Integrationstest prüft den Dateiaustausch im Deformationsvorschau-Panel: laufender Import wird invalidiert, aktive Vorschau restauriert und Status aktualisiert.
 - Regression coverage for asynchronous studio context invalidation, including switching forms away and back before a pending import completes.
 
