@@ -1,6 +1,7 @@
 import { auditMeshTopology } from './mesh-topology-audit.ts';
 import { checkSurfaceIntersections } from './surface-intersections.ts';
 import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
+import { fingerprintMeshGeometry } from './mesh-geometry-fingerprint.ts';
 
 export type DeformationTopologyStatus = 'safe-for-human-review' | 'rejected' | 'inconclusive';
 export interface DeformationTopologyReport {
@@ -12,6 +13,7 @@ export interface DeformationTopologyReport {
   poseId: string;
   sourceAssetSha256: string;
   sourceImageSha256: string;
+  sourceGeometrySha256: string;
   baseline: ReturnType<typeof auditMeshTopology>;
   proposed: ReturnType<typeof auditMeshTopology> | null;
   baselineIntersections: ReturnType<typeof checkSurfaceIntersections>;
@@ -27,11 +29,11 @@ export interface DeformationTopologyReport {
  * only permits human review; it never enables GLB export or mutates either input.
  * Existing source self-intersections and unresolved collision checks fail closed.
  */
-export function validateLocalDeformationTopology(
+export async function validateLocalDeformationTopology(
   sourcePositions: ArrayLike<number>,
   index: ArrayLike<number> | null,
   proposal: LocalDeformationProposal,
-): DeformationTopologyReport {
+): Promise<DeformationTopologyReport> {
   if (!proposal || !Array.isArray(proposal.positions) ||
       !Number.isInteger(sourcePositions.length / 3) ||
       proposal.positions.length * 3 !== sourcePositions.length ||
@@ -42,8 +44,13 @@ export function validateLocalDeformationTopology(
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(proposal.poseId) ||
       !/^[a-f0-9]{64}$/.test(proposal.sourceAssetSha256) ||
       !/^[a-f0-9]{64}$/.test(proposal.sourceImageSha256) ||
+      !/^[a-f0-9]{64}$/.test(proposal.sourceGeometrySha256) ||
       !['animal', 'humanoid'].includes(proposal.form)) {
     throw new Error('Invalid deformation proposal identity or mesh layout.');
+  }
+  const sourceGeometrySha256 = await fingerprintMeshGeometry(sourcePositions);
+  if (sourceGeometrySha256 !== proposal.sourceGeometrySha256) {
+    throw new Error('Proposal source geometry fingerprint does not match the currently loaded mesh.');
   }
   const vertices = sourcePositions.length / 3;
   const proposedFlat: number[] = [];
@@ -113,6 +120,7 @@ export function validateLocalDeformationTopology(
     meshId: proposal.meshId, avatarId: proposal.avatarId, formId: proposal.formId,
     form: proposal.form, poseId: proposal.poseId,
     sourceAssetSha256: proposal.sourceAssetSha256, sourceImageSha256: proposal.sourceImageSha256,
+    sourceGeometrySha256,
     baseline, proposed, baselineIntersections, proposedIntersections,
     flippedFaceCount, reasons, sourceGeometryMutated: false, exportable: false,
   };

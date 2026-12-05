@@ -1,7 +1,7 @@
 ## [Unreleased]
 
 ### Added
-- Happy-DOM-Integrationstest prüft den Dateiaustausch im Deformationsvorschau-Panel: laufender Import wird invalidiert, aktive Vorschau restauriert und Status aktualisiert.
+- SHA-256-Fingerprint der tatsächlichen Mesh-Vertexkoordinaten ergänzt die Asset-/Mesh-/Formbindung von Landmarken-Deformationsvorschlägen. Der Import berechnet den Fingerprint aus der aktuell geladenen Geometrie neu und verwirft Vorschläge bei jeder Koordinatenabweichung; Vorschau bleibt weiterhin temporär und nicht exportierbar. Regressionen prüfen identische und veränderte Quellgeometrie.\n- Happy-DOM-Integrationstest prüft den Dateiaustausch im Deformationsvorschau-Panel: laufender Import wird invalidiert, aktive Vorschau restauriert und Status aktualisiert.
 - Regression coverage for asynchronous studio context invalidation, including switching forms away and back before a pending import completes.
 
 ### Fixed

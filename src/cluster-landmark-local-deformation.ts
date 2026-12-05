@@ -1,8 +1,9 @@
 import type { LandmarkSurfaceResidualReport } from './cluster-landmark-surface-residual.ts';
+import { fingerprintMeshGeometry } from './mesh-geometry-fingerprint.ts';
 export interface LocalDeformationOptions { maxDisplacement: number; minimumConfidence?: number }
 export interface LocalDeformationProposal {
  meshId:string; avatarId:string; formId:string; form:'animal'|'humanoid'; poseId:string;
- sourceAssetSha256:string; sourceImageSha256:string;
+ sourceAssetSha256:string; sourceImageSha256:string; sourceGeometrySha256:string;
  positions:Array<[number,number,number]>; displacements:Array<[number,number,number]>;
  anchorsUsed:number; anchorsIgnored:number; affectedVertexCount:number;
  maxDisplacement:number; configuredMaxDisplacement:number;
@@ -11,7 +12,7 @@ export interface LocalDeformationProposal {
 type Point3=readonly [number,number,number];
 function validPoint(v:Point3,label:string){if(!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite))throw Error('Invalid '+label+' position.');}
 /** Preview-only compact-support field from reviewed residuals outside tolerance. Never mutates or exports source geometry. */
-export function proposeLocalLandmarkDeformation(vertices:readonly Point3[],residual:LandmarkSurfaceResidualReport,options:LocalDeformationOptions):LocalDeformationProposal{
+export async function proposeLocalLandmarkDeformation(vertices:readonly Point3[],residual:LandmarkSurfaceResidualReport,options:LocalDeformationOptions):Promise<LocalDeformationProposal>{
  if(!Array.isArray(vertices)||!vertices.length||!Number.isFinite(options?.maxDisplacement)||options.maxDisplacement<=0||
  !residual||! /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(residual.meshId)||
  !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(residual.avatarId)||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(residual.formId)||
@@ -38,8 +39,11 @@ export function proposeLocalLandmarkDeformation(vertices:readonly Point3[],resid
   const mag=Math.hypot(dx,dy,dz);if(mag>1e-12)affected++;maxSeen=Math.max(maxSeen,mag);
   displacements.push([dx,dy,dz]);positions.push([v[0]+dx,v[1]+dy,v[2]+dz]);
  }
+ const sourcePositions=new Float64Array(vertices.length*3);
+ vertices.forEach((point,index)=>{sourcePositions[index*3]=point[0];sourcePositions[index*3+1]=point[1];sourcePositions[index*3+2]=point[2];});
+ const sourceGeometrySha256=await fingerprintMeshGeometry(sourcePositions);
  return {meshId:residual.meshId,avatarId:residual.avatarId,formId:residual.formId,form:residual.form,poseId:residual.poseId,
- sourceAssetSha256:residual.sourceAssetSha256,sourceImageSha256:residual.sourceImageSha256,positions,displacements,
+ sourceAssetSha256:residual.sourceAssetSha256,sourceImageSha256:residual.sourceImageSha256,sourceGeometrySha256,positions,displacements,
  anchorsUsed:anchors.length,anchorsIgnored:residual.rows.length-anchors.length,affectedVertexCount:affected,maxDisplacement:maxSeen,
  configuredMaxDisplacement:options.maxDisplacement,topologyValidated:false,selfIntersectionChecked:false,sourceGeometryMutated:false,exportable:false};
 }

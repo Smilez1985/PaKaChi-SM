@@ -534,7 +534,7 @@ export class StudioEditor {
         const bindings=resolveClusterMeshBindings(this.rig.root,inventory);
         const binding=bindings.find(item=>item.meshId===proposal.meshId);
         if(!binding)throw new Error('Die stabile Mesh-ID ist im aktuellen Quellinventar nicht vorhanden.');
-        const report=validateLocalDeformationTopology(binding.positions,binding.indices,proposal);
+        const report=await validateLocalDeformationTopology(binding.positions,binding.indices,proposal);
         if(report.status!=='safe-for-human-review')throw new Error('Topologieprüfung: '+report.status+' · '+report.reasons.join(', '));
         this.landmarkDeformationPreview=applyValidatedLandmarkGeometryPreview(binding.mesh,binding.meshId,current.sourceAssetSha256,proposal,report);
         this.landmarkDeformationPreviewForm=activeForm;
