@@ -1,6 +1,6 @@
 /** Canonical SHA-256 fingerprint for a mesh's ordered local-space XYZ coordinates. */
 export async function fingerprintMeshGeometry(positions: ArrayLike<number>): Promise<string> {
-  if (!positions || !Number.isSafeInteger(positions.length) || positions.length < 9 || positions.length % 3 !== 0) {
+  if (!positions || !Number.isSafeInteger(positions.length) || positions.length < 3 || positions.length % 3 !== 0) {
     throw new Error('Mesh geometry fingerprint requires complete XYZ vertex triples.');
   }
   const bytes = new Uint8Array(8 + positions.length * 8);

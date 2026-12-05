@@ -18,7 +18,7 @@ test('allows human review when a deformation preserves clean topology and collis
   const source = [0,0,0, 1,0,0, 0,1,0];
   const next = [[0,0,0],[1,0,0],[0,1,0.1]];
   const delta = [[0,0,0],[0,0,0],[0,0,0.1]];
-  const report = validateLocalDeformationTopology(source, null, await proposal(next, delta, source));
+  const report = await validateLocalDeformationTopology(source, null, await proposal(next, delta, source));
   assert.equal(report.status, 'safe-for-human-review');
   assert.deepEqual(report.reasons, []);
   assert.equal(report.proposedIntersections?.checked, true);
@@ -32,7 +32,7 @@ test('rejects newly degenerate triangles and face-normal reversals', async () =>
   assert.equal(report.status, 'rejected');
   assert.ok(report.reasons.includes('proposed-degenerate-or-invalid-geometry'));
   const reversed = await proposal([[0,0,0],[0,1,0],[1,0,0]], [[0,0,0],[-1,1,0],[1,-1,0]], source, 2);
-  assert.ok(await validateLocalDeformationTopology(source, null, reversed).reasons.includes('face-normal-flip'));
+  assert.ok((await validateLocalDeformationTopology(source, null, reversed)).reasons.includes('face-normal-flip'));
 });
 
 test('fails closed when the proposal creates a self-intersection', async () => {
