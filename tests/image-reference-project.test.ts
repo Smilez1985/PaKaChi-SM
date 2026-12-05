@@ -121,3 +121,27 @@ test('project rejects a proportion observation that measures a landmark against 
  same.observations=[{id:'obs-self',kind:'proportion',regionId:'region-front',fromLandmarkId:'landmark-face',toLandmarkId:'landmark-face',ratio:1}];
  assert.throws(()=>parseProject({...base,imageReference:same}),/Bildreferenzdaten/);
 });
+
+const deformationReview = {
+ id:'review-1',avatarId:'panda',formId:'form-animal',form:'animal' as const,poseId:'front-neutral',meshId:'mesh-head',
+ sourceAssetSha256:'a'.repeat(64),sourceImageSha256:'b'.repeat(64),sourceGeometrySha256:'c'.repeat(64),proposalSha256:'d'.repeat(64),
+ decision:'accepted' as const,reviewer:'user' as const,reviewedAt:'2026-12-05T21:00:00.000Z'
+};
+test('project round-trip preserves audit-only deformation review decisions',()=>{
+ const project={...base,deformationReviews:[deformationReview]};
+ assert.deepEqual(parseProject(JSON.parse(JSON.stringify(project))),project);
+});
+test('project rejects deformation review evidence with stale or malformed provenance',()=>{
+ const wrongHash=structuredClone({...base,deformationReviews:[deformationReview]});wrongHash.deformationReviews![0]!.sourceGeometrySha256='stale';
+ assert.throws(()=>parseProject(wrongHash),/Deformations-Review-Evidenz/);
+ const wrongReviewer=structuredClone({...base,deformationReviews:[deformationReview]});(wrongReviewer.deformationReviews![0] as any).reviewer='automation';
+ assert.throws(()=>parseProject(wrongReviewer),/Deformations-Review-Evidenz/);
+ const invalidTime=structuredClone({...base,deformationReviews:[deformationReview]});invalidTime.deformationReviews![0]!.reviewedAt='yesterday';
+ assert.throws(()=>parseProject(invalidTime),/Deformations-Review-Evidenz/);
+});
+test('project rejects duplicate deformation review ids and oversized review histories',()=>{
+ const duplicate=structuredClone({...base,deformationReviews:[deformationReview,{...deformationReview,decision:'rejected'}]});
+ assert.throws(()=>parseProject(duplicate),/Deformations-Review-Evidenz/);
+ const oversized={...base,deformationReviews:Array.from({length:1025},(_,i)=>({...deformationReview,id:'review-'+i}))};
+ assert.throws(()=>parseProject(oversized),/Deformations-Review-Evidenz/);
+});

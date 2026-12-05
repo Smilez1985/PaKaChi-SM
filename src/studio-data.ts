@@ -86,6 +86,37 @@ export interface StudioData {
 }
 export interface ClusterFormManifestPair {animal:ClusterManifest;humanoid:ClusterManifest}
 export interface ClusterSkinAnatomyProposalPair {animal:SkinWeightClassificationReport;humanoid:SkinWeightClassificationReport}
+/** Audit-only user decision for a topology-checked deformation proposal. Does not store or apply geometry. */
+export interface StudioDeformationReview {
+  id: string;
+  avatarId: string;
+  formId: string;
+  form: 'animal'|'humanoid';
+  poseId: string;
+  meshId: string;
+  sourceAssetSha256: string;
+  sourceImageSha256: string;
+  sourceGeometrySha256: string;
+  proposalSha256: string;
+  decision: 'accepted'|'rejected';
+  reviewer: 'user';
+  reviewedAt: string;
+}
+export function validStudioDeformationReviews(value:unknown):value is StudioDeformationReview[] {
+  if(!Array.isArray(value)||value.length>1024)return false;
+  const ids=new Set<string>();
+  const hash=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+  const reviewId=(v:unknown)=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,127}$/.test(v);
+  return value.every(item=>{
+    if(!obj(item)||Object.keys(item).some(k=>!['id','avatarId','formId','form','poseId','meshId','sourceAssetSha256','sourceImageSha256','sourceGeometrySha256','proposalSha256','decision','reviewer','reviewedAt'].includes(k)))return false;
+    const r=item as Record<string,unknown>;
+    if(!reviewId(r.id)||ids.has(r.id)||!reviewId(r.avatarId)||!reviewId(r.formId)||!reviewId(r.poseId)||!reviewId(r.meshId)||
+       !['animal','humanoid'].includes(String(r.form))||!hash(r.sourceAssetSha256)||!hash(r.sourceImageSha256)||!hash(r.sourceGeometrySha256)||!hash(r.proposalSha256)||
+       !['accepted','rejected'].includes(String(r.decision))||r.reviewer!=='user'||typeof r.reviewedAt!=='string'||
+       !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(r.reviewedAt)||!Number.isFinite(Date.parse(r.reviewedAt)))return false;
+    ids.add(r.id);return true;
+  });
+}
 export interface StudioProject {
   format: 'pakachi-studio'; version: 1; model: string;
   avatar: { id: string; name: string; description: string; moves: {id:string;name:string;clip:string;loop:boolean}[]; defaultMove?: string; states?: Record<string,string> };
@@ -102,6 +133,8 @@ export interface StudioProject {
   generationReference?: ImageReferenceGenerationManifest;
   /** Persisted animal/work-form GLBs for the same character identity. */
   formModels?: StudioFormModelPair;
+  /** Audit-only decisions; never applied as geometry or treated as export approval. */
+  deformationReviews?: StudioDeformationReview[];
 }
 export const emptyStudio = (): StudioData => ({points:[],links:[],boneRest:[],poses:[],moves:[]});
 
@@ -186,6 +219,7 @@ export function validClusterFormManifestPair(value:unknown,catalog:Cluster2DSema
 export function parseProject(input: unknown): StudioProject {
   require(obj(input) && input.format==='pakachi-studio' && input.version===1,'Unbekanntes Studio-Projektformat.');
   require(input.imageReference===undefined||validImageReferenceDocument(input.imageReference),'Ungültige oder beschädigte Bildreferenzdaten.');
+  require(input.deformationReviews===undefined||validStudioDeformationReviews(input.deformationReviews),'Ungültige oder doppelte Landmarken-Deformations-Review-Evidenz.');
   require(input.semanticCatalog===undefined||validateCluster2DSemanticCatalog(input.semanticCatalog).length===0,'Ungültiger gemeinsamer Anatomie- und Oberflächenkatalog.');
   require(input.clusterFormManifests===undefined||input.semanticCatalog!==undefined&&validClusterFormManifestPair(input.clusterFormManifests,input.semanticCatalog as Cluster2DSemanticCatalog),'Ungültiges oder nicht zum gemeinsamen Charakterkatalog passendes Tier-/Arbeitsform-Paar.');
   require(input.clusterSkinAnatomyProposals===undefined||input.semanticCatalog!==undefined&&validClusterSkinAnatomyProposalPair(input.clusterSkinAnatomyProposals,input.semanticCatalog as Cluster2DSemanticCatalog),'Ungültige oder nicht zum Charakterkatalog passende Skin-Weight-Vorschläge.');
