@@ -165,3 +165,24 @@ test('changing the deformation proposal file invalidates pending imports and res
  assert.match(panelNode.querySelector('[data-landmark-deformation-preview] [role="status"]')?.textContent??'',/Datei geändert/);
  editor.dispose();window.happyDOM.abort();
 });
+
+
+test('deformation imports are invalidated by reference replacement, leaving and disposal',()=>{
+ const window=new Window();Object.assign(globalThis,{document:window.document,Option:function(text="",value=""){const o=window.document.createElement("option");o.textContent=text;o.value=value;return o;}});
+ const host=window.document.createElement('div'),root=new T.Group();root.add(new T.Mesh(new T.SphereGeometry(.5,8,8)));
+ const project={format:'pakachi-studio' as const,version:1 as const,model:'AAAA',avatar:{id:'x',name:'X',description:'',moves:[]},imageReference:{format:'pakachi-image-reference' as const,version:1 as const,source:{sha256:'a'.repeat(64),width:100,height:100},regions:[{id:'region-cheek',label:'Cheek',kind:'detail' as const,status:'confirmed' as const,geometry:{type:'rectangle' as const,x:10,y:10,width:20,height:20}}],views:[{id:'view-front',label:'Front',regionIds:['region-cheek']}],forms:[{id:'form-animal',label:'Animal form',viewIds:['view-front']}],avatars:[{id:'avatar-panda',label:'Panda',formIds:['form-animal']}],landmarks:[{id:'lm-cheek',regionId:'region-cheek',partId:'facial-cheek',surfaceLayerId:'cheek-fur',poseId:'pose-neutral',x:20,y:20,radiusPx:4}]}};
+ const editor=new StudioEditor(new StudioRig(root),editorView() as unknown as StudioView,host as unknown as HTMLElement,project,{suspend(){},resume(){},changed(){},feedback(){}});
+ const internal=editor as unknown as {landmarkDeformationImportEpoch:{capture():number;isCurrent(token:number):boolean}};
+ editor.enter();
+ let captured=internal.landmarkDeformationImportEpoch.capture();
+ editor.configureLandmarkPicking(project.imageReference as unknown as Parameters<StudioEditor['configureLandmarkPicking']>[0],{schemaVersion:1,meshes:[]} as unknown as Parameters<StudioEditor['configureLandmarkPicking']>[1]);
+ assert.equal(internal.landmarkDeformationImportEpoch.isCurrent(captured),false,'reference replacement must invalidate a pending import even when the new inventory is empty');
+ captured=internal.landmarkDeformationImportEpoch.capture();
+ editor.leave();
+ assert.equal(internal.landmarkDeformationImportEpoch.isCurrent(captured),false,'leaving the editor must invalidate a pending import');
+ editor.enter();
+ captured=internal.landmarkDeformationImportEpoch.capture();
+ editor.dispose();
+ assert.equal(internal.landmarkDeformationImportEpoch.isCurrent(captured),false,'disposing the editor must invalidate a pending import');
+ window.happyDOM.abort();
+});
