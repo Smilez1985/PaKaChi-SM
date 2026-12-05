@@ -7,7 +7,7 @@ import type { DeformationTopologyReport } from '../src/cluster-landmark-deformat
 
 const proposal: LocalDeformationProposal = {
   meshId: 'mesh-head', avatarId: 'pakachi', formId: 'animal-form', form: 'animal', poseId: 'neutral',
-  sourceAssetSha256: 'a'.repeat(64), sourceImageSha256: 'b'.repeat(64),
+  sourceAssetSha256: 'a'.repeat(64), sourceImageSha256: 'b'.repeat(64), sourceGeometrySha256: 'c'.repeat(64),
   positions: [[0,0,0],[1,0,0],[0,1,0.1]], displacements: [[0,0,0],[0,0,0],[0,0,0.1]],
   anchorsUsed: 1, anchorsIgnored: 0, affectedVertexCount: 1, maxDisplacement: 0.1,
   configuredMaxDisplacement: 0.25, topologyValidated: false, selfIntersectionChecked: false,
@@ -15,7 +15,7 @@ const proposal: LocalDeformationProposal = {
 };
 const report = (): DeformationTopologyReport => ({
   status: 'safe-for-human-review', meshId: 'mesh-head', avatarId: 'pakachi', formId: 'animal-form',
-  form: 'animal', poseId: 'neutral', sourceAssetSha256: 'a'.repeat(64), sourceImageSha256: 'b'.repeat(64),
+  form: 'animal', poseId: 'neutral', sourceAssetSha256: 'a'.repeat(64), sourceImageSha256: 'b'.repeat(64), sourceGeometrySha256: 'c'.repeat(64),
   baseline: {} as DeformationTopologyReport['baseline'], proposed: {} as DeformationTopologyReport['proposed'],
   baselineIntersections: {} as DeformationTopologyReport['baselineIntersections'],
   proposedIntersections: {} as DeformationTopologyReport['proposedIntersections'],
@@ -46,6 +46,8 @@ test('rejects stale source geometry, mismatched identity and non-reviewable topo
   const target = mesh();
   const stale = { ...proposal, sourceAssetSha256: 'c'.repeat(64) };
   assert.throws(() => applyValidatedLandmarkGeometryPreview(target, 'mesh-head', 'a'.repeat(64), stale, report()), /not bound/);
+  const wrongGeometry = { ...report(), sourceGeometrySha256: 'd'.repeat(64) };
+  assert.throws(() => applyValidatedLandmarkGeometryPreview(target, 'mesh-head', 'a'.repeat(64), proposal, wrongGeometry), /not bound/);
   const unsafe = { ...report(), status: 'inconclusive' as const };
   assert.throws(() => applyValidatedLandmarkGeometryPreview(target, 'mesh-head', 'a'.repeat(64), proposal, unsafe), /not bound/);
   target.geometry.dispose();

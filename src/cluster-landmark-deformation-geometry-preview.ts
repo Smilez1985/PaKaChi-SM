@@ -31,7 +31,9 @@ export function applyValidatedLandmarkGeometryPreview(
       proposal.sourceAssetSha256 !== sourceAssetSha256 || report.sourceAssetSha256 !== sourceAssetSha256 ||
       proposal.avatarId !== report.avatarId || proposal.formId !== report.formId ||
       proposal.form !== report.form || proposal.poseId !== report.poseId ||
-      proposal.sourceImageSha256 !== report.sourceImageSha256) {
+      proposal.sourceImageSha256 !== report.sourceImageSha256 ||
+      !/^[a-f0-9]{64}$/.test(proposal.sourceGeometrySha256) ||
+      proposal.sourceGeometrySha256 !== report.sourceGeometrySha256) {
     throw new Error('Deformation preview is not bound to a safe, matching source mesh and topology report.');
   }
   const sourceGeometry = mesh.geometry;
