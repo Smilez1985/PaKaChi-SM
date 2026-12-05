@@ -5,6 +5,7 @@
 - Regression coverage for asynchronous studio context invalidation, including switching forms away and back before a pending import completes.
 
 ### Fixed
+- Behebt den TypeScript-Typkonflikt im Happy-DOM-Dateiwechseltest und hebt `cross-spawn` per Override auf 7.1.2 an, um die Windows-Command-Injection-Lücke GHSA-w3gc-668g-rf8f zu schließen.
 - Ein Austausch der ausgewählten Deformations-JSON invalidiert einen noch laufenden Import und setzt eine bereits aktive Vorschau zurück, damit kein Ergebnis einer zuvor ausgewählten Datei stehen bleibt.
 - Invalidiert ausstehende Deformationsvorschau-Importe zusätzlich beim Austausch der Landmarken-/Bildreferenz, bei jeder Studio-Mutation, beim Verlassen und beim Schließen. Damit werden laufende Datei-/Manifestprüfungen bereits am Lebenszyklus-Übergang verworfen, nicht erst beim späteren Abschluss.
 - Invalidate pending landmark-deformation imports on every form switch, including switching away and back before an asynchronous file read completes.

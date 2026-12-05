@@ -58,6 +58,6 @@
     "check:pakachi-surface": "node scripts/check-pakachi-surface.mjs"
   },
   "overrides": {
-    "cross-spawn": "7.1.0"
+    "cross-spawn": "7.1.2"
   }
 }

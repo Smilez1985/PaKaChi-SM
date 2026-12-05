@@ -157,7 +157,7 @@ test('changing the deformation proposal file invalidates pending imports and res
  const internal=editor as unknown as {landmarkDeformationImportEpoch:{capture():number;isCurrent(token:number):boolean};landmarkDeformationPreview:{restore():void;vertexCount:number}|null;landmarkDeformationPreviewForm:'animal'|'humanoid'|null};
  const captured=internal.landmarkDeformationImportEpoch.capture();
  let restored=0;internal.landmarkDeformationPreview={restore(){restored++;},vertexCount:3};internal.landmarkDeformationPreviewForm='animal';
- file.dispatchEvent(new window.Event('change'));
+ file.dispatchEvent(new window.Event('change') as unknown as Event);
  assert.equal(internal.landmarkDeformationImportEpoch.isCurrent(captured),false);
  assert.equal(restored,1);
  assert.equal(internal.landmarkDeformationPreview,null);
