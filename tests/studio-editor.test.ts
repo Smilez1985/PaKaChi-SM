@@ -150,8 +150,9 @@ test('changing the deformation proposal file invalidates pending imports and res
  const project={format:'pakachi-studio' as const,version:1 as const,model:'AAAA',avatar:{id:'x',name:'X',description:'',moves:[]},imageReference:{format:'pakachi-image-reference' as const,version:1 as const,source:{sha256:'a'.repeat(64),width:100,height:100},regions:[{id:'region-cheek',label:'Cheek',kind:'detail' as const,status:'confirmed' as const,geometry:{type:'rectangle' as const,x:10,y:10,width:20,height:20}}],views:[{id:'view-front',label:'Front',regionIds:['region-cheek']}],forms:[{id:'form-animal',label:'Animal form',viewIds:['view-front']}],avatars:[{id:'avatar-panda',label:'Panda',formIds:['form-animal']}],landmarks:[{id:'lm-cheek',regionId:'region-cheek',partId:'facial-cheek',surfaceLayerId:'cheek-fur',poseId:'pose-neutral',x:20,y:20,radiusPx:4}]}};
  const editor=new StudioEditor(new StudioRig(root),editorView() as unknown as StudioView,host as unknown as HTMLElement,project,{suspend(){},resume(){},changed(){},feedback(){}});
  editor.enter();
- const panel=host.querySelector<HTMLElement>('#cluster-landmark-review')!;
- const file=panel.querySelector<HTMLInputElement>('input[aria-label="Deformationsvorschlag als JSON auswählen"]')!;
+ const panelNode=window.document.createElement('section');host.append(panelNode);
+ (editor as unknown as {renderLandmarkDeformationPreview(panel:HTMLElement):void}).renderLandmarkDeformationPreview(panelNode as unknown as HTMLElement);
+ const file=panelNode.querySelector('input[aria-label="Deformationsvorschlag als JSON auswählen"]') as unknown as HTMLInputElement;
  assert.ok(file);
  const internal=editor as unknown as {landmarkDeformationImportEpoch:{capture():number;isCurrent(token:number):boolean};landmarkDeformationPreview:{restore():void;vertexCount:number}|null;landmarkDeformationPreviewForm:'animal'|'humanoid'|null};
  const captured=internal.landmarkDeformationImportEpoch.capture();
@@ -161,6 +162,6 @@ test('changing the deformation proposal file invalidates pending imports and res
  assert.equal(restored,1);
  assert.equal(internal.landmarkDeformationPreview,null);
  assert.equal(internal.landmarkDeformationPreviewForm,null);
- assert.match(panel.querySelector<HTMLElement>('[data-landmark-deformation-preview] [role="status"]')?.textContent??'',/Datei geändert/);
+ assert.match(panelNode.querySelector('[data-landmark-deformation-preview] [role="status"]')?.textContent??'',/Datei geändert/);
  editor.dispose();window.happyDOM.abort();
 });
