@@ -1,0 +1,63 @@
+{
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "mqtt": "5.16.0",
+    "three": "0.186.1",
+    "ws": "8.23.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "26.6.5",
+    "@types/three": "0.186.0",
+    "@types/ws": "8.18.2",
+    "happy-dom": "21.0.4",
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  },
+  "name": "pakachi-sm",
+  "version": "0.102.0",
+  "private": true,
+  "type": "module",
+  "description": "PaKaChi StateMaschine – lokaler Avatar-Player und integriertes Studio",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.ts tests/*.test.mjs",
+    "benchmark:visibility": "node --expose-gc scripts/benchmark-weight-visibility.mjs",
+    "benchmark:weights": "node scripts/benchmark-weight-history.mjs",
+    "test:e2e": "playwright test",
+    "generate:avatars": "node scripts/generate-avatars.mjs",
+    "test:legacy": "node public/legacy/pakachi/tests/controller.cjs && node public/legacy/pakachi/tests/lifecycle.cjs",
+    "mcp": "python server/python/pakachi_mcp.py",
+    "mcp:legacy": "node server/mcp.mjs",
+    "test:python": "node --test tests/integration/*.test.ts",
+    "generate:model": "node scripts/generate-model.mjs",
+    "setup:ollama": "node scripts/setup-ollama.mjs",
+    "serve:generator": "node server/generation.mjs",
+    "export:zoo": "node scripts/export-zoo.mjs",
+    "merge:zoo": "node scripts/merge-zoo.mjs",
+    "export:moves": "node scripts/export-moves.mjs",
+    "merge:moves": "node scripts/merge-moves.mjs",
+    "verify": "npm test && npm run build",
+    "audit:dependencies": "node scripts/check-dependency-audit.mjs",
+    "verify:full": "npm run verify && npm run test:e2e",
+    "benchmark:import": "node scripts/benchmark-project-import.mjs",
+    "benchmark:transitions": "node scripts/benchmark-playback-transition.mjs",
+    "benchmark:browser-import": "node scripts/benchmark-browser-import.mjs",
+    "prepare:pakachi": "node scripts/prepare-pakachi.mjs",
+    "predev": "npm run prepare:pakachi -- --if-needed",
+    "pretest": "npm run prepare:pakachi -- --if-needed",
+    "prebuild": "npm run prepare:pakachi -- --if-needed",
+    "local": "node scripts/prepare-pakachi.mjs --if-needed && npm run build && node server/local.mjs",
+    "check:pakachi-surface": "node scripts/check-pakachi-surface.mjs"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  }
+}

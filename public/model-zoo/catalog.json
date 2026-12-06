@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "avatars": [
+    {
+      "id": "mika",
+      "name": "Mika",
+      "description": "Ein kleiner Panda. Drei Bewegungen, ein guter Anfang.",
+      "model": "model-zoo/mika/model.gltf",
+      "rigVersion": "fixture-rig-2",
+      "defaultMove": "idle",
+      "states": {
+        "idle": "idle",
+        "thinking": "thinking",
+        "talking": "talking",
+        "working": "working"
+      },
+      "moves": [
+        {
+          "id": "idle",
+          "clip": "idle",
+          "name": "Entspannen",
+          "loop": true
+        },
+        {
+          "id": "winken",
+          "clip": "winken",
+          "name": "Winken",
+          "loop": false
+        },
+        {
+          "id": "nicken",
+          "clip": "nicken",
+          "name": "Nicken",
+          "loop": false
+        },
+        {
+          "id": "thinking",
+          "clip": "thinking",
+          "name": "Denken",
+          "loop": true
+        },
+        {
+          "id": "talking",
+          "clip": "talking",
+          "name": "Sprechen",
+          "loop": true
+        },
+        {
+          "id": "working",
+          "clip": "working",
+          "name": "Arbeiten",
+          "loop": true
+        }
+      ]
+    },
+    {
+      "id": "nori",
+      "name": "Nori",
+      "description": "Ein neugieriger Roboter mit eigenem Bewegungsrepertoire.",
+      "model": "model-zoo/nori/model.gltf",
+      "rigVersion": "fixture-rig-2",
+      "defaultMove": "idle",
+      "states": {
+        "idle": "idle",
+        "thinking": "thinking",
+        "talking": "talking",
+        "working": "working"
+      },
+      "moves": [
+        {
+          "id": "idle",
+          "clip": "idle",
+          "name": "Entspannen",
+          "loop": true
+        },
+        {
+          "id": "nicken",
+          "clip": "nicken",
+          "name": "Nicken",
+          "loop": false
+        },
+        {
+          "id": "umschauen",
+          "clip": "umschauen",
+          "name": "Umschauen",
+          "loop": false
+        },
+        {
+          "id": "thinking",
+          "clip": "thinking",
+          "name": "Denken",
+          "loop": true
+        },
+        {
+          "id": "talking",
+          "clip": "talking",
+          "name": "Sprechen",
+          "loop": true
+        },
+        {
+          "id": "working",
+          "clip": "working",
+          "name": "Arbeiten",
+          "loop": true
+        }
+      ]
+    },
+    {
+      "id": "pakachi-humanoid-draft",
+      "name": "PaKaChi · Humanoid · 3D-Entwurf",
+      "description": "Echte Bild-zu-3D-Rekonstruktion der korrigierten PaKaChi-Vorlage. Grober statischer Entwurf; Gesicht, Hände und Rückseite brauchen Korrektur. Ohne Skelett, Bewegungen oder Transformation.",
+      "model": "model-zoo/pakachi-drafts/humanoid.glb",
+      "rigVersion": "unrigged-draft-1",
+      "moves": []
+    },
+    {
+      "id": "pakachi-animal-draft",
+      "name": "PaKaChi · Tierform · 3D-Entwurf",
+      "description": "Echte Bild-zu-3D-Rekonstruktion der PaKaChi-Tierform. Grober statischer Entwurf; Gesicht, Pfoten und verdeckte Flächen brauchen Korrektur. Ohne Skelett, Bewegungen oder Transformation.",
+      "model": "model-zoo/pakachi-drafts/animal.glb",
+      "rigVersion": "unrigged-draft-1",
+      "moves": []
+    },
+    {
+      "id": "pakachi-normal",
+      "name": "PaKaChi · Normalform · Rig",
+      "description": "Original-PaKaChi mit Fell, 3D-Gesicht und beweglichen Fingern und Zehen. Im Studio posieren und speichern. Charakterentwurf; Formwechsel folgt nach der Netzkorrektur.",
+      "model": "model-zoo/pakachi-rigged/animal.glb",
+      "rigVersion": "pakachi-anatomical-2",
+      "moves": [],
+      "states": {}
+    },
+    {
+      "id": "pakachi-work",
+      "name": "PaKaChi · Arbeitsform · Rig",
+      "description": "Original-PaKaChi mit Fell, 3D-Gesicht und beweglichen Fingern und Zehen. Im Studio posieren und speichern. Charakterentwurf; Formwechsel folgt nach der Netzkorrektur.",
+      "model": "model-zoo/pakachi-rigged/humanoid.glb",
+      "rigVersion": "pakachi-anatomical-2",
+      "moves": [],
+      "states": {}
+    }
+  ]
+}

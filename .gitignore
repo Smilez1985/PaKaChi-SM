@@ -1,0 +1,21 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+*.log
+
+.venv/
+__pycache__/
+*.pyc
+
+# Local model-generation runs and reports
+generated/
+
+# Rebuilt from the preserved PaKaChi source meshes by npm lifecycle hooks.
+public/model-zoo/pakachi-rigged/
+
+# Local workspace credentials, programs, uploads and job results.
+.pakachi-local/
