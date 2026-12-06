@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Gespeicherte Deformations-Sichtprüfungen lassen sich gegen das aktuell geladene Asset, die Bildreferenz, Form-ID, stabile Mesh-ID und neu berechnete Vertex-Fingerprints abgleichen. Abweichende Quellbindungen werden als veraltet markiert; andere Formen/Avatare bleiben ausdrücklich ungeprüft. Ein identischer Quellstand ist keine erneute Vorschlagsprüfung und keine Exportfreigabe.
 - Das Studio bietet jetzt eine ausdrückliche Sichtprüfungs-Entscheidung für topologiegeprüfte Landmarken-Deformationsvorschauen. Akzeptieren/Ablehnen speichert nur eine Audit-Evidenz mit kanonischem SHA-256 des Vorschlags; es wird weiterhin keine Geometrie übernommen und kein Export freigegeben.
 ### Added
 - Version-1-Studio-Projekte können jetzt begrenzte, audit-only Review-Entscheidungen für Landmarken-Deformationsvorschläge speichern. Jede Entscheidung bindet Avatar, Form, Pose, Mesh, Asset-, Bild-, Geometrie- und Vorschlags-SHA-256 sowie einen UTC-Zeitpunkt; ungültige, doppelte oder übergroße Einträge werden beim Laden abgelehnt. Das ist weder eine Geometrieübernahme noch eine Exportfreigabe.

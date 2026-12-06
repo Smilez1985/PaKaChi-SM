@@ -37,6 +37,8 @@ import { createStudioLandmarkEvidenceBundle, validateStudioLandmarkEvidenceBundl
 import { validateLocalDeformationTopology } from './cluster-landmark-deformation-validation.ts';
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
 import { createStudioDeformationReview } from './studio-deformation-review.ts';
+import { assessStudioDeformationReviews } from './studio-deformation-review-status.ts';
+import { fingerprintMeshGeometry } from './mesh-geometry-fingerprint.ts';
 import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
 import { applyValidatedLandmarkGeometryPreview } from './cluster-landmark-deformation-geometry-preview.ts';
 import type { LandmarkGeometryPreviewHandle } from './cluster-landmark-deformation-geometry-preview.ts';
@@ -503,6 +505,42 @@ export class StudioEditor {
     const clear=document.createElement('button');clear.type='button';clear.textContent='Vorschau zurücksetzen';clear.disabled=!this.landmarkDeformationPreview;
     const status=document.createElement('p');status.className='subtle';status.setAttribute('role','status');status.textContent=this.landmarkDeformationPreview?'Vorschau aktiv · '+this.landmarkDeformationPreview.vertexCount+' Vertices · nicht exportierbar':'Noch keine Deformationsvorschau aktiv.';
     const accept=document.createElement('button');accept.type='button';accept.textContent='Sichtprüfung akzeptieren · nur dokumentieren';accept.disabled=!this.pendingLandmarkDeformationReview;
+    const recheck=document.createElement('button');recheck.type='button';recheck.textContent='Gespeicherte Sichtprüfungen erneut prüfen';
+    const savedStatus=document.createElement('p');savedStatus.className='subtle';savedStatus.dataset.landmarkDeformationSavedReviews='';savedStatus.setAttribute('role','status');
+    const recheckSavedReviews=async()=>{
+      const reviews=this.project.deformationReviews??[];
+      if(!reviews.length){savedStatus.textContent='Keine gespeicherten Sichtprüfungen vorhanden.';return;}
+      const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
+      const activeForm=formSelect?.value;
+      if(activeForm!=='animal'&&activeForm!=='humanoid'){savedStatus.textContent='Tierform oder Arbeitsform ausdrücklich auswählen.';return;}
+      const doc=this.landmarkDocument,revision=this.revision,epoch=this.landmarkDeformationImportEpoch.capture();
+      const formId=this.project.formModels?.[activeForm].formId??this.landmarkReviewPreview?.formId;
+      if(!doc||!formId){savedStatus.textContent='Prüfung nicht möglich: Bildreferenz und eindeutige Form-ID fehlen.';return;}
+      const assertCurrent=()=>{
+        if(this.disposed||this.revision!==revision||!this.landmarkDeformationImportEpoch.isCurrent(epoch)||
+           this.landmarkDocument!==doc||formSelect?.value!==activeForm)throw new Error('Studio-/Referenzkontext hat sich geändert; Prüfung erneut starten.');
+      };
+      recheck.disabled=true;savedStatus.textContent='Aktuelle Mesh-Fingerprints berechnen …';
+      try{
+        const manifest=await createStudioFormManifest(this.rig.root,this.project.model,activeForm,new Date().toISOString(),this.project.semanticCatalog);
+        assertCurrent();
+        const inventory=collectClusterMeshInventory(this.rig.root,manifest.sourceAssetSha256);
+        const bindings=resolveClusterMeshBindings(this.rig.root,inventory);
+        const meshes=await Promise.all(bindings.map(async binding=>({
+          meshId:binding.meshId,sourceGeometrySha256:await fingerprintMeshGeometry(binding.positions)
+        })));
+        assertCurrent();
+        const assessments=assessStudioDeformationReviews(reviews,{
+          avatarId:this.project.formModels?.avatarId??this.project.avatar.id,formId,form:activeForm,
+          sourceAssetSha256:manifest.sourceAssetSha256,sourceImageSha256:doc.source.sha256,meshes
+        });
+        const labels:Record<string,string>={'source-current':'Quellstand identisch','stale':'VERALTET','other-form':'andere Form – hier nicht geprüft','other-avatar':'anderer Avatar – hier nicht geprüft'};
+        savedStatus.textContent=assessments.map(item=>item.review.id+' · '+item.review.decision+' · '+labels[item.status]+(item.reasons.length?' · '+item.reasons.join(' '):'')).join(' | ')+
+          ' Hinweis: „Quellstand identisch“ bestätigt nur Asset-/Bild-/Meshbindung; der historische Vorschlag wird nicht erneut geprüft und die Entscheidung ist keine Exportfreigabe.';
+      }catch(error){savedStatus.textContent=error instanceof Error?error.message:String(error);}
+      finally{if(!this.disposed)recheck.disabled=false;}
+    };
+    recheck.addEventListener('click',()=>{void recheckSavedReviews();});
     const reject=document.createElement('button');reject.type='button';reject.textContent='Sichtprüfung ablehnen · dokumentieren';reject.disabled=!this.pendingLandmarkDeformationReview;
     const recordDecision=async(decision:'accepted'|'rejected')=>{
       const pending=this.pendingLandmarkDeformationReview;
@@ -572,7 +610,7 @@ export class StudioEditor {
       }catch(error){status.textContent=error instanceof Error?error.message:String(error);}
       finally{if(!this.disposed)load.disabled=false;}
     })();});
-    section.append(file,load,clear,accept,reject,status);panel.append(section);
+    section.append(file,load,clear,accept,reject,recheck,savedStatus,status);panel.append(section);
     file.addEventListener('change',()=>{
       this.landmarkDeformationImportEpoch.invalidate();
       if(this.landmarkDeformationPreview){this.restoreLandmarkDeformationPreview();status.textContent='Datei geändert; vorherige Deformationsvorschau zurückgesetzt.';clear.disabled=true;}
