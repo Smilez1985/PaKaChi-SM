@@ -35,6 +35,8 @@ import { proposeClusterManifestsFromImageReference } from './image-reference-clu
 import { createStudioFormManifest } from './studio-form-manifest.ts';
 import { createStudioLandmarkEvidenceBundle, validateStudioLandmarkEvidenceBundle } from './studio-landmark-evidence.ts';
 import { validateLocalDeformationTopology } from './cluster-landmark-deformation-validation.ts';
+import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
+import { createStudioDeformationReview } from './studio-deformation-review.ts';
 import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
 import { applyValidatedLandmarkGeometryPreview } from './cluster-landmark-deformation-geometry-preview.ts';
 import type { LandmarkGeometryPreviewHandle } from './cluster-landmark-deformation-geometry-preview.ts';
@@ -111,6 +113,7 @@ export class StudioEditor {
   private pendingSurfaceHit:StudioSurfacePickHit|null=null;
   private landmarkDeformationPreview:LandmarkGeometryPreviewHandle|null=null;
   private landmarkDeformationPreviewForm:'animal'|'humanoid'|null=null;
+  private pendingLandmarkDeformationReview:{proposal:LocalDeformationProposal;report:DeformationTopologyReport;form:'animal'|'humanoid';revision:number;preview:LandmarkGeometryPreviewHandle}|null=null;
   private landmarkDeformationImportEpoch=new AsyncContextEpoch();
   private landmarkPickRadius=.05;
   private exportingFigure=false;
@@ -488,6 +491,7 @@ export class StudioEditor {
     this.landmarkDeformationPreview?.restore();
     this.landmarkDeformationPreview=null;
     this.landmarkDeformationPreviewForm=null;
+    this.pendingLandmarkDeformationReview=null;
   }
 
   private renderLandmarkDeformationPreview(panel:HTMLElement){
@@ -498,6 +502,29 @@ export class StudioEditor {
     const load=document.createElement('button');load.type='button';load.textContent='Vorschlag prüfen und Vorschau anzeigen';
     const clear=document.createElement('button');clear.type='button';clear.textContent='Vorschau zurücksetzen';clear.disabled=!this.landmarkDeformationPreview;
     const status=document.createElement('p');status.className='subtle';status.setAttribute('role','status');status.textContent=this.landmarkDeformationPreview?'Vorschau aktiv · '+this.landmarkDeformationPreview.vertexCount+' Vertices · nicht exportierbar':'Noch keine Deformationsvorschau aktiv.';
+    const accept=document.createElement('button');accept.type='button';accept.textContent='Sichtprüfung akzeptieren · nur dokumentieren';accept.disabled=!this.pendingLandmarkDeformationReview;
+    const reject=document.createElement('button');reject.type='button';reject.textContent='Sichtprüfung ablehnen · dokumentieren';reject.disabled=!this.pendingLandmarkDeformationReview;
+    const recordDecision=async(decision:'accepted'|'rejected')=>{
+      const pending=this.pendingLandmarkDeformationReview;
+      if(!pending||pending.preview!==this.landmarkDeformationPreview||pending.revision!==this.revision||
+         pending.form!==this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value||this.disposed){
+        status.textContent='Review-Kontext ist veraltet. Vorschlag erneut prüfen.';return;
+      }
+      accept.disabled=true;reject.disabled=true;status.textContent='Review-Entscheidung und Vorschlags-Fingerprint speichern …';
+      try{
+        const record=await createStudioDeformationReview(pending.proposal,pending.report,decision,'deformation-review-'+crypto.randomUUID(),new Date().toISOString());
+        if(this.pendingLandmarkDeformationReview!==pending||pending.preview!==this.landmarkDeformationPreview||
+           pending.revision!==this.revision||pending.form!==this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value||this.disposed){
+          throw new Error('Studio-Kontext hat sich während des Speicherns geändert. Entscheidung bitte erneut treffen.');
+        }
+        this.project.deformationReviews=[...(this.project.deformationReviews??[]),record];
+        this.dirty=true;this.hooks.changed();
+        status.textContent=(decision==='accepted'?'Sichtprüfung akzeptiert':'Sichtprüfung abgelehnt')+' und im Projekt dokumentiert. Geometrie unverändert · weiterhin nicht exportierbar.';
+        this.hooks.feedback('Deformations-Review dokumentiert. Keine Mesh-Geometrie übernommen und keine Exportfreigabe erteilt.');
+      }catch(error){status.textContent=error instanceof Error?error.message:String(error);accept.disabled=false;reject.disabled=false;}
+    };
+    accept.addEventListener('click',()=>{void recordDecision('accepted');});
+    reject.addEventListener('click',()=>{void recordDecision('rejected');});
     clear.addEventListener('click',()=>{this.restoreLandmarkDeformationPreview();status.textContent='Vorschau zurückgesetzt. Originalgeometrie wieder aktiv.';clear.disabled=true;this.hooks.feedback('Landmarken-Deformationsvorschau zurückgesetzt.');});
     load.addEventListener('click',()=>{void(async()=>{
       if(load.disabled)return;load.disabled=true;status.textContent='Vorschlag und aktuelle Meshbindung prüfen …';
@@ -538,13 +565,14 @@ export class StudioEditor {
         if(report.status!=='safe-for-human-review')throw new Error('Topologieprüfung: '+report.status+' · '+report.reasons.join(', '));
         this.landmarkDeformationPreview=applyValidatedLandmarkGeometryPreview(binding.mesh,binding.meshId,current.sourceAssetSha256,proposal,report);
         this.landmarkDeformationPreviewForm=activeForm;
-        clear.disabled=false;
+        this.pendingLandmarkDeformationReview={proposal,report,form:activeForm,revision,preview:this.landmarkDeformationPreview};
+        accept.disabled=false;reject.disabled=false;clear.disabled=false;
         status.textContent='Topologieprüfung bestanden · '+proposal.affectedVertexCount+' betroffene Vertices · max. '+proposal.maxDisplacement.toFixed(5)+' · ausschließlich menschliche Sichtprüfung · nicht exportierbar.';
         this.hooks.feedback('Topologiegeprüfte Landmarken-Deformationsvorschau angezeigt. Originalmodell bleibt unverändert.');
       }catch(error){status.textContent=error instanceof Error?error.message:String(error);}
       finally{if(!this.disposed)load.disabled=false;}
     })();});
-    section.append(file,load,clear,status);panel.append(section);
+    section.append(file,load,clear,accept,reject,status);panel.append(section);
     file.addEventListener('change',()=>{
       this.landmarkDeformationImportEpoch.invalidate();
       if(this.landmarkDeformationPreview){this.restoreLandmarkDeformationPreview();status.textContent='Datei geändert; vorherige Deformationsvorschau zurückgesetzt.';clear.disabled=true;}

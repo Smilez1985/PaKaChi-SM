@@ -106,7 +106,7 @@ export function validStudioDeformationReviews(value:unknown):value is StudioDefo
   if(!Array.isArray(value)||value.length>1024)return false;
   const ids=new Set<string>();
   const hash=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-  const reviewId=(v:unknown):v is string=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,127}$/.test(v);
+  const reviewId=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(v);
   return value.every(item=>{
     if(!obj(item)||Object.keys(item).some(k=>!['id','avatarId','formId','form','poseId','meshId','sourceAssetSha256','sourceImageSha256','sourceGeometrySha256','proposalSha256','decision','reviewer','reviewedAt'].includes(k)))return false;
     const r=item as Record<string,unknown>;
