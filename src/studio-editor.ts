@@ -503,7 +503,7 @@ export class StudioEditor {
     const file=document.createElement('input');file.type='file';file.accept='application/json,.json';file.setAttribute('aria-label','Deformationsvorschlag als JSON auswählen');
     const load=document.createElement('button');load.type='button';load.textContent='Vorschlag prüfen und Vorschau anzeigen';
     const clear=document.createElement('button');clear.type='button';clear.textContent='Vorschau zurücksetzen';clear.disabled=!this.landmarkDeformationPreview;
-    const status=document.createElement('p');status.className='subtle';status.setAttribute('role','status');status.textContent=this.landmarkDeformationPreview?'Vorschau aktiv · '+this.landmarkDeformationPreview.vertexCount+' Vertices · nicht exportierbar':'Noch keine Deformationsvorschau aktiv.';
+    const status=document.createElement('p');status.className='subtle';status.dataset.landmarkDeformationPreviewStatus='';status.setAttribute('role','status');status.textContent=this.landmarkDeformationPreview?'Vorschau aktiv · '+this.landmarkDeformationPreview.vertexCount+' Vertices · nicht exportierbar':'Noch keine Deformationsvorschau aktiv.';
     const accept=document.createElement('button');accept.type='button';accept.textContent='Sichtprüfung akzeptieren · nur dokumentieren';accept.disabled=!this.pendingLandmarkDeformationReview;
     const recheck=document.createElement('button');recheck.type='button';recheck.textContent='Gespeicherte Sichtprüfungen erneut prüfen';
     const savedStatus=document.createElement('p');savedStatus.className='subtle';savedStatus.dataset.landmarkDeformationSavedReviews='';savedStatus.setAttribute('role','status');
