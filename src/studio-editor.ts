@@ -38,7 +38,8 @@ import { validateLocalDeformationTopology } from './cluster-landmark-deformation
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
 import { createStudioDeformationReview } from './studio-deformation-review.ts';
 import { assessStudioDeformationReviews } from './studio-deformation-review-status.ts';
-import { fingerprintMeshGeometry } from './mesh-geometry-fingerprint.ts';
+import { fingerprintStudioReviewMeshes } from './studio-deformation-review-source.ts';
+import { parseModel, disposeModel } from './viewer.ts';
 import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
 import { applyValidatedLandmarkGeometryPreview } from './cluster-landmark-deformation-geometry-preview.ts';
 import type { LandmarkGeometryPreviewHandle } from './cluster-landmark-deformation-geometry-preview.ts';
@@ -514,31 +515,41 @@ export class StudioEditor {
       const activeForm=formSelect?.value;
       if(activeForm!=='animal'&&activeForm!=='humanoid'){savedStatus.textContent='Tierform oder Arbeitsform ausdrücklich auswählen.';return;}
       const doc=this.landmarkDocument,revision=this.revision,epoch=this.landmarkDeformationImportEpoch.capture();
-      const formId=this.project.formModels?.[activeForm].formId??this.landmarkReviewPreview?.formId;
-      if(!doc||!formId){savedStatus.textContent='Prüfung nicht möglich: Bildreferenz und eindeutige Form-ID fehlen.';return;}
+      const pair=this.project.formModels;
+      if(!doc||!pair){savedStatus.textContent='Prüfung beider Formen nicht möglich: Bildreferenz oder gespeichertes Tier-/Arbeitsform-Paar fehlt.';return;}
       const assertCurrent=()=>{
         if(this.disposed||this.revision!==revision||!this.landmarkDeformationImportEpoch.isCurrent(epoch)||
-           this.landmarkDocument!==doc||formSelect?.value!==activeForm)throw new Error('Studio-/Referenzkontext hat sich geändert; Prüfung erneut starten.');
+           this.landmarkDocument!==doc||formSelect?.value!==activeForm||this.project.formModels!==pair)
+          throw new Error('Studio-/Referenzkontext hat sich geändert; Prüfung erneut starten.');
       };
-      recheck.disabled=true;savedStatus.textContent='Aktuelle Mesh-Fingerprints berechnen …';
+      recheck.disabled=true;savedStatus.textContent='Tier- und Arbeitsform werden unabhängig geprüft …';
+      const parsedInactive:Awaited<ReturnType<typeof parseModel>>[]=[];
       try{
-        const manifest=await createStudioFormManifest(this.rig.root,this.project.model,activeForm,new Date().toISOString(),this.project.semanticCatalog);
-        assertCurrent();
-        const inventory=collectClusterMeshInventory(this.rig.root,manifest.sourceAssetSha256);
-        const bindings=resolveClusterMeshBindings(this.rig.root,inventory);
-        const meshes=await Promise.all(bindings.map(async binding=>({
-          meshId:binding.meshId,sourceGeometrySha256:await fingerprintMeshGeometry(binding.positions)
-        })));
-        assertCurrent();
-        const assessments=assessStudioDeformationReviews(reviews,{
-          avatarId:this.project.formModels?.avatarId??this.project.avatar.id,formId,form:activeForm,
-          sourceAssetSha256:manifest.sourceAssetSha256,sourceImageSha256:doc.source.sha256,meshes
-        });
+        const avatarId=pair.avatarId,sources=[];
+        for(const form of ['animal','humanoid'] as const){
+          const asset=pair[form];
+          if(!asset?.formId||!asset.model)throw new Error('Gespeichertes Form-Modell oder Form-ID fehlt: '+form);
+          let root:T.Object3D;
+          if(form===activeForm)root=this.rig.root;
+          else{
+            const bytes=decodeModel(asset.model);
+            if(bytes.byteLength>50*1024*1024)throw new Error('Inaktives Form-Modell ist größer als 50 MB.');
+            const parsed=await parseModel(bytes);parsedInactive.push(parsed);root=parsed.scene;assertCurrent();
+          }
+          const manifest=await createStudioFormManifest(root,asset.model,form,new Date().toISOString(),this.project.semanticCatalog);
+          assertCurrent();
+          const meshes=await fingerprintStudioReviewMeshes(root,manifest.sourceAssetSha256);assertCurrent();
+          sources.push({avatarId,formId:asset.formId,form,sourceAssetSha256:manifest.sourceAssetSha256,sourceImageSha256:doc.source.sha256,meshes});
+        }
+        const byId=new Map<string,ReturnType<typeof assessStudioDeformationReviews>[number]>();
+        for(const source of sources)for(const assessment of assessStudioDeformationReviews(reviews,source))
+          if(assessment.status!=='other-form')byId.set(assessment.review.id,assessment);
+        const assessments=[...byId.values()];
         const labels:Record<string,string>={'source-current':'Quellstand identisch','stale':'VERALTET','other-form':'andere Form – hier nicht geprüft','other-avatar':'anderer Avatar – hier nicht geprüft'};
-        savedStatus.textContent=assessments.map(item=>item.review.id+' · '+item.review.decision+' · '+labels[item.status]+(item.reasons.length?' · '+item.reasons.join(' '):'')).join(' | ')+
-          ' Hinweis: „Quellstand identisch“ bestätigt nur Asset-/Bild-/Meshbindung; der historische Vorschlag wird nicht erneut geprüft und die Entscheidung ist keine Exportfreigabe.';
+        savedStatus.textContent=assessments.map(item=>item.review.id+' · '+item.review.form+' · '+item.review.decision+' · '+labels[item.status]+(item.reasons.length?' · '+item.reasons.join(' '):'')).join(' | ')+
+          ' Hinweis: Beide GLB-Quellen wurden getrennt geprüft. „Quellstand identisch“ bestätigt nur Asset-/Bild-/Meshbindung; der historische Vorschlag wird nicht erneut geprüft und die Entscheidung ist keine Exportfreigabe.';
       }catch(error){savedStatus.textContent=error instanceof Error?error.message:String(error);}
-      finally{if(!this.disposed)recheck.disabled=false;}
+      finally{for(const parsed of parsedInactive)disposeModel(parsed.scene);if(!this.disposed)recheck.disabled=false;}
     };
     recheck.addEventListener('click',()=>{void recheckSavedReviews();});
     const reject=document.createElement('button');reject.type='button';reject.textContent='Sichtprüfung ablehnen · dokumentieren';reject.disabled=!this.pendingLandmarkDeformationReview;

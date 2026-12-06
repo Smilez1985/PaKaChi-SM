@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Die erneute Prüfung gespeicherter Deformationsreviews lädt nun auch das inaktive GLB der Form-Paarung separat, berechnet dessen Mesh-Fingerprints ohne Formwechsel und prüft Tier- und Arbeitsform in einem Durchlauf. Skinning-/Morph-Zustände werden dabei nicht ausgewertet; geprüft wird die unveränderte Basisgeometrie.
 - Gespeicherte Deformations-Sichtprüfungen lassen sich gegen das aktuell geladene Asset, die Bildreferenz, Form-ID, stabile Mesh-ID und neu berechnete Vertex-Fingerprints abgleichen. Abweichende Quellbindungen werden als veraltet markiert; andere Formen/Avatare bleiben ausdrücklich ungeprüft. Ein identischer Quellstand ist keine erneute Vorschlagsprüfung und keine Exportfreigabe.
 - Das Studio bietet jetzt eine ausdrückliche Sichtprüfungs-Entscheidung für topologiegeprüfte Landmarken-Deformationsvorschauen. Akzeptieren/Ablehnen speichert nur eine Audit-Evidenz mit kanonischem SHA-256 des Vorschlags; es wird weiterhin keine Geometrie übernommen und kein Export freigegeben.
 ### Added
