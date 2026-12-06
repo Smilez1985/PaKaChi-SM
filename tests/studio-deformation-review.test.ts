@@ -32,5 +32,5 @@ test('review creation rejects a stale or mismatched topology report',async()=>{
  await assert.rejects(()=>createStudioDeformationReview(proposal,report,'accepted','review-1','yesterday'));
 });
 test('review creation refuses reports that claim mutation or exportability',async()=>{
- await assert.rejects(()=>createStudioDeformationReview(proposal,{...report,exportable:true} as DeformationTopologyReport,'accepted','review-1','2026-12-06T22:00:00.000Z'));
+ await assert.rejects(()=>createStudioDeformationReview(proposal,{...report,exportable:true} as unknown as DeformationTopologyReport,'accepted','review-1','2026-12-06T22:00:00.000Z'));
 });

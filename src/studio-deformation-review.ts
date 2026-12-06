@@ -28,7 +28,7 @@ export async function createStudioDeformationReview(
      report.sourceGeometrySha256!==proposal.sourceGeometrySha256||
      !['accepted','rejected'].includes(decision)||
      !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(id)||
-     !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[.]\\d{3}Z$/.test(reviewedAt)||
+     !/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$/.test(reviewedAt)||
      !Number.isFinite(Date.parse(reviewedAt)))throw new Error('Review-Entscheidung passt nicht zu einer gültigen, aktuellen Deformationsprüfung.');
   const serialized=JSON.stringify(canonical(proposal));
   const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
