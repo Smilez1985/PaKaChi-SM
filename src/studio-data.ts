@@ -113,7 +113,7 @@ export function validStudioDeformationReviews(value:unknown):value is StudioDefo
     if(!reviewId(r.id)||ids.has(r.id)||!reviewId(r.avatarId)||!reviewId(r.formId)||!reviewId(r.poseId)||!reviewId(r.meshId)||
        !['animal','humanoid'].includes(String(r.form))||!hash(r.sourceAssetSha256)||!hash(r.sourceImageSha256)||!hash(r.sourceGeometrySha256)||!hash(r.proposalSha256)||
        !['accepted','rejected'].includes(String(r.decision))||r.reviewer!=='user'||typeof r.reviewedAt!=='string'||
-       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\\.\d{3}Z$/.test(r.reviewedAt)||!Number.isFinite(Date.parse(r.reviewedAt)))return false;
+       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[.]\d{3}Z$/.test(r.reviewedAt)||!Number.isFinite(Date.parse(r.reviewedAt)))return false;
     ids.add(r.id);return true;
   });
 }
