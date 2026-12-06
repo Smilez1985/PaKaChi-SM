@@ -27,7 +27,7 @@ test('explicit review records bind the exact topology-checked proposal and canon
  assert.equal(second.proposalSha256,record.proposalSha256);
 });
 test('review creation rejects a stale or mismatched topology report',async()=>{
- await assert.rejects(()=>createStudioDeformationReview(proposal,{...report,sourceGeometrySha256:'d'.repeat(64)} as DeformationTopologyReport,'accepted','review-1','2026-12-06T22:00:00.000Z'));
+ await assert.rejects(()=>createStudioDeformationReview(proposal,{...report,sourceGeometrySha256:'d'.repeat(64)} as unknown as DeformationTopologyReport,'accepted','review-1','2026-12-06T22:00:00.000Z'));
  await assert.rejects(()=>createStudioDeformationReview(proposal,{...report,status:'rejected'} as DeformationTopologyReport,'accepted','review-1','2026-12-06T22:00:00.000Z'));
  await assert.rejects(()=>createStudioDeformationReview(proposal,report,'accepted','review-1','yesterday'));
 });
