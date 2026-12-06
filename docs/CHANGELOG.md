@@ -12,6 +12,7 @@
 - Regression coverage for asynchronous studio context invalidation, including switching forms away and back before a pending import completes.
 
 ### Fixed
+- Die Formauswahl für Landmarken- und Review-Prüfungen wird beim Formwechsel mit dem tatsächlich geladenen GLB synchronisiert; die erneute Paarprüfung bricht bei abweichender Form-/Asset-Bindung sicher ab.
 - Eindeutige DOM-Kennung für den Vorschau-Status ergänzt, damit der Dateiaustauschtest nicht den neu hinzugefügten Status gespeicherter Reviews auswählt.
 - Behebt den TypeScript-Typkonflikt im Happy-DOM-Dateiwechseltest und hebt `cross-spawn` per Override auf 7.1.2 an, um die Windows-Command-Injection-Lücke GHSA-w3gc-668g-rf8f zu schließen.
 - Ein Austausch der ausgewählten Deformations-JSON invalidiert einen noch laufenden Import und setzt eine bereits aktive Vorschau zurück, damit kein Ergebnis einer zuvor ausgewählten Datei stehen bleibt.

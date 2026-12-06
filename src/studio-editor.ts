@@ -517,6 +517,7 @@ export class StudioEditor {
       const doc=this.landmarkDocument,revision=this.revision,epoch=this.landmarkDeformationImportEpoch.capture();
       const pair=this.project.formModels;
       if(!doc||!pair){savedStatus.textContent='Prüfung beider Formen nicht möglich: Bildreferenz oder gespeichertes Tier-/Arbeitsform-Paar fehlt.';return;}
+      if(pair.activeForm!==activeForm||pair[activeForm].model!==this.project.model){savedStatus.textContent='Die Formauswahl stimmt nicht mit dem tatsächlich geladenen GLB überein. Bitte die aktive Form im Studio auswählen.';return;}
       const assertCurrent=()=>{
         if(this.disposed||this.revision!==revision||!this.landmarkDeformationImportEpoch.isCurrent(epoch)||
            this.landmarkDocument!==doc||formSelect?.value!==activeForm||this.project.formModels!==pair)

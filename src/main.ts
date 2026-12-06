@@ -112,6 +112,7 @@ function captureModel():ModelSnapshot|null {
 }
 function renderFormSwitch(){
  const button=el<HTMLButtonElement>('form-switch'),rigButton=el<HTMLButtonElement>('form-rig-pair'),pair=editor?.exportProject().formModels;
+ const formSelect=el<HTMLDivElement>('studio-editor').querySelector<HTMLSelectElement>('#cluster-current-form');if(pair&&formSelect)formSelect.value=pair.activeForm;
  button.hidden=!pair||!loaded||original;button.disabled=busy||!pair;
  rigButton.hidden=!pair||!loaded||original;rigButton.disabled=busy||pairRigging||!pair;
  rigButton.textContent=pairRigging?(options.language==='de'?'Beide Formen werden geriggt …':'Rigging both forms …'):(options.language==='de'?'Beide Formen riggen':'Rig both forms');
