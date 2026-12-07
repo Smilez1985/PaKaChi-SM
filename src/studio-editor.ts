@@ -118,6 +118,7 @@ export class StudioEditor {
   private landmarkDeformationPreviewForm:'animal'|'humanoid'|null=null;
   private pendingLandmarkDeformationReview:{proposal:LocalDeformationProposal;report:DeformationTopologyReport;form:'animal'|'humanoid';revision:number;preview:LandmarkGeometryPreviewHandle}|null=null;
   private landmarkDeformationImportEpoch=new AsyncContextEpoch();
+  private deformationReviewAssessments=new Map<string,ReturnType<typeof assessStudioDeformationReviews>[number]>();
   private landmarkPickRadius=.05;
   private exportingFigure=false;
   private moveCheck:AbortController|null=null;
@@ -508,6 +509,38 @@ export class StudioEditor {
     const accept=document.createElement('button');accept.type='button';accept.textContent='Sichtprüfung akzeptieren · nur dokumentieren';accept.disabled=!this.pendingLandmarkDeformationReview;
     const recheck=document.createElement('button');recheck.type='button';recheck.textContent='Gespeicherte Sichtprüfungen erneut prüfen';
     const savedStatus=document.createElement('p');savedStatus.className='subtle';savedStatus.dataset.landmarkDeformationSavedReviews='';savedStatus.setAttribute('role','status');
+    const history=document.createElement('div');history.dataset.landmarkDeformationReviewHistory='';
+    const renderHistory=()=>{
+      history.replaceChildren();
+      const reviews=[...(this.project.deformationReviews??[])].sort((a,b)=>b.reviewedAt.localeCompare(a.reviewedAt));
+      const heading=document.createElement('h5');heading.textContent='Review-Historie · gespeicherte Entscheidungen';history.append(heading);
+      if(!reviews.length){const empty=document.createElement('p');empty.className='subtle';empty.textContent='Noch keine Sichtprüfungen dokumentiert.';history.append(empty);return;}
+      for(const form of ['animal','humanoid'] as const){
+        const entries=reviews.filter(review=>review.form===form);
+        const group=document.createElement('section');group.dataset.reviewForm=form;
+        const title=document.createElement('h6');title.textContent=form==='animal'?'Tierform':'Arbeitsform';group.append(title);
+        if(!entries.length){const empty=document.createElement('p');empty.className='subtle';empty.textContent='Keine Einträge.';group.append(empty);}
+        for(const review of entries){
+          const assessment=this.deformationReviewAssessments.get(review.id);
+          const row=document.createElement('details');row.dataset.reviewId=review.id;
+          const summary=document.createElement('summary');
+          const date=new Date(review.reviewedAt);
+          const decision=review.decision==='accepted'?'Akzeptiert':'Abgelehnt';
+          const validity=assessment?({'source-current':'Quellstand identisch','stale':'VERALTET','other-form':'andere Form · nicht geprüft','other-avatar':'anderer Avatar · nicht geprüft'} as Record<string,string>)[assessment.status]:'Noch nicht erneut geprüft';
+          summary.textContent=date.toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+' · '+decision+' · '+validity;
+          const detail=document.createElement('p');detail.className='subtle';
+          detail.textContent='Pose: '+review.poseId+' · Mesh: '+review.meshId+' · Review-ID: '+review.id;
+          const hashes=document.createElement('p');hashes.className='subtle';
+          hashes.textContent='Vorschlags-SHA-256: '+review.proposalSha256+' · Geometrie-SHA-256: '+review.sourceGeometrySha256;
+          row.append(summary,detail,hashes);
+          if(assessment?.reasons.length){const reasons=document.createElement('p');reasons.textContent='Abweichungen: '+assessment.reasons.join(' ');row.append(reasons);}
+          group.append(row);
+        }
+        history.append(group);
+      }
+      const note=document.createElement('p');note.className='subtle';note.textContent='Die Entscheidung ist ein unveränderlicher Audit-Eintrag. „Quellstand identisch“ bestätigt nur die Quellbindung, nicht die erneute Gültigkeit des Vorschlags. Kein Eintrag verändert Geometrie oder erteilt Exportfreigabe.';history.append(note);
+    };
+    renderHistory();
     const recheckSavedReviews=async()=>{
       const reviews=this.project.deformationReviews??[];
       if(!reviews.length){savedStatus.textContent='Keine gespeicherten Sichtprüfungen vorhanden.';return;}
@@ -546,6 +579,8 @@ export class StudioEditor {
         for(const source of sources)for(const assessment of assessStudioDeformationReviews(reviews,source))
           if(assessment.status!=='other-form')byId.set(assessment.review.id,assessment);
         const assessments=[...byId.values()];
+        this.deformationReviewAssessments=new Map(assessments.map(item=>[item.review.id,item]));
+        renderHistory();
         const labels:Record<string,string>={'source-current':'Quellstand identisch','stale':'VERALTET','other-form':'andere Form – hier nicht geprüft','other-avatar':'anderer Avatar – hier nicht geprüft'};
         savedStatus.textContent=assessments.map(item=>item.review.id+' · '+item.review.form+' · '+item.review.decision+' · '+labels[item.status]+(item.reasons.length?' · '+item.reasons.join(' '):'')).join(' | ')+
           ' Hinweis: Beide GLB-Quellen wurden getrennt geprüft. „Quellstand identisch“ bestätigt nur Asset-/Bild-/Meshbindung; der historische Vorschlag wird nicht erneut geprüft und die Entscheidung ist keine Exportfreigabe.';
@@ -568,6 +603,7 @@ export class StudioEditor {
           throw new Error('Studio-Kontext hat sich während des Speicherns geändert. Entscheidung bitte erneut treffen.');
         }
         this.project.deformationReviews=[...(this.project.deformationReviews??[]),record];
+        this.deformationReviewAssessments.delete(record.id);renderHistory();
         this.dirty=true;this.hooks.changed();
         status.textContent=(decision==='accepted'?'Sichtprüfung akzeptiert':'Sichtprüfung abgelehnt')+' und im Projekt dokumentiert. Geometrie unverändert · weiterhin nicht exportierbar.';
         this.hooks.feedback('Deformations-Review dokumentiert. Keine Mesh-Geometrie übernommen und keine Exportfreigabe erteilt.');
@@ -622,7 +658,7 @@ export class StudioEditor {
       }catch(error){status.textContent=error instanceof Error?error.message:String(error);}
       finally{if(!this.disposed)load.disabled=false;}
     })();});
-    section.append(file,load,clear,accept,reject,recheck,savedStatus,status);panel.append(section);
+    section.append(file,load,clear,accept,reject,recheck,savedStatus,history,status);panel.append(section);
     file.addEventListener('change',()=>{
       this.landmarkDeformationImportEpoch.invalidate();
       if(this.landmarkDeformationPreview){this.restoreLandmarkDeformationPreview();status.textContent='Datei geändert; vorherige Deformationsvorschau zurückgesetzt.';clear.disabled=true;}
