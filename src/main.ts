@@ -20,7 +20,7 @@ import {mountClusterFormComparison} from './cluster-form-comparison-panel.ts';
 import './style.css';
 import {mountOptions,translate} from './options.ts';
 import { StudioEditor, encodeModel, decodeModel } from './studio-editor.ts';
-import { parseProject, emptyStudio } from './studio-data.ts';
+import { parseProject, emptyStudio, copyStudioDeformationReviews } from './studio-data.ts';
 import type { StudioProject } from './studio-data.ts';
 import {selectStudioForm} from './studio-form-model-pair.ts';
 import {prepareDraftRigPair} from './draft-rig-pair.ts';
@@ -359,7 +359,7 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     if(editor?.interactionActive)throw new Error('Studio-Bewegung zuerst beenden.');
     const before=restore.remember!==false?captureModel():null;if(before)commitHistory=modelHistory.checkpoint(before);
     const semanticCatalog=project?.semanticCatalog??restore.semanticCatalog;
-    const projectSource = {format:'pakachi-studio' as const,version:1 as const,model:project?.model ?? encodeModel(buffer),avatar:{...next,moves},...(semanticCatalog?{semanticCatalog:structuredClone(semanticCatalog)}:{}),...(project?.clusterFormManifests?{clusterFormManifests:structuredClone(project.clusterFormManifests)}:{}),...(project?.formModels?{formModels:structuredClone(project.formModels)}:{}),...(project?.imageReference?{imageReference:project.imageReference}:restore.imageReference?{imageReference:restore.imageReference}:{}),...(project?.generationReference?{generationReference:project.generationReference}:restore.generationReference?{generationReference:restore.generationReference}:{})};
+    const projectSource = {format:'pakachi-studio' as const,version:1 as const,model:project?.model ?? encodeModel(buffer),avatar:{...next,moves},...(semanticCatalog?{semanticCatalog:structuredClone(semanticCatalog)}:{}),...(project?.clusterFormManifests?{clusterFormManifests:structuredClone(project.clusterFormManifests)}:{}),...(project?.formModels?{formModels:structuredClone(project.formModels)}:{}),...copyStudioDeformationReviews(project??{}),...(project?.imageReference?{imageReference:project.imageReference}:restore.imageReference?{imageReference:restore.imageReference}:{}),...(project?.generationReference?{generationReference:project.generationReference}:restore.generationReference?{generationReference:restore.generationReference}:{})};
     parsed=undefined; // Ownership passes to the candidate, including preparation failures.
     const prepared=candidate=prepareAvatar({model:gltf,avatar:next,moves,source:projectSource,data:project?.studio,studio,speed:Number(el<HTMLSelectElement>('speed').value),dirty:restore.dirty??false,skeleton:el<HTMLInputElement>('skeleton').checked,resume:resumeBase,changed:refreshCapabilities,feedback:text=>message(text),playbackChanged:syncPlayback});
     // No await between the final target check and publication of the prepared candidate.

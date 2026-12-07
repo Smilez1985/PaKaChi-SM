@@ -136,6 +136,10 @@ export interface StudioProject {
   /** Audit-only decisions; never applied as geometry or treated as export approval. */
   deformationReviews?: StudioDeformationReview[];
 }
+/** Copies audit-only review decisions when a Studio project is reconstructed. */
+export function copyStudioDeformationReviews(project:Pick<StudioProject,'deformationReviews'>):Pick<StudioProject,'deformationReviews'>{
+  return project.deformationReviews?{deformationReviews:structuredClone(project.deformationReviews)}:{};
+}
 export const emptyStudio = (): StudioData => ({points:[],links:[],boneRest:[],poses:[],moves:[]});
 
 function validImageReferenceDocument(value:unknown):value is ImageReferenceDocument {

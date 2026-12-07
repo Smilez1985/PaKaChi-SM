@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {parseProject} from '../src/studio-data.ts';
+import {parseProject,copyStudioDeformationReviews} from '../src/studio-data.ts';
 import type {StudioProject} from '../src/studio-data.ts';
 import {verifyImageReferenceSourceAsset} from '../src/image-reference.ts';
 import type {ImageReferenceDocument} from '../src/image-reference.ts';
@@ -144,4 +144,15 @@ test('project rejects duplicate deformation review ids and oversized review hist
  assert.throws(()=>parseProject(duplicate),/Deformations-Review-Evidenz/);
  const oversized={...base,deformationReviews:Array.from({length:1025},(_,i)=>({...deformationReview,id:'review-'+i}))};
  assert.throws(()=>parseProject(oversized),/Deformations-Review-Evidenz/);
+});
+
+test('reconstructed Studio projects retain a detached copy of audit-only deformation reviews',()=>{
+ const source={deformationReviews:[deformationReview]};
+ const copied=copyStudioDeformationReviews(source);
+ assert.deepEqual(copied,source);
+ assert.notEqual(copied.deformationReviews,source.deformationReviews);
+ assert.notEqual(copied.deformationReviews![0],source.deformationReviews![0]);
+ copied.deformationReviews![0]!.decision='rejected';
+ assert.equal(source.deformationReviews[0]!.decision,'accepted');
+ assert.deepEqual(copyStudioDeformationReviews({}),{});
 });

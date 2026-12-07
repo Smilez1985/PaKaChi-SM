@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Fixed
+- Beim Wiederaufbau eines Studio-Projekts nach Projektladen oder Avatarwechsel bleiben gespeicherte Deformations-Review-Entscheidungen erhalten. Die Audit-Einträge werden als unabhängige Kopie übernommen, damit spätere Entscheidungen keine vorherige Projektinstanz verändern.
+
 ### Added
 - Das Studio zeigt gespeicherte Deformations-Sichtprüfungen dauerhaft als Review-Historie, getrennt nach Tierform und Arbeitsform. Jede Zeile unterscheidet die historische Akzeptanz/Ablehnung vom erneuten Quellstatus; ohne erneute Prüfung bleibt dieser ausdrücklich „Noch nicht erneut geprüft“. Details enthalten Pose, Mesh sowie Vorschlags- und Geometrie-Fingerprint. Die Historie erteilt keine Exportfreigabe und verändert keine Geometrie.
 
