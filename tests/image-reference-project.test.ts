@@ -147,7 +147,7 @@ test('project rejects duplicate deformation review ids and oversized review hist
 });
 
 test('reconstructed Studio projects retain a detached copy of audit-only deformation reviews',()=>{
- const source={deformationReviews:[deformationReview]};
+ const source:Pick<StudioProject,'deformationReviews'>={deformationReviews:[deformationReview]};
  const copied=copyStudioDeformationReviews(source);
  assert.deepEqual(copied,source);
  assert.notEqual(copied.deformationReviews,source.deformationReviews);

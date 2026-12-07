@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- TypeScript-Typen in den neuen Review-Historien-Regressionsfixtures an die getrennten Happy-DOM-/Browser-DOM-Typen angepasst.
+
+### Fixed
 - Die Review-Historie wird bereits beim Öffnen eines Projekts angezeigt, auch wenn noch kein Landmarken-Klassifikationsvorschlag geladen wurde. Die Anzeige hängt nicht mehr von einer aktiven Dreiecksvorschau ab.
 
 ### Fixed
