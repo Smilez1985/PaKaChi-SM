@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Die Review-Historie wird bereits beim Öffnen eines Projekts angezeigt, auch wenn noch kein Landmarken-Klassifikationsvorschlag geladen wurde. Die Anzeige hängt nicht mehr von einer aktiven Dreiecksvorschau ab.
+
+### Fixed
 - Beim Wiederaufbau eines Studio-Projekts nach Projektladen oder Avatarwechsel bleiben gespeicherte Deformations-Review-Entscheidungen erhalten. Die Audit-Einträge werden als unabhängige Kopie übernommen, damit spätere Entscheidungen keine vorherige Projektinstanz verändern.
 
 ### Added

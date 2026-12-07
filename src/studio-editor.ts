@@ -672,7 +672,7 @@ export class StudioEditor {
     const manifest=this.landmarkReviewManifest,preview=this.landmarkReviewPreview;
     if(!panel)return;
     panel.replaceChildren();
-    if(!manifest||!preview){panel.textContent='Noch keine Klassifikationsvorschläge geladen.';return;}
+    if(!manifest||!preview){const empty=document.createElement('p');empty.className='subtle';empty.textContent='Noch keine Klassifikationsvorschläge geladen.';panel.append(empty);this.renderLandmarkDeformationPreview(panel);return;}
     const heading=document.createElement('h4');heading.textContent='Einzelprüfung der Dreieck-Vorschläge';panel.append(heading);
     const summary=document.createElement('p');summary.className='subtle';
     summary.textContent=preview.items.length+' Dreiecke · '+preview.items.filter(item=>item.status==='conflict').length+' Konflikte · '+preview.items.filter(item=>item.status==='corroborated').length+' mehrfach bestätigte Hinweise. Änderungen erfolgen ausschließlich über die jeweilige Schaltfläche.';

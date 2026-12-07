@@ -186,3 +186,20 @@ test('deformation imports are invalidated by reference replacement, leaving and 
  assert.equal(internal.landmarkDeformationImportEpoch.isCurrent(captured),false,'disposing the editor must invalidate a pending import');
  window.happyDOM.abort();
 });
+
+test('saved deformation review history is visible before a landmark classification preview exists',()=>{
+ const window=new Window();Object.assign(globalThis,{document:window.document,Option:function(text="",value=""){const option=window.document.createElement("option");option.textContent=text;option.value=value;return option;}});
+ const host=window.document.createElement('div');host.innerHTML='<section id="cluster-landmark-review"></section>';
+ const root=new T.Group();root.add(new T.Mesh(new T.SphereGeometry(.5,8,8)));
+ const review={id:'review-history-1',avatarId:'pakachi',formId:'animal-front',form:'animal' as const,poseId:'front',meshId:'Mesh:Head.01',sourceAssetSha256:'a'.repeat(64),sourceImageSha256:'b'.repeat(64),sourceGeometrySha256:'c'.repeat(64),proposalSha256:'d'.repeat(64),decision:'accepted' as const,reviewer:'user' as const,reviewedAt:'2026-12-06T22:00:00.000Z'};
+ const project={format:'pakachi-studio' as const,version:1 as const,model:'AAAA',avatar:{id:'pakachi',name:'PaKaChi',description:'',moves:[]},deformationReviews:[review]};
+ const editor=new StudioEditor(new StudioRig(root),editorView() as unknown as StudioView,host as unknown as HTMLElement,project,{suspend(){},resume(){},changed(){},feedback(){}});
+ const history=host.querySelector<HTMLElement>('[data-landmark-deformation-review-history]');
+ assert.ok(history,'review history must render without a loaded landmark preview');
+ assert.match(history.textContent??'',/Tierform/);
+ assert.match(history.textContent??'',/Akzeptiert/);
+ assert.match(history.textContent??'',/Noch nicht erneut geprüft/);
+ assert.match(history.textContent??'',/Mesh:Head.01/);
+ assert.equal(host.querySelectorAll('[data-review-id="review-history-1"]').length,1);
+ editor.dispose();window.happyDOM.abort();
+});
