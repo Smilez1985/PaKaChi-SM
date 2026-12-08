@@ -8,8 +8,8 @@ import type { DeformationTopologyReport } from '../src/cluster-landmark-deformat
 const proposal:LocalDeformationProposal={
  meshId:'Mesh:Head.01',avatarId:'pakachi',formId:'animal-front',form:'animal',poseId:'front',
  sourceAssetSha256:'a'.repeat(64),sourceImageSha256:'b'.repeat(64),sourceGeometrySha256:'c'.repeat(64),
- positions:[[0,0,0]],displacements:[[0,0,0]],anchorsUsed:1,anchorsIgnored:0,affectedVertexCount:0,
- maxDisplacement:0,configuredMaxDisplacement:0.1,topologyValidated:false,selfIntersectionChecked:false,
+ positions:[[0,0,0],[1,0,0],[2,0,0]],displacements:[[0,0,0],[0.3,0,0],[0,0.4,0]],anchorsUsed:1,anchorsIgnored:0,affectedVertexCount:2,
+ maxDisplacement:0.4,configuredMaxDisplacement:0.5,topologyValidated:false,selfIntersectionChecked:false,
  sourceGeometryMutated:false,exportable:false
 };
 const report={
@@ -24,7 +24,7 @@ test('explicit review records bind the exact topology-checked proposal and canon
  assert.equal(record.decision,'accepted');assert.equal(record.reviewer,'user');
  assert.match(record.proposalSha256,/^[a-f0-9]{64}$/);assert.equal(record.meshId,'Mesh:Head.01');
  assert.deepEqual(record.deformationMetrics,{vertexCount:3,affectedVertexCount:2,maxDisplacement:0.4,meanDisplacement:0.2333333333333333,rmsDisplacement:Math.sqrt(0.25/3)});
- const reordered={...proposal,positions:[[0,0,0] as [number,number,number],[1,0,0],[2,0,0]]};
+ const reordered={...proposal,positions:[[0,0,0],[1,0,0],[2,0,0]] as [number,number,number][]};
  const second=await createStudioDeformationReview(reordered,report,'rejected','review-2','2026-12-06T22:00:00.000Z');
  assert.equal(second.proposalSha256,record.proposalSha256);
 });

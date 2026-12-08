@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Fixed
+- Deformations-Metrik-Regressionen verwenden jetzt eine vollständige Drei-Vertex-Fixture, deren Positionen, Deltas und gespeicherte Summenwerte konsistent sind.
+
 ### Added
 - Deformationsreviews speichern jetzt kompakte, aus den tatsächlichen Vertex-Deltas berechnete Kennzahlen (Vertexzahl, betroffene Vertices, maximale, mittlere und RMS-Verschiebung). Die Review-Historie zeigt sie in Modell-Einheiten an. Die Werte sind begrenzte, validierte Audit-Messdaten – kein Geometrie-Snapshot und keine rekonstruierbare historische 3D-Ansicht.
 
