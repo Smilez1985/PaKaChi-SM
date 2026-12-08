@@ -4,6 +4,8 @@ export interface LocalDeformationOptions { maxDisplacement: number; minimumConfi
 export interface LocalDeformationProposal {
  meshId:string; avatarId:string; formId:string; form:'animal'|'humanoid'; poseId:string;
  sourceAssetSha256:string; sourceImageSha256:string; sourceGeometrySha256:string;
+ /** Exact unmodified source vertices retained for a future bounded historical snapshot. */
+ sourcePositions:Array<[number,number,number]>;
  positions:Array<[number,number,number]>; displacements:Array<[number,number,number]>;
  anchorsUsed:number; anchorsIgnored:number; affectedVertexCount:number;
  maxDisplacement:number; configuredMaxDisplacement:number;
@@ -24,6 +26,7 @@ export async function proposeLocalLandmarkDeformation(vertices:readonly Point3[]
  const outside=residual.rows.filter(r=>r.status==='outside-radius');
  const anchors=outside.filter(r=>r.reviewedSurfacePosition&&r.displacement&&Number.isFinite(r.toleranceRadius)&&r.toleranceRadius!>0&&Number.isFinite(r.confidence)&&r.confidence>=minConfidence);
  for(const a of anchors){validPoint(a.reviewedSurfacePosition!,'anchor');validPoint(a.displacement!,'anchor displacement');}
+ const sourcePositions:Array<[number,number,number]>=vertices.map(v=>[v[0],v[1],v[2]]);
  const positions:Array<[number,number,number]>=[],displacements:Array<[number,number,number]>=[];
  let affected=0,maxSeen=0;
  for(const v of vertices){
@@ -43,7 +46,7 @@ export async function proposeLocalLandmarkDeformation(vertices:readonly Point3[]
  vertices.forEach((point,index)=>{sourcePositions[index*3]=point[0];sourcePositions[index*3+1]=point[1];sourcePositions[index*3+2]=point[2];});
  const sourceGeometrySha256=await fingerprintMeshGeometry(sourcePositions);
  return {meshId:residual.meshId,avatarId:residual.avatarId,formId:residual.formId,form:residual.form,poseId:residual.poseId,
- sourceAssetSha256:residual.sourceAssetSha256,sourceImageSha256:residual.sourceImageSha256,sourceGeometrySha256,positions,displacements,
+ sourceAssetSha256:residual.sourceAssetSha256,sourceImageSha256:residual.sourceImageSha256,sourceGeometrySha256,sourcePositions,positions,displacements,
  anchorsUsed:anchors.length,anchorsIgnored:residual.rows.length-anchors.length,affectedVertexCount:affected,maxDisplacement:maxSeen,
  configuredMaxDisplacement:options.maxDisplacement,topologyValidated:false,selfIntersectionChecked:false,sourceGeometryMutated:false,exportable:false};
 }

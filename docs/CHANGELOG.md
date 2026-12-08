@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+- Lokale Landmarken-Deformationsvorschläge behalten jetzt neben den vorgeschlagenen Positionen eine getrennte exakte Kopie der ursprünglichen Vertexreihenfolge. Diese Grundlage verhindert verlustbehaftete Rückrechnung der Quellgeometrie für geplante historische Snapshots; die Daten werden noch nicht im Projekt persistiert.
+
+
 ### Fixed
 - Die Fehlermeldung des Metrik-Konsistenztests wird mit dem tatsächlich ausgegebenen Begriff geprüft; die Produktionsvalidierung war bereits korrekt.
 
