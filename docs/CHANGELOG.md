@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Added
+- Deformationsreviews speichern jetzt kompakte, aus den tatsächlichen Vertex-Deltas berechnete Kennzahlen (Vertexzahl, betroffene Vertices, maximale, mittlere und RMS-Verschiebung). Die Review-Historie zeigt sie in Modell-Einheiten an. Die Werte sind begrenzte, validierte Audit-Messdaten – kein Geometrie-Snapshot und keine rekonstruierbare historische 3D-Ansicht.
+
 ### Fixed
 - Optionales Review-Array im Projekt-Rekonstruktionsfixture beim Mutationsschutz explizit als vorhanden typisiert; der TypeScript-Check berücksichtigt weiterhin, dass ältere Projekte das Feld auslassen dürfen.
 

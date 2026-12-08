@@ -86,6 +86,14 @@ export interface StudioData {
 }
 export interface ClusterFormManifestPair {animal:ClusterManifest;humanoid:ClusterManifest}
 export interface ClusterSkinAnatomyProposalPair {animal:SkinWeightClassificationReport;humanoid:SkinWeightClassificationReport}
+/** Compact review-time measurements in model units; no vertex positions are persisted. */
+export interface StudioDeformationMetrics {
+  vertexCount:number;
+  affectedVertexCount:number;
+  maxDisplacement:number;
+  meanDisplacement:number;
+  rmsDisplacement:number;
+}
 /** Audit-only user decision for a topology-checked deformation proposal. Does not store or apply geometry. */
 export interface StudioDeformationReview {
   id: string;
@@ -98,6 +106,8 @@ export interface StudioDeformationReview {
   sourceImageSha256: string;
   sourceGeometrySha256: string;
   proposalSha256: string;
+  /** Optional for backward compatibility with earlier project files. */
+  deformationMetrics?: StudioDeformationMetrics;
   decision: 'accepted'|'rejected';
   reviewer: 'user';
   reviewedAt: string;
@@ -108,9 +118,15 @@ export function validStudioDeformationReviews(value:unknown):value is StudioDefo
   const hash=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
   const reviewId=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(v);
   return value.every(item=>{
-    if(!obj(item)||Object.keys(item).some(k=>!['id','avatarId','formId','form','poseId','meshId','sourceAssetSha256','sourceImageSha256','sourceGeometrySha256','proposalSha256','decision','reviewer','reviewedAt'].includes(k)))return false;
+    if(!obj(item)||Object.keys(item).some(k=>!['id','avatarId','formId','form','poseId','meshId','sourceAssetSha256','sourceImageSha256','sourceGeometrySha256','proposalSha256','deformationMetrics','decision','reviewer','reviewedAt'].includes(k)))return false;
     const r=item as Record<string,unknown>;
-    if(!reviewId(r.id)||ids.has(r.id)||!reviewId(r.avatarId)||!reviewId(r.formId)||!reviewId(r.poseId)||!reviewId(r.meshId)||
+    const metrics=r.deformationMetrics;
+    const validMetrics=metrics===undefined||obj(metrics)&&Object.keys(metrics).every(k=>['vertexCount','affectedVertexCount','maxDisplacement','meanDisplacement','rmsDisplacement'].includes(k))&&
+      Number.isSafeInteger(metrics.vertexCount)&&Number(metrics.vertexCount)>=1&&Number(metrics.vertexCount)<=2_000_000&&
+      Number.isSafeInteger(metrics.affectedVertexCount)&&Number(metrics.affectedVertexCount)>=0&&Number(metrics.affectedVertexCount)<=Number(metrics.vertexCount)&&
+      ['maxDisplacement','meanDisplacement','rmsDisplacement'].every(k=>typeof metrics[k]==='number'&&Number.isFinite(metrics[k])&&Number(metrics[k])>=0&&Number(metrics[k])<=10000)&&
+      Number(metrics.meanDisplacement)<=Number(metrics.rmsDisplacement)+1e-9&&Number(metrics.rmsDisplacement)<=Number(metrics.maxDisplacement)+1e-9;
+    if(!validMetrics||!reviewId(r.id)||ids.has(r.id)||!reviewId(r.avatarId)||!reviewId(r.formId)||!reviewId(r.poseId)||!reviewId(r.meshId)||
        !['animal','humanoid'].includes(String(r.form))||!hash(r.sourceAssetSha256)||!hash(r.sourceImageSha256)||!hash(r.sourceGeometrySha256)||!hash(r.proposalSha256)||
        !['accepted','rejected'].includes(String(r.decision))||r.reviewer!=='user'||typeof r.reviewedAt!=='string'||
        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[.]\d{3}Z$/.test(r.reviewedAt)||!Number.isFinite(Date.parse(r.reviewedAt)))return false;

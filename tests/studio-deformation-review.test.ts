@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStudioDeformationReview } from '../src/studio-deformation-review.ts';
+import { createStudioDeformationReview, measureStudioDeformation } from '../src/studio-deformation-review.ts';
+import { validStudioDeformationReviews } from '../src/studio-data.ts';
 import type { LocalDeformationProposal } from '../src/cluster-landmark-local-deformation.ts';
 import type { DeformationTopologyReport } from '../src/cluster-landmark-deformation-validation.ts';
 
@@ -22,7 +23,8 @@ test('explicit review records bind the exact topology-checked proposal and canon
  const record=await createStudioDeformationReview(proposal,report,'accepted','review-1','2026-12-06T22:00:00.000Z');
  assert.equal(record.decision,'accepted');assert.equal(record.reviewer,'user');
  assert.match(record.proposalSha256,/^[a-f0-9]{64}$/);assert.equal(record.meshId,'Mesh:Head.01');
- const reordered={...proposal,positions:[[0,0,0] as [number,number,number]]};
+ assert.deepEqual(record.deformationMetrics,{vertexCount:3,affectedVertexCount:2,maxDisplacement:0.4,meanDisplacement:0.2333333333333333,rmsDisplacement:Math.sqrt(0.25/3)});
+ const reordered={...proposal,positions:[[0,0,0] as [number,number,number],[1,0,0],[2,0,0]]};
  const second=await createStudioDeformationReview(reordered,report,'rejected','review-2','2026-12-06T22:00:00.000Z');
  assert.equal(second.proposalSha256,record.proposalSha256);
 });
@@ -33,4 +35,19 @@ test('review creation rejects a stale or mismatched topology report',async()=>{
 });
 test('review creation refuses reports that claim mutation or exportability',async()=>{
  await assert.rejects(()=>createStudioDeformationReview(proposal,{...report,exportable:true} as unknown as DeformationTopologyReport,'accepted','review-1','2026-12-06T22:00:00.000Z'));
+});
+
+test('review metrics are derived from actual deltas and reject inconsistent proposal summaries',()=>{
+ const metrics=measureStudioDeformation(proposal);
+ assert.equal(metrics.vertexCount,3);assert.equal(metrics.affectedVertexCount,2);
+ assert.equal(metrics.maxDisplacement,0.4);
+ assert.throws(()=>measureStudioDeformation({...proposal,affectedVertexCount:1}),/Kennzahlen/);
+ assert.throws(()=>measureStudioDeformation({...proposal,displacements:[[0,0,0],[0.8,0,0],[0,0,0]]}),/Obergrenze/);
+});
+test('persisted review metrics are bounded and internally ordered',async()=>{
+ const record=await createStudioDeformationReview(proposal,report,'accepted','review-metrics','2026-12-06T22:00:00.000Z');
+ assert.equal(validStudioDeformationReviews([record]),true);
+ assert.equal(validStudioDeformationReviews([{...record,deformationMetrics:{...record.deformationMetrics!,rmsDisplacement:0.1}}]),false);
+ assert.equal(validStudioDeformationReviews([{...record,deformationMetrics:{...record.deformationMetrics!,vertexCount:2_000_001}}]),false);
+ assert.equal(validStudioDeformationReviews([{...record,deformationMetrics:{...record.deformationMetrics!,extra:1}}]),false);
 });

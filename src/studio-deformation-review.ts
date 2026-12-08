@@ -1,6 +1,29 @@
 import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
-import type { StudioDeformationReview } from './studio-data.ts';
+import type { StudioDeformationReview, StudioDeformationMetrics } from './studio-data.ts';
+
+/** Deterministic, review-time measurements; not a geometry snapshot. */
+export function measureStudioDeformation(proposal:LocalDeformationProposal):StudioDeformationMetrics {
+  if(!proposal||!Array.isArray(proposal.positions)||!Array.isArray(proposal.displacements)||
+     proposal.positions.length===0||proposal.positions.length!==proposal.displacements.length||proposal.positions.length>2_000_000)
+    throw new Error('Deformationsvorschlag besitzt keine passende, begrenzte Vertex-/Delta-Liste.');
+  let affectedVertexCount=0,maxDisplacement=0,sum=0,sumSquares=0;
+  for(let i=0;i<proposal.displacements.length;i++){
+    const point=proposal.positions[i],delta=proposal.displacements[i];
+    if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)||!Array.isArray(delta)||delta.length!==3||!delta.every(Number.isFinite))
+      throw new Error('Deformationsvorschlag enthält ungültige Vertex-/Delta-Werte.');
+    const magnitude=Math.hypot(delta[0],delta[1],delta[2]);
+    if(!Number.isFinite(magnitude)||magnitude>proposal.configuredMaxDisplacement+1e-9)
+      throw new Error('Deformationsdelta überschreitet die konfigurierte Obergrenze.');
+    if(magnitude>1e-12)affectedVertexCount++;
+    maxDisplacement=Math.max(maxDisplacement,magnitude);sum+=magnitude;sumSquares+=magnitude*magnitude;
+  }
+  const meanDisplacement=sum/proposal.displacements.length;
+  const rmsDisplacement=Math.sqrt(sumSquares/proposal.displacements.length);
+  if(affectedVertexCount!==proposal.affectedVertexCount||Math.abs(maxDisplacement-proposal.maxDisplacement)>1e-9)
+    throw new Error('Deformationskennzahlen stimmen nicht mit den tatsächlichen Deltas überein.');
+  return {vertexCount:proposal.positions.length,affectedVertexCount,maxDisplacement,meanDisplacement,rmsDisplacement};
+}
 
 function canonical(value:unknown):unknown {
   if(Array.isArray(value))return value.map(canonical);
@@ -30,12 +53,13 @@ export async function createStudioDeformationReview(
      !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(id)||
      !/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$/.test(reviewedAt)||
      !Number.isFinite(Date.parse(reviewedAt)))throw new Error('Review-Entscheidung passt nicht zu einer gültigen, aktuellen Deformationsprüfung.');
+  const deformationMetrics=measureStudioDeformation(proposal);
   const serialized=JSON.stringify(canonical(proposal));
   const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
   const proposalSha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
   return {
     id,avatarId:proposal.avatarId,formId:proposal.formId,form:proposal.form,poseId:proposal.poseId,meshId:proposal.meshId,
     sourceAssetSha256:proposal.sourceAssetSha256,sourceImageSha256:proposal.sourceImageSha256,
-    sourceGeometrySha256:proposal.sourceGeometrySha256,proposalSha256,decision,reviewer:'user',reviewedAt,
+    sourceGeometrySha256:proposal.sourceGeometrySha256,proposalSha256,deformationMetrics,decision,reviewer:'user',reviewedAt,
   };
 }

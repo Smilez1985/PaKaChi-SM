@@ -533,6 +533,12 @@ export class StudioEditor {
           const hashes=document.createElement('p');hashes.className='subtle';
           hashes.textContent='Vorschlags-SHA-256: '+review.proposalSha256+' · Geometrie-SHA-256: '+review.sourceGeometrySha256;
           row.append(summary,detail,hashes);
+          if(review.deformationMetrics){
+            const metrics=review.deformationMetrics,fmt=(value:number)=>value.toLocaleString('de-DE',{maximumFractionDigits:5});
+            const measured=document.createElement('p');measured.className='subtle';
+            measured.textContent='Review-Messwerte (Modell-Einheiten): '+metrics.affectedVertexCount.toLocaleString('de-DE')+'/'+metrics.vertexCount.toLocaleString('de-DE')+' Vertices betroffen · max '+fmt(metrics.maxDisplacement)+' · Mittel '+fmt(metrics.meanDisplacement)+' · RMS '+fmt(metrics.rmsDisplacement);
+            row.append(measured);
+          }
           if(assessment?.reasons.length){const reasons=document.createElement('p');reasons.textContent='Abweichungen: '+assessment.reasons.join(' ');row.append(reasons);}
           group.append(row);
         }
