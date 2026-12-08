@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Die Fehlermeldung des Metrik-Konsistenztests wird mit dem tatsächlich ausgegebenen Begriff geprüft; die Produktionsvalidierung war bereits korrekt.
+
+### Fixed
 - Deformations-Metrik-Regressionen verwenden jetzt eine vollständige Drei-Vertex-Fixture, deren Positionen, Deltas und gespeicherte Summenwerte konsistent sind.
 
 ### Added

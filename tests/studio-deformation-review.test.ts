@@ -41,7 +41,7 @@ test('review metrics are derived from actual deltas and reject inconsistent prop
  const metrics=measureStudioDeformation(proposal);
  assert.equal(metrics.vertexCount,3);assert.equal(metrics.affectedVertexCount,2);
  assert.equal(metrics.maxDisplacement,0.4);
- assert.throws(()=>measureStudioDeformation({...proposal,affectedVertexCount:1}),/Kennzahlen/);
+ assert.throws(()=>measureStudioDeformation({...proposal,affectedVertexCount:1}),/Deformationskennzahlen/);
  assert.throws(()=>measureStudioDeformation({...proposal,displacements:[[0,0,0],[0.8,0,0],[0,0,0]]}),/Obergrenze/);
 });
 test('persisted review metrics are bounded and internally ordered',async()=>{
