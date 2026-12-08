@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Optionales Review-Array im Projekt-Rekonstruktionsfixture beim Mutationsschutz explizit als vorhanden typisiert; der TypeScript-Check berücksichtigt weiterhin, dass ältere Projekte das Feld auslassen dürfen.
+
+### Fixed
 - TypeScript-Typen in den neuen Review-Historien-Regressionsfixtures an die getrennten Happy-DOM-/Browser-DOM-Typen angepasst.
 
 ### Fixed

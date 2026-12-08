@@ -153,6 +153,6 @@ test('reconstructed Studio projects retain a detached copy of audit-only deforma
  assert.notEqual(copied.deformationReviews,source.deformationReviews);
  assert.notEqual(copied.deformationReviews![0],source.deformationReviews![0]);
  copied.deformationReviews![0]!.decision='rejected';
- assert.equal(source.deformationReviews[0]!.decision,'accepted');
+ assert.equal(source.deformationReviews![0]!.decision,'accepted');
  assert.deepEqual(copyStudioDeformationReviews({}),{});
 });
