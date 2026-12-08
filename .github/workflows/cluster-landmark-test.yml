@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/cluster-landmark-test.yml'
       - 'src/cluster-*.ts'
+      - 'src/cluster-landmark-local-deformation.ts'
       - 'tests/cluster-skin-anatomy-overlay.test.ts'
       - 'tests/cluster-skin-anatomy.test.ts'
       - 'tests/cluster-skin-anatomy-review.test.ts'
