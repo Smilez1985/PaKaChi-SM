@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Fixed
+- Die Deformationsprüfung priorisiert nun nachgewiesene Geometrie-/Topologiefehler als `rejected`, auch wenn die zusätzliche Selbstüberschneidungsanalyse wegen einer degenerierten Fläche unvollständig bleibt. `inconclusive` bleibt Fällen ohne bereits bewiesenen Ablehnungsgrund vorbehalten.
+
 ### Added
 - Lokale Landmarken-Deformationsvorschläge behalten jetzt neben den vorgeschlagenen Positionen eine getrennte exakte Kopie der ursprünglichen Vertexreihenfolge. Diese Grundlage verhindert verlustbehaftete Rückrechnung der Quellgeometrie für geplante historische Snapshots; die Daten werden noch nicht im Projekt persistiert.
 

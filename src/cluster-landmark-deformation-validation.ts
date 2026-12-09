@@ -127,8 +127,11 @@ export async function validateLocalDeformationTopology(
   if (!proposedIntersections.checked || proposedIntersections.intersections) reasons.push('proposed-intersection-or-unresolved-contact');
 
   const unresolved = reasons.some(reason => reason.includes('unresolved'));
+  const definitiveRejection = reasons.some(reason => !reason.includes('unresolved'));
   return {
-    status: unresolved ? 'inconclusive' : reasons.length ? 'rejected' : 'safe-for-human-review',
+    // A proven topology defect is a rejection even if collision analysis also
+    // cannot complete (for example, because the proposal collapsed a face).
+    status: definitiveRejection ? 'rejected' : unresolved ? 'inconclusive' : 'safe-for-human-review',
     meshId: proposal.meshId, avatarId: proposal.avatarId, formId: proposal.formId,
     form: proposal.form, poseId: proposal.poseId,
     sourceAssetSha256: proposal.sourceAssetSha256, sourceImageSha256: proposal.sourceImageSha256,
