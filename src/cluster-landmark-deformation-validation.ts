@@ -34,7 +34,8 @@ export async function validateLocalDeformationTopology(
   index: ArrayLike<number> | null,
   proposal: LocalDeformationProposal,
 ): Promise<DeformationTopologyReport> {
-  if (!proposal || !Array.isArray(proposal.positions) ||
+  if (!proposal || !Array.isArray(proposal.sourcePositions) || !Array.isArray(proposal.positions) || !Array.isArray(proposal.displacements) ||
+      proposal.sourcePositions.length * 3 !== sourcePositions.length ||
       !Number.isInteger(sourcePositions.length / 3) ||
       proposal.positions.length * 3 !== sourcePositions.length ||
       !Number.isInteger((index?.length ?? sourcePositions.length / 3) / 3) ||
@@ -53,6 +54,17 @@ export async function validateLocalDeformationTopology(
     throw new Error('Proposal source geometry fingerprint does not match the currently loaded mesh.');
   }
   const vertices = sourcePositions.length / 3;
+  for (let vertex = 0; vertex < vertices; vertex++) {
+    const retained = proposal.sourcePositions[vertex];
+    if (!Array.isArray(retained) || retained.length !== 3 || !retained.every(Number.isFinite)) {
+      throw new Error('Proposal retained source vertex snapshot is invalid.');
+    }
+    for (let axis = 0; axis < 3; axis++) {
+      if (retained[axis] !== sourcePositions[vertex * 3 + axis]) {
+        throw new Error('Proposal retained source vertex snapshot does not match the fingerprinted source geometry.');
+      }
+    }
+  }
   const proposedFlat: number[] = [];
   let measuredMaximum = 0;
   for (let vertex = 0; vertex < vertices; vertex++) {

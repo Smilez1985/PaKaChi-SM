@@ -63,3 +63,10 @@ test('rejects malformed or internally inconsistent proposal metadata', async () 
 });
 
 test('rejects a proposal after source vertex coordinates change despite unchanged asset identity',async()=>{const source=[0,0,0,1,0,0,0,1,0];const p=await proposal([[0,0,0],[1,0,0],[0,1,0]],[[0,0,0],[0,0,0],[0,0,0]],source);await assert.rejects(()=>validateLocalDeformationTopology([0,0,0,1,0,0,0,1.00001,0],null,p),/source geometry fingerprint/);});
+
+test('rejects a modified retained source-vertex snapshot even when the live mesh fingerprint is unchanged',async()=>{
+  const source=[0,0,0,1,0,0,0,1,0];
+  const p=await proposal([[0,0,0],[1,0,0],[0,1,0]],[[0,0,0],[0,0,0],[0,0,0]],source);
+  p.sourcePositions[1]![0]=1.00001;
+  await assert.rejects(()=>validateLocalDeformationTopology(source,null,p),/retained source vertex snapshot does not match/);
+});
