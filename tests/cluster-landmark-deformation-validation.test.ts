@@ -7,6 +7,7 @@ import type { LocalDeformationProposal } from '../src/cluster-landmark-local-def
 const proposal = async (positions: number[][], displacements: number[][], source: number[], max = 0.25): Promise<LocalDeformationProposal> => ({
   meshId: 'mesh-head', avatarId: 'pakachi', formId: 'animal-form', form: 'animal', poseId: 'neutral',
   sourceAssetSha256: 'a'.repeat(64), sourceImageSha256: 'b'.repeat(64), sourceGeometrySha256: await fingerprintMeshGeometry(source),
+  sourcePositions: Array.from({length:source.length/3},(_,i)=>[source[i*3]!,source[i*3+1]!,source[i*3+2]!] as [number,number,number]),
   positions: positions as [number, number, number][], displacements: displacements as [number, number, number][],
   anchorsUsed: 1, anchorsIgnored: 0, affectedVertexCount: displacements.filter(d => Math.hypot(...d) > 0).length,
   maxDisplacement: Math.max(0, ...displacements.map(d => Math.hypot(...d))),

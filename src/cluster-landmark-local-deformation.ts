@@ -42,9 +42,9 @@ export async function proposeLocalLandmarkDeformation(vertices:readonly Point3[]
   const mag=Math.hypot(dx,dy,dz);if(mag>1e-12)affected++;maxSeen=Math.max(maxSeen,mag);
   displacements.push([dx,dy,dz]);positions.push([v[0]+dx,v[1]+dy,v[2]+dz]);
  }
- const sourcePositions=new Float64Array(vertices.length*3);
- vertices.forEach((point,index)=>{sourcePositions[index*3]=point[0];sourcePositions[index*3+1]=point[1];sourcePositions[index*3+2]=point[2];});
- const sourceGeometrySha256=await fingerprintMeshGeometry(sourcePositions);
+ const fingerprintInput=new Float64Array(vertices.length*3);
+ vertices.forEach((point,index)=>{fingerprintInput[index*3]=point[0];fingerprintInput[index*3+1]=point[1];fingerprintInput[index*3+2]=point[2];});
+ const sourceGeometrySha256=await fingerprintMeshGeometry(fingerprintInput);
  return {meshId:residual.meshId,avatarId:residual.avatarId,formId:residual.formId,form:residual.form,poseId:residual.poseId,
  sourceAssetSha256:residual.sourceAssetSha256,sourceImageSha256:residual.sourceImageSha256,sourceGeometrySha256,sourcePositions,positions,displacements,
  anchorsUsed:anchors.length,anchorsIgnored:residual.rows.length-anchors.length,affectedVertexCount:affected,maxDisplacement:maxSeen,

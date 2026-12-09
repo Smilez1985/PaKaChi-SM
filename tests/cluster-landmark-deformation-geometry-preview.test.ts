@@ -8,7 +8,7 @@ import type { DeformationTopologyReport } from '../src/cluster-landmark-deformat
 const proposal: LocalDeformationProposal = {
   meshId: 'mesh-head', avatarId: 'pakachi', formId: 'animal-form', form: 'animal', poseId: 'neutral',
   sourceAssetSha256: 'a'.repeat(64), sourceImageSha256: 'b'.repeat(64), sourceGeometrySha256: 'c'.repeat(64),
-  positions: [[0,0,0],[1,0,0],[0,1,0.1]], displacements: [[0,0,0],[0,0,0],[0,0,0.1]],
+  sourcePositions: [[0,0,0],[1,0,0],[0,1,0]], positions: [[0,0,0],[1,0,0],[0,1,0.1]], displacements: [[0,0,0],[0,0,0],[0,0,0.1]],
   anchorsUsed: 1, anchorsIgnored: 0, affectedVertexCount: 1, maxDisplacement: 0.1,
   configuredMaxDisplacement: 0.25, topologyValidated: false, selfIntersectionChecked: false,
   sourceGeometryMutated: false, exportable: false,
