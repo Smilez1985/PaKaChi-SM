@@ -2,6 +2,7 @@ import type { LocalDeformationProposal } from './cluster-landmark-local-deformat
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
 import type { StudioDeformationReview, StudioDeformationMetrics, StudioDeformationSnapshot } from './studio-data.ts';
 import { MAX_STUDIO_DEFORMATION_SNAPSHOT_BYTES, MAX_STUDIO_DEFORMATION_SNAPSHOT_VERTICES } from './studio-data.ts';
+import { fingerprintMeshGeometry } from './mesh-geometry-fingerprint.ts';
 
 /** Deterministic, review-time measurements; not a geometry snapshot. */
 export function measureStudioDeformation(proposal:LocalDeformationProposal):StudioDeformationMetrics {
@@ -71,6 +72,12 @@ export async function createStudioDeformationSnapshot(proposal:LocalDeformationP
  if(!proposal||!review||!Array.isArray(proposal.sourcePositions)||!Array.isArray(proposal.positions)||!count||count>MAX_STUDIO_DEFORMATION_SNAPSHOT_VERTICES||proposal.sourcePositions.length!==count||proposal.displacements.length!==count||review.avatarId!==proposal.avatarId||review.formId!==proposal.formId||review.form!==proposal.form||review.poseId!==proposal.poseId||review.meshId!==proposal.meshId||review.sourceAssetSha256!==proposal.sourceAssetSha256||review.sourceImageSha256!==proposal.sourceImageSha256||review.sourceGeometrySha256!==proposal.sourceGeometrySha256)throw new Error('Geometrie-Snapshot passt nicht zur begrenzten, geprüften Review-Quelle.');
  const copy=(list:unknown[],label:string)=>list.map(point=>{if(!Array.isArray(point)||point.length!==3||!point.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1_000_000))throw new Error('Snapshot enthält ungültige '+label+'.');return [point[0],point[1],point[2]] as [number,number,number];});
  const snapshot={reviewId:review.id,avatarId:review.avatarId,formId:review.formId,form:review.form,poseId:review.poseId,meshId:review.meshId,sourceAssetSha256:review.sourceAssetSha256,sourceImageSha256:review.sourceImageSha256,sourceGeometrySha256:review.sourceGeometrySha256,proposalSha256:review.proposalSha256,vertexCount:count,sourcePositions:copy(proposal.sourcePositions,'Quellvertices'),proposedPositions:copy(proposal.positions,'Zielvertices')};
+ const fingerprintInput=new Float64Array(count*3);for(let i=0;i<count;i++){
+  const source=sourcePositions[i]!,target=proposedPositions[i]!,delta=proposal.displacements[i]!;
+  if(!Array.isArray(delta)||delta.length!==3||!delta.every(Number.isFinite)||target.some((value,axis)=>Math.abs(value-(source[axis]!+delta[axis]!))>1e-10))throw new Error('Vorgeschlagene Vertexpositionen stimmen nicht mit den gespeicherten Deltas überein.');
+  fingerprintInput[i*3]=source[0];fingerprintInput[i*3+1]=source[1];fingerprintInput[i*3+2]=source[2];
+ }
+ if(await fingerprintMeshGeometry(fingerprintInput)!==review.sourceGeometrySha256)throw new Error('Snapshot-Quellvertices stimmen nicht mit dem Geometrie-Fingerprint der Review überein.');
  const serialized=JSON.stringify(canonical(snapshot));if(serialized.length>MAX_STUDIO_DEFORMATION_SNAPSHOT_BYTES)throw new Error('Geometrie-Snapshot überschreitet das Speicherlimit von 5 MB; Review kann ohne Snapshot nicht gespeichert werden.');
  const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));return {...snapshot,snapshotSha256:Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')};
 }
