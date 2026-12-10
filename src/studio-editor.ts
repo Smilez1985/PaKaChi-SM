@@ -611,7 +611,7 @@ export class StudioEditor {
           throw new Error('Studio-Kontext hat sich während des Speicherns geändert. Entscheidung bitte erneut treffen.');
         }
         const snapshot=await createStudioDeformationSnapshot(pending.proposal,record);
-        if(this.pendingLandmarkDeformationReview!==pending||pending.preview!==this.landmarkDeformationPreview||pending.revision!==this.revision||this.disposed)throw new Error('Studio-Kontext hat sich während der Snapshot-Erstellung geändert. Entscheidung bitte erneut treffen.');
+        if(this.pendingLandmarkDeformationReview!==pending||pending.preview!==this.landmarkDeformationPreview||pending.revision!==this.revision||pending.form!==this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value||this.disposed)throw new Error('Studio-Kontext hat sich während der Snapshot-Erstellung geändert. Entscheidung bitte erneut treffen.');
         this.project.deformationReviews=[...(this.project.deformationReviews??[]),record];
         this.project.deformationSnapshots=[...(this.project.deformationSnapshots??[]),snapshot];
         this.deformationReviewAssessments.delete(record.id);renderHistory();

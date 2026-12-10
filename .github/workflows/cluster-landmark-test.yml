@@ -1,5 +1,5 @@
 name: PaKaChi cluster landmark regression
-# Topology, reviewed landmarks and paired inactive-GLB loading are part of the draft-rig regression.
+# Topology, reviewed landmarks, bounded historical deformation snapshots and paired inactive-GLB loading are part of the draft-rig regression.
 on:
   push:
     branches: [develop]
