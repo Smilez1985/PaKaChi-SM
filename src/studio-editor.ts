@@ -36,7 +36,7 @@ import { createStudioFormManifest } from './studio-form-manifest.ts';
 import { createStudioLandmarkEvidenceBundle, validateStudioLandmarkEvidenceBundle } from './studio-landmark-evidence.ts';
 import { validateLocalDeformationTopology } from './cluster-landmark-deformation-validation.ts';
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
-import { createStudioDeformationReview } from './studio-deformation-review.ts';
+import { createStudioDeformationReview, createStudioDeformationSnapshot } from './studio-deformation-review.ts';
 import { assessStudioDeformationReviews } from './studio-deformation-review-status.ts';
 import { fingerprintStudioReviewMeshes } from './studio-deformation-review-source.ts';
 import { parseModel, disposeModel } from './viewer.ts';
@@ -532,7 +532,9 @@ export class StudioEditor {
           detail.textContent='Pose: '+review.poseId+' · Mesh: '+review.meshId+' · Review-ID: '+review.id;
           const hashes=document.createElement('p');hashes.className='subtle';
           hashes.textContent='Vorschlags-SHA-256: '+review.proposalSha256+' · Geometrie-SHA-256: '+review.sourceGeometrySha256;
-          row.append(summary,detail,hashes);
+          const snapshot=this.project.deformationSnapshots?.find(item=>item.reviewId===review.id);
+          const snapshotInfo=document.createElement('p');snapshotInfo.className='subtle';snapshotInfo.textContent=snapshot?'Exakter Geometrie-Snapshot vorhanden · '+snapshot.vertexCount.toLocaleString('de-DE')+' Vertices · SHA-256: '+snapshot.snapshotSha256:'Kein Geometrie-Snapshot gespeichert.';
+          row.append(summary,detail,hashes,snapshotInfo);
           if(review.deformationMetrics){
             const metrics=review.deformationMetrics,fmt=(value:number)=>value.toLocaleString('de-DE',{maximumFractionDigits:5});
             const measured=document.createElement('p');measured.className='subtle';
@@ -608,7 +610,10 @@ export class StudioEditor {
            pending.revision!==this.revision||pending.form!==this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value||this.disposed){
           throw new Error('Studio-Kontext hat sich während des Speicherns geändert. Entscheidung bitte erneut treffen.');
         }
+        const snapshot=await createStudioDeformationSnapshot(pending.proposal,record);
+        if(this.pendingLandmarkDeformationReview!==pending||pending.preview!==this.landmarkDeformationPreview||pending.revision!==this.revision||this.disposed)throw new Error('Studio-Kontext hat sich während der Snapshot-Erstellung geändert. Entscheidung bitte erneut treffen.');
         this.project.deformationReviews=[...(this.project.deformationReviews??[]),record];
+        this.project.deformationSnapshots=[...(this.project.deformationSnapshots??[]),snapshot];
         this.deformationReviewAssessments.delete(record.id);renderHistory();
         this.dirty=true;this.hooks.changed();
         status.textContent=(decision==='accepted'?'Sichtprüfung akzeptiert':'Sichtprüfung abgelehnt')+' und im Projekt dokumentiert. Geometrie unverändert · weiterhin nicht exportierbar.';

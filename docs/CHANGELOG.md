@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Added
+- Explizite Landmarken-Deformationsreviews speichern jetzt zusätzlich einen begrenzten Geometrie-Snapshot mit exakten Quell- und vorgeschlagenen Vertexpositionen. Jeder Snapshot ist an Review-ID sowie Avatar/Form/Pose/Mesh und alle Asset-, Bild-, Geometrie- und Vorschlags-Fingerprints gebunden. Grenzen: 50.000 Vertices und 5 MB je Snapshot, 32 Snapshots und 10 MB insgesamt. Alte Projekte bleiben ohne Snapshot-Feld kompatibel. Snapshots sind historische Evidenz und verändern weder aktive Meshes noch Rigging-/Exportfreigaben.
+
 ### Fixed
 - Die Deformationsprüfung priorisiert nun nachgewiesene Geometrie-/Topologiefehler als `rejected`, auch wenn die zusätzliche Selbstüberschneidungsanalyse wegen einer degenerierten Fläche unvollständig bleibt. `inconclusive` bleibt Fällen ohne bereits bewiesenen Ablehnungsgrund vorbehalten.
 

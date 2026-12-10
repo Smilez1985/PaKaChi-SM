@@ -1,6 +1,7 @@
 import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
-import type { StudioDeformationReview, StudioDeformationMetrics } from './studio-data.ts';
+import type { StudioDeformationReview, StudioDeformationMetrics, StudioDeformationSnapshot } from './studio-data.ts';
+import { MAX_STUDIO_DEFORMATION_SNAPSHOT_BYTES, MAX_STUDIO_DEFORMATION_SNAPSHOT_VERTICES } from './studio-data.ts';
 
 /** Deterministic, review-time measurements; not a geometry snapshot. */
 export function measureStudioDeformation(proposal:LocalDeformationProposal):StudioDeformationMetrics {
@@ -62,4 +63,14 @@ export async function createStudioDeformationReview(
     sourceAssetSha256:proposal.sourceAssetSha256,sourceImageSha256:proposal.sourceImageSha256,
     sourceGeometrySha256:proposal.sourceGeometrySha256,proposalSha256,deformationMetrics,decision,reviewer:'user',reviewedAt,
   };
+}
+
+/** Creates an exact, bounded snapshot linked to the review; never grants geometry/export approval. */
+export async function createStudioDeformationSnapshot(proposal:LocalDeformationProposal,review:StudioDeformationReview):Promise<StudioDeformationSnapshot>{
+ const count=proposal?.positions?.length;
+ if(!proposal||!review||!Array.isArray(proposal.sourcePositions)||!Array.isArray(proposal.positions)||!count||count>MAX_STUDIO_DEFORMATION_SNAPSHOT_VERTICES||proposal.sourcePositions.length!==count||proposal.displacements.length!==count||review.avatarId!==proposal.avatarId||review.formId!==proposal.formId||review.form!==proposal.form||review.poseId!==proposal.poseId||review.meshId!==proposal.meshId||review.sourceAssetSha256!==proposal.sourceAssetSha256||review.sourceImageSha256!==proposal.sourceImageSha256||review.sourceGeometrySha256!==proposal.sourceGeometrySha256)throw new Error('Geometrie-Snapshot passt nicht zur begrenzten, geprüften Review-Quelle.');
+ const copy=(list:unknown[],label:string)=>list.map(point=>{if(!Array.isArray(point)||point.length!==3||!point.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1_000_000))throw new Error('Snapshot enthält ungültige '+label+'.');return [point[0],point[1],point[2]] as [number,number,number];});
+ const snapshot={reviewId:review.id,avatarId:review.avatarId,formId:review.formId,form:review.form,poseId:review.poseId,meshId:review.meshId,sourceAssetSha256:review.sourceAssetSha256,sourceImageSha256:review.sourceImageSha256,sourceGeometrySha256:review.sourceGeometrySha256,proposalSha256:review.proposalSha256,vertexCount:count,sourcePositions:copy(proposal.sourcePositions,'Quellvertices'),proposedPositions:copy(proposal.positions,'Zielvertices')};
+ const serialized=JSON.stringify(canonical(snapshot));if(serialized.length>MAX_STUDIO_DEFORMATION_SNAPSHOT_BYTES)throw new Error('Geometrie-Snapshot überschreitet das Speicherlimit von 5 MB; Review kann ohne Snapshot nicht gespeichert werden.');
+ const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));return {...snapshot,snapshotSha256:Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')};
 }

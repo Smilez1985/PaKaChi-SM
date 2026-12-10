@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {parseProject,copyStudioDeformationReviews} from '../src/studio-data.ts';
+import {parseProject,copyStudioDeformationReviews,validStudioDeformationSnapshots} from '../src/studio-data.ts';
 import type {StudioProject} from '../src/studio-data.ts';
 import {verifyImageReferenceSourceAsset} from '../src/image-reference.ts';
 import type {ImageReferenceDocument} from '../src/image-reference.ts';
@@ -156,3 +156,11 @@ test('reconstructed Studio projects retain a detached copy of audit-only deforma
  assert.equal(source.deformationReviews![0]!.decision,'accepted');
  assert.deepEqual(copyStudioDeformationReviews({}),{});
 });
+
+const deformationSnapshot={reviewId:'review-1',avatarId:'panda',formId:'form-animal',form:'animal' as const,poseId:'front-neutral',meshId:'mesh-head',sourceAssetSha256:'a'.repeat(64),sourceImageSha256:'b'.repeat(64),sourceGeometrySha256:'c'.repeat(64),proposalSha256:'d'.repeat(64),snapshotSha256:'e'.repeat(64),vertexCount:3,sourcePositions:[[0,0,0],[1,0,0],[2,0,0]] as [number,number,number][],proposedPositions:[[0,0,0],[1.1,0,0],[2,0,0]] as [number,number,number][]};
+test('project round-trip preserves bounded geometry snapshots linked to audit reviews',()=>{
+ const project={...base,deformationReviews:[deformationReview],deformationSnapshots:[deformationSnapshot]};assert.equal(validStudioDeformationSnapshots(project.deformationSnapshots,project.deformationReviews),true);assert.deepEqual(parseProject(JSON.parse(JSON.stringify(project))),project);
+ assert.throws(()=>parseProject({...project,deformationSnapshots:[{...deformationSnapshot,reviewId:'missing'}]}),/Geometrie-Snapshots/);assert.throws(()=>parseProject({...project,deformationSnapshots:[{...deformationSnapshot,sourceGeometrySha256:'f'.repeat(64)}]}),/Geometrie-Snapshots/);
+ const oversized={...deformationSnapshot,vertexCount:50001,sourcePositions:Array.from({length:50001},()=>[0,0,0]),proposedPositions:Array.from({length:50001},()=>[0,0,0])};assert.equal(validStudioDeformationSnapshots([oversized],[deformationReview]),false);
+});
+test('project reconstruction deep-copies both review records and geometry snapshots',()=>{const copied=copyStudioDeformationReviews({deformationReviews:[deformationReview],deformationSnapshots:[deformationSnapshot]});assert.deepEqual(copied.deformationSnapshots,[deformationSnapshot]);assert.notEqual(copied.deformationSnapshots![0],deformationSnapshot);});
