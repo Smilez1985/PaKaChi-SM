@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStudioDeformationReview, createStudioDeformationSnapshot, measureStudioDeformation } from '../src/studio-deformation-review.ts';
 import { validStudioDeformationReviews } from '../src/studio-data.ts';
+import { fingerprintMeshGeometry } from '../src/mesh-geometry-fingerprint.ts';
 import type { LocalDeformationProposal } from '../src/cluster-landmark-local-deformation.ts';
 import type { DeformationTopologyReport } from '../src/cluster-landmark-deformation-validation.ts';
 
@@ -53,7 +54,10 @@ test('persisted review metrics are bounded and internally ordered',async()=>{
 });
 
 test('exact geometry snapshots preserve source and proposed vertices and bind to the review',async()=>{
- const record=await createStudioDeformationReview(proposal,report,'accepted','snapshot-review','2026-12-06T22:00:00.000Z');const snapshot=await createStudioDeformationSnapshot(proposal,record);
- assert.equal(snapshot.reviewId,record.id);assert.equal(snapshot.vertexCount,3);assert.deepEqual(snapshot.sourcePositions,proposal.sourcePositions);assert.deepEqual(snapshot.proposedPositions,proposal.positions);assert.match(snapshot.snapshotSha256,/^[a-f0-9]{64}$/);
- await assert.rejects(()=>createStudioDeformationSnapshot({...proposal,sourcePositions:[[9,9,9],[1,0,0],[2,0,0]]},record));await assert.rejects(()=>createStudioDeformationSnapshot({...proposal,positions:[[Number.NaN,0,0],[1,0,0],[2,0,0]]},record));
+ const geometryHash=await fingerprintMeshGeometry(new Float64Array([0,0,0,1,0,0,2,0,0]));
+ const snapshotProposal={...proposal,sourceGeometrySha256:geometryHash,positions:[[0,0,0],[1.3,0,0],[2,0.4,0]] as [number,number,number][]};
+ const snapshotReport={...report,sourceGeometrySha256:geometryHash} as DeformationTopologyReport;
+ const record=await createStudioDeformationReview(snapshotProposal,snapshotReport,'accepted','snapshot-review','2026-12-06T22:00:00.000Z');const snapshot=await createStudioDeformationSnapshot(snapshotProposal,record);
+ assert.equal(snapshot.reviewId,record.id);assert.equal(snapshot.vertexCount,3);assert.deepEqual(snapshot.sourcePositions,snapshotProposal.sourcePositions);assert.deepEqual(snapshot.proposedPositions,snapshotProposal.positions);assert.match(snapshot.snapshotSha256,/^[a-f0-9]{64}$/);
+ await assert.rejects(()=>createStudioDeformationSnapshot({...snapshotProposal,sourcePositions:[[9,9,9],[1,0,0],[2,0,0]]},record));await assert.rejects(()=>createStudioDeformationSnapshot({...snapshotProposal,positions:[[Number.NaN,0,0],[1,0,0],[2,0,0]]},record));
 });
