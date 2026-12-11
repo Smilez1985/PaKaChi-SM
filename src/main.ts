@@ -10,6 +10,7 @@ import {ModelSwitchHistory} from './model-switch-history.ts';
 import {mountGenerationPanel} from './generation-panel.ts';
 import type {ProjectRevision} from './ai-jobs.ts';
 import {verifyImageReferenceSourceAsset} from './image-reference.ts';
+import {verifyStudioDeformationSnapshots} from './studio-deformation-review.ts';
 import type {ImageReferenceDocument} from './image-reference.ts';
 import type {ImageReferenceGenerationManifest} from './image-reference-crop.ts';
 import type {Cluster2DSemanticCatalog} from './cluster-2d-classifier.ts';
@@ -332,6 +333,8 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     if (!viewer) throw new Error('3D benötigt WebGL2/Hardwarebeschleunigung. Der Originalplayer bleibt verfügbar.');
     if(!project&&!file&&avatar?.project){project=await loadCatalogProject(avatar,import.meta.env.BASE_URL,fetchController.signal);if(token!==request||!valid())return false;}
     if(project?.imageReference?.source.asset&&!await verifyImageReferenceSourceAsset(project.imageReference))throw new Error('Das eingebettete Quellbild ist beschädigt oder stimmt nicht mit seinem SHA-256-Hash überein.');
+    if(project?.deformationSnapshots?.length&&!await verifyStudioDeformationSnapshots(project.deformationSnapshots))throw new Error('Mindestens ein gespeicherter Deformations-Snapshot ist beschädigt oder stimmt nicht mit seinem SHA-256-Inhalt überein. Das Projekt wurde nicht übernommen.');
+    if(token!==request||!valid())return false;
     let buffer: ArrayBuffer;
     if (project) {buffer = decodeModel(project.model);if(buffer.byteLength>50*1024*1024)throw new Error("Das enthaltene Modell ist größer als 50 MB.");}
     else if (file) {

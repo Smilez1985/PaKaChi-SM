@@ -68,12 +68,22 @@ export async function createStudioDeformationReview(
 
 /** Recomputes the persisted snapshot digest; structural validation alone cannot detect edited vertex arrays. */
 export async function verifyStudioDeformationSnapshot(snapshot:StudioDeformationSnapshot):Promise<boolean>{
- if(!snapshot||typeof snapshot!=='object'||!Array.isArray(snapshot.sourcePositions)||!Array.isArray(snapshot.proposedPositions)||typeof snapshot.snapshotSha256!=='string'||!/^[a-f0-9]{64}$/.test(snapshot.snapshotSha256))return false;
- const {snapshotSha256,...payload}=snapshot;
- const serialized=JSON.stringify(canonical(payload));
- const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
- const actual=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
- return actual===snapshotSha256;
+ try{
+  if(!snapshot||typeof snapshot!=='object'||!Array.isArray(snapshot.sourcePositions)||!Array.isArray(snapshot.proposedPositions)||typeof snapshot.snapshotSha256!=='string'||!/^[a-f0-9]{64}$/.test(snapshot.snapshotSha256))return false;
+  const {snapshotSha256,...payload}=snapshot;
+  const serialized=JSON.stringify(canonical(payload));
+  if(typeof serialized!=='string')return false;
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
+  const actual=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  return actual===snapshotSha256;
+ }catch{return false;}
+}
+
+/** Verifies every persisted snapshot before a project is installed in the player or Studio. */
+export async function verifyStudioDeformationSnapshots(snapshots:readonly StudioDeformationSnapshot[]):Promise<boolean>{
+ if(!Array.isArray(snapshots)||snapshots.length>32)return false;
+ for(const snapshot of snapshots)if(!await verifyStudioDeformationSnapshot(snapshot))return false;
+ return true;
 }
 
 /** Creates an exact, bounded snapshot linked to the review; never grants geometry/export approval. */
