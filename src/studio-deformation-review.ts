@@ -66,6 +66,16 @@ export async function createStudioDeformationReview(
   };
 }
 
+/** Recomputes the persisted snapshot digest; structural validation alone cannot detect edited vertex arrays. */
+export async function verifyStudioDeformationSnapshot(snapshot:StudioDeformationSnapshot):Promise<boolean>{
+ if(!snapshot||typeof snapshot!=='object'||!Array.isArray(snapshot.sourcePositions)||!Array.isArray(snapshot.proposedPositions)||typeof snapshot.snapshotSha256!=='string'||!/^[a-f0-9]{64}$/.test(snapshot.snapshotSha256))return false;
+ const {snapshotSha256,...payload}=snapshot;
+ const serialized=JSON.stringify(canonical(payload));
+ const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
+ const actual=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+ return actual===snapshotSha256;
+}
+
 /** Creates an exact, bounded snapshot linked to the review; never grants geometry/export approval. */
 export async function createStudioDeformationSnapshot(proposal:LocalDeformationProposal,review:StudioDeformationReview):Promise<StudioDeformationSnapshot>{
  const count=proposal?.positions?.length;

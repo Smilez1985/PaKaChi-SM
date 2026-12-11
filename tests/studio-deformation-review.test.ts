@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStudioDeformationReview, createStudioDeformationSnapshot, measureStudioDeformation } from '../src/studio-deformation-review.ts';
+import { createStudioDeformationReview, createStudioDeformationSnapshot, measureStudioDeformation, verifyStudioDeformationSnapshot } from '../src/studio-deformation-review.ts';
 import { validStudioDeformationReviews } from '../src/studio-data.ts';
 import { fingerprintMeshGeometry } from '../src/mesh-geometry-fingerprint.ts';
 import type { LocalDeformationProposal } from '../src/cluster-landmark-local-deformation.ts';
@@ -51,6 +51,17 @@ test('persisted review metrics are bounded and internally ordered',async()=>{
  assert.equal(validStudioDeformationReviews([{...record,deformationMetrics:{...record.deformationMetrics!,rmsDisplacement:0.1}}]),false);
  assert.equal(validStudioDeformationReviews([{...record,deformationMetrics:{...record.deformationMetrics!,vertexCount:2_000_001}}]),false);
  assert.equal(validStudioDeformationReviews([{...record,deformationMetrics:{...record.deformationMetrics!,extra:1}}]),false);
+});
+
+test('persisted snapshot digest detects altered vertices and metadata',async()=>{
+ const geometryHash=await fingerprintMeshGeometry(new Float64Array([0,0,0,1,0,0,2,0,0]));
+ const snapshotProposal={...proposal,sourceGeometrySha256:geometryHash,positions:[[0,0,0],[1.3,0,0],[2,0.4,0]] as [number,number,number][]};
+ const snapshotReport={...report,sourceGeometrySha256:geometryHash} as DeformationTopologyReport;
+ const record=await createStudioDeformationReview(snapshotProposal,snapshotReport,'accepted','snapshot-integrity','2026-12-06T22:00:00.000Z');
+ const snapshot=await createStudioDeformationSnapshot(snapshotProposal,record);
+ assert.equal(await verifyStudioDeformationSnapshot(snapshot),true);
+ assert.equal(await verifyStudioDeformationSnapshot({...snapshot,proposedPositions:[[9,9,9],...snapshot.proposedPositions.slice(1)]}),false);
+ assert.equal(await verifyStudioDeformationSnapshot({...snapshot,meshId:'Mesh:Other'}),false);
 });
 
 test('exact geometry snapshots preserve source and proposed vertices and bind to the review',async()=>{

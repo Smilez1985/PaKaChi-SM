@@ -36,7 +36,7 @@ import { createStudioFormManifest } from './studio-form-manifest.ts';
 import { createStudioLandmarkEvidenceBundle, validateStudioLandmarkEvidenceBundle } from './studio-landmark-evidence.ts';
 import { validateLocalDeformationTopology } from './cluster-landmark-deformation-validation.ts';
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
-import { createStudioDeformationReview, createStudioDeformationSnapshot } from './studio-deformation-review.ts';
+import { createStudioDeformationReview, createStudioDeformationSnapshot, verifyStudioDeformationSnapshot } from './studio-deformation-review.ts';
 import { assessStudioDeformationReviews } from './studio-deformation-review-status.ts';
 import { fingerprintStudioReviewMeshes } from './studio-deformation-review-source.ts';
 import { parseModel, disposeModel } from './viewer.ts';
@@ -586,6 +586,14 @@ export class StudioEditor {
         const byId=new Map<string,ReturnType<typeof assessStudioDeformationReviews>[number]>();
         for(const source of sources)for(const assessment of assessStudioDeformationReviews(reviews,source))
           if(assessment.status!=='other-form')byId.set(assessment.review.id,assessment);
+        for(const snapshot of this.project.deformationSnapshots??[]){
+          assertCurrent();
+          const valid=await verifyStudioDeformationSnapshot(snapshot);assertCurrent();
+          if(!valid){
+            const assessment=byId.get(snapshot.reviewId);
+            if(assessment)byId.set(snapshot.reviewId,{...assessment,status:'stale',reasons:[...assessment.reasons,'Gespeicherter Geometrie-Snapshot stimmt nicht mehr mit seinem SHA-256-Inhalt überein.']});
+          }
+        }
         const assessments=[...byId.values()];
         this.deformationReviewAssessments=new Map(assessments.map(item=>[item.review.id,item]));
         renderHistory();
