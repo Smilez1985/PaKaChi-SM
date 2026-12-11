@@ -108,6 +108,8 @@ export interface StudioDeformationReview {
   proposalSha256: string;
   /** Optional for backward compatibility with earlier project files. */
   deformationMetrics?: StudioDeformationMetrics;
+  /** Optional immutable pointer to a required geometry snapshot; absent in legacy reviews. */
+  snapshotSha256?: string;
   decision: 'accepted'|'rejected';
   reviewer: 'user';
   reviewedAt: string;
@@ -118,7 +120,7 @@ export function validStudioDeformationReviews(value:unknown):value is StudioDefo
   const hash=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
   const reviewId=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(v);
   return value.every(item=>{
-    if(!obj(item)||Object.keys(item).some(k=>!['id','avatarId','formId','form','poseId','meshId','sourceAssetSha256','sourceImageSha256','sourceGeometrySha256','proposalSha256','deformationMetrics','decision','reviewer','reviewedAt'].includes(k)))return false;
+    if(!obj(item)||Object.keys(item).some(k=>!['id','avatarId','formId','form','poseId','meshId','sourceAssetSha256','sourceImageSha256','sourceGeometrySha256','proposalSha256','deformationMetrics','snapshotSha256','decision','reviewer','reviewedAt'].includes(k)))return false;
     const r=item as Record<string,unknown>;
     const metrics=r.deformationMetrics;
     const validMetrics=metrics===undefined||obj(metrics)&&Object.keys(metrics).every(k=>['vertexCount','affectedVertexCount','maxDisplacement','meanDisplacement','rmsDisplacement'].includes(k))&&
@@ -126,7 +128,7 @@ export function validStudioDeformationReviews(value:unknown):value is StudioDefo
       Number.isSafeInteger(metrics.affectedVertexCount)&&Number(metrics.affectedVertexCount)>=0&&Number(metrics.affectedVertexCount)<=Number(metrics.vertexCount)&&
       ['maxDisplacement','meanDisplacement','rmsDisplacement'].every(k=>typeof metrics[k]==='number'&&Number.isFinite(metrics[k])&&Number(metrics[k])>=0&&Number(metrics[k])<=10000)&&
       Number(metrics.meanDisplacement)<=Number(metrics.rmsDisplacement)+1e-9&&Number(metrics.rmsDisplacement)<=Number(metrics.maxDisplacement)+1e-9;
-    if(!validMetrics||!reviewId(r.id)||ids.has(r.id)||!reviewId(r.avatarId)||!reviewId(r.formId)||!reviewId(r.poseId)||!reviewId(r.meshId)||
+    if((r.snapshotSha256!==undefined&&!hash(r.snapshotSha256))||!validMetrics||!reviewId(r.id)||ids.has(r.id)||!reviewId(r.avatarId)||!reviewId(r.formId)||!reviewId(r.poseId)||!reviewId(r.meshId)||
        !['animal','humanoid'].includes(String(r.form))||!hash(r.sourceAssetSha256)||!hash(r.sourceImageSha256)||!hash(r.sourceGeometrySha256)||!hash(r.proposalSha256)||
        !['accepted','rejected'].includes(String(r.decision))||r.reviewer!=='user'||typeof r.reviewedAt!=='string'||
        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[.]\d{3}Z$/.test(r.reviewedAt)||!Number.isFinite(Date.parse(r.reviewedAt)))return false;
@@ -143,10 +145,12 @@ export function validStudioDeformationSnapshots(value:unknown,reviews:readonly S
  if(!Array.isArray(value)||value.length>MAX_STUDIO_DEFORMATION_SNAPSHOTS)return false;const ids=new Set<string>();let totalBytes=0;const hash=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
  for(const item of value){if(!obj(item)||Object.keys(item).some(k=>!['reviewId','avatarId','formId','form','poseId','meshId','sourceAssetSha256','sourceImageSha256','sourceGeometrySha256','proposalSha256','snapshotSha256','vertexCount','sourcePositions','proposedPositions'].includes(k)))return false;
  const s=item as Record<string,unknown>,review=reviews.find(r=>r.id===s.reviewId);
- if(typeof s.reviewId!=='string'||ids.has(s.reviewId)||!review||s.avatarId!==review.avatarId||s.formId!==review.formId||s.form!==review.form||s.poseId!==review.poseId||s.meshId!==review.meshId||s.sourceAssetSha256!==review.sourceAssetSha256||s.sourceImageSha256!==review.sourceImageSha256||s.sourceGeometrySha256!==review.sourceGeometrySha256||s.proposalSha256!==review.proposalSha256||!hash(s.snapshotSha256)||!Number.isSafeInteger(s.vertexCount)||Number(s.vertexCount)<1||Number(s.vertexCount)>MAX_STUDIO_DEFORMATION_SNAPSHOT_VERTICES||!Array.isArray(s.sourcePositions)||!Array.isArray(s.proposedPositions)||s.sourcePositions.length!==s.vertexCount||s.proposedPositions.length!==s.vertexCount)return false;
+ if(typeof s.reviewId!=='string'||ids.has(s.reviewId)||!review||s.avatarId!==review.avatarId||s.formId!==review.formId||s.form!==review.form||s.poseId!==review.poseId||s.meshId!==review.meshId||s.sourceAssetSha256!==review.sourceAssetSha256||s.sourceImageSha256!==review.sourceImageSha256||s.sourceGeometrySha256!==review.sourceGeometrySha256||s.proposalSha256!==review.proposalSha256||!hash(s.snapshotSha256)||(review.snapshotSha256!==undefined&&s.snapshotSha256!==review.snapshotSha256)||!Number.isSafeInteger(s.vertexCount)||Number(s.vertexCount)<1||Number(s.vertexCount)>MAX_STUDIO_DEFORMATION_SNAPSHOT_VERTICES||!Array.isArray(s.sourcePositions)||!Array.isArray(s.proposedPositions)||s.sourcePositions.length!==s.vertexCount||s.proposedPositions.length!==s.vertexCount)return false;
  for(const list of [s.sourcePositions,s.proposedPositions])for(const point of list)if(!Array.isArray(point)||point.length!==3||!point.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1_000_000))return false;
  const bytes=JSON.stringify(item).length;if(bytes>MAX_STUDIO_DEFORMATION_SNAPSHOT_BYTES)return false;totalBytes+=bytes;if(totalBytes>MAX_STUDIO_DEFORMATION_SNAPSHOT_TOTAL_BYTES)return false;ids.add(s.reviewId);
- }return true;
+ }
+ for(const review of reviews)if(review.snapshotSha256!==undefined&&!ids.has(review.id))return false;
+ return true;
 }
 export interface StudioProject {
   format: 'pakachi-studio'; version: 1; model: string;
@@ -256,7 +260,7 @@ export function parseProject(input: unknown): StudioProject {
   require(obj(input) && input.format==='pakachi-studio' && input.version===1,'Unbekanntes Studio-Projektformat.');
   require(input.imageReference===undefined||validImageReferenceDocument(input.imageReference),'Ungültige oder beschädigte Bildreferenzdaten.');
   require(input.deformationReviews===undefined||validStudioDeformationReviews(input.deformationReviews),'Ungültige oder doppelte Landmarken-Deformations-Review-Evidenz.');
-  require(input.deformationSnapshots===undefined||validStudioDeformationSnapshots(input.deformationSnapshots,(input.deformationReviews??[]) as StudioDeformationReview[]),'Ungültige, verwaiste oder übergroße Deformations-Geometrie-Snapshots.');
+  require(validStudioDeformationSnapshots(input.deformationSnapshots===undefined?[]:input.deformationSnapshots,(input.deformationReviews??[]) as StudioDeformationReview[]),'Ungültige, verwaiste, fehlende oder übergroße Deformations-Geometrie-Snapshots.');
   require(input.semanticCatalog===undefined||validateCluster2DSemanticCatalog(input.semanticCatalog).length===0,'Ungültiger gemeinsamer Anatomie- und Oberflächenkatalog.');
   require(input.clusterFormManifests===undefined||input.semanticCatalog!==undefined&&validClusterFormManifestPair(input.clusterFormManifests,input.semanticCatalog as Cluster2DSemanticCatalog),'Ungültiges oder nicht zum gemeinsamen Charakterkatalog passendes Tier-/Arbeitsform-Paar.');
   require(input.clusterSkinAnatomyProposals===undefined||input.semanticCatalog!==undefined&&validClusterSkinAnatomyProposalPair(input.clusterSkinAnatomyProposals,input.semanticCatalog as Cluster2DSemanticCatalog),'Ungültige oder nicht zum Charakterkatalog passende Skin-Weight-Vorschläge.');

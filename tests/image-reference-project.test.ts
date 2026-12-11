@@ -163,4 +163,12 @@ test('project round-trip preserves bounded geometry snapshots linked to audit re
  assert.throws(()=>parseProject({...project,deformationSnapshots:[{...deformationSnapshot,reviewId:'missing'}]}),/Geometrie-Snapshots/);assert.throws(()=>parseProject({...project,deformationSnapshots:[{...deformationSnapshot,sourceGeometrySha256:'f'.repeat(64)}]}),/Geometrie-Snapshots/);
  const oversized={...deformationSnapshot,vertexCount:50001,sourcePositions:Array.from({length:50001},()=>[0,0,0]),proposedPositions:Array.from({length:50001},()=>[0,0,0])};assert.equal(validStudioDeformationSnapshots([oversized],[deformationReview]),false);
 });
+test('project import rejects a missing or substituted snapshot when a review pins its digest',()=>{
+ const pinnedReview={...deformationReview,snapshotSha256:deformationSnapshot.snapshotSha256};
+ assert.throws(()=>parseProject({...base,deformationReviews:[pinnedReview]}),/Geometrie-Snapshots/);
+ const substituted={...deformationSnapshot,snapshotSha256:'f'.repeat(64)};
+ assert.throws(()=>parseProject({...base,deformationReviews:[pinnedReview],deformationSnapshots:[substituted]}),/Geometrie-Snapshots/);
+ const intact={...base,deformationReviews:[pinnedReview],deformationSnapshots:[deformationSnapshot]};
+ assert.deepEqual(parseProject(intact),intact);
+});
 test('project reconstruction deep-copies both review records and geometry snapshots',()=>{const copied=copyStudioDeformationReviews({deformationReviews:[deformationReview],deformationSnapshots:[deformationSnapshot]});assert.deepEqual(copied.deformationSnapshots,[deformationSnapshot]);assert.notEqual(copied.deformationSnapshots![0],deformationSnapshot);});
