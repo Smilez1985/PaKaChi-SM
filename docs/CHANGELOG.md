@@ -1,6 +1,8 @@
 ## [Unreleased]
 
 ### Added
+- Projektimport prüft vor der Modellübernahme die SHA-256-Inhalte sämtlicher gespeicherter Geometrie-Snapshots. Beschädigte Vertexdaten, ungültige Snapshot-Strukturen und übergroße Snapshot-Sätze werden fail-closed abgewiesen; ältere Projekte ohne Snapshot-Feld bleiben kompatibel. Die Einzelprüfung markiert manipulierte Snapshots bei erneuter Review-Prüfung als veraltet.
+- Neue Deformationsreviews referenzieren den erwarteten Snapshot-Hash. Ein fehlender oder ausgetauschter Snapshot wird bei der Projektvalidierung erkannt.
 - Explizite Landmarken-Deformationsreviews speichern jetzt zusätzlich einen begrenzten Geometrie-Snapshot mit exakten Quell- und vorgeschlagenen Vertexpositionen. Jeder Snapshot ist an Review-ID sowie Avatar/Form/Pose/Mesh und alle Asset-, Bild-, Geometrie- und Vorschlags-Fingerprints gebunden. Grenzen: 50.000 Vertices und 5 MB je Snapshot, 32 Snapshots und 10 MB insgesamt. Alte Projekte bleiben ohne Snapshot-Feld kompatibel. Snapshots sind historische Evidenz und verändern weder aktive Meshes noch Rigging-/Exportfreigaben.
 
 ### Fixed
