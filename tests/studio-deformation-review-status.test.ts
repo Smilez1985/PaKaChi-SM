@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assessStudioDeformationReviews } from '../src/studio-deformation-review-status.ts';
+import { assessStudioDeformationReviews, assessStudioDeformationSnapshotReferences } from '../src/studio-deformation-review-status.ts';
 import type { StudioDeformationReview } from '../src/studio-data.ts';
 
 const review=(overrides:Partial<StudioDeformationReview>={}):StudioDeformationReview=>({
@@ -35,4 +35,14 @@ test('missing mesh is stale while a review for the inactive form is not assessed
 });
 test('ambiguous or malformed current geometry inventories fail closed',()=>{
  assert.throws(()=>assessStudioDeformationReviews([review()],{...source,meshes:[...source.meshes,...source.meshes]}));
+});
+
+test('pinned snapshot references detect missing, duplicate and substituted snapshots',()=>{
+ const pinned=review({snapshotSha256:'e'.repeat(64)});
+ const snapshot={reviewId:pinned.id,avatarId:pinned.avatarId,formId:pinned.formId,form:pinned.form,poseId:pinned.poseId,meshId:pinned.meshId,sourceAssetSha256:pinned.sourceAssetSha256,sourceImageSha256:pinned.sourceImageSha256,sourceGeometrySha256:pinned.sourceGeometrySha256,proposalSha256:pinned.proposalSha256,snapshotSha256:'e'.repeat(64),vertexCount:1,sourcePositions:[[0,0,0]] as [number,number,number][],proposedPositions:[[0,0,0]] as [number,number,number][]};
+ assert.deepEqual(assessStudioDeformationSnapshotReferences([pinned],[]),[{reviewId:pinned.id,reason:'Der im Review referenzierte Geometrie-Snapshot fehlt.'}]);
+ assert.equal(assessStudioDeformationSnapshotReferences([pinned],[{...snapshot,snapshotSha256:'f'.repeat(64)}]).length,1);
+ assert.match(assessStudioDeformationSnapshotReferences([pinned],[snapshot,snapshot])[0]!.reason,/mehrere/);
+ assert.deepEqual(assessStudioDeformationSnapshotReferences([pinned],[snapshot]),[]);
+ assert.deepEqual(assessStudioDeformationSnapshotReferences([review()],[ ]),[]);
 });

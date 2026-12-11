@@ -1,4 +1,4 @@
-import type { StudioDeformationReview } from './studio-data.ts';
+import type { StudioDeformationReview, StudioDeformationSnapshot } from './studio-data.ts';
 
 export interface StudioDeformationReviewSource {
   avatarId: string;
@@ -45,4 +45,25 @@ export function assessStudioDeformationReviews(
     else if(geometryHash!==review.sourceGeometrySha256)reasons.push('Mesh-Geometrie-Fingerprint hat sich geändert.');
     return {review,status:reasons.length?'stale':'source-current',reasons};
   });
+}
+
+/** Finds missing or substituted snapshots for reviews that pin a snapshot digest. */
+export function assessStudioDeformationSnapshotReferences(
+  reviews: readonly StudioDeformationReview[],
+  snapshots: readonly StudioDeformationSnapshot[],
+): {reviewId:string;reason:string}[] {
+  const issues:{reviewId:string;reason:string}[]=[];
+  const byReview=new Map<string,StudioDeformationSnapshot[]>();
+  for(const snapshot of snapshots){
+    const entries=byReview.get(snapshot.reviewId)??[];
+    entries.push(snapshot);byReview.set(snapshot.reviewId,entries);
+  }
+  for(const review of reviews){
+    if(review.snapshotSha256===undefined)continue;
+    const matches=byReview.get(review.id)??[];
+    if(matches.length===0)issues.push({reviewId:review.id,reason:'Der im Review referenzierte Geometrie-Snapshot fehlt.'});
+    else if(matches.length!==1)issues.push({reviewId:review.id,reason:'Der Review besitzt mehrere Geometrie-Snapshots mit derselben Review-ID.'});
+    else if(matches[0]!.snapshotSha256!==review.snapshotSha256)issues.push({reviewId:review.id,reason:'Der Geometrie-Snapshot stimmt nicht mit dem im Review verankerten SHA-256-Hash überein.'});
+  }
+  return issues;
 }

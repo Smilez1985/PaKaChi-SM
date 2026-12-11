@@ -37,7 +37,7 @@ import { createStudioLandmarkEvidenceBundle, validateStudioLandmarkEvidenceBundl
 import { validateLocalDeformationTopology } from './cluster-landmark-deformation-validation.ts';
 import type { DeformationTopologyReport } from './cluster-landmark-deformation-validation.ts';
 import { createStudioDeformationReview, createStudioDeformationSnapshot, verifyStudioDeformationSnapshot } from './studio-deformation-review.ts';
-import { assessStudioDeformationReviews } from './studio-deformation-review-status.ts';
+import { assessStudioDeformationReviews, assessStudioDeformationSnapshotReferences } from './studio-deformation-review-status.ts';
 import { fingerprintStudioReviewMeshes } from './studio-deformation-review-source.ts';
 import { parseModel, disposeModel } from './viewer.ts';
 import type { LocalDeformationProposal } from './cluster-landmark-local-deformation.ts';
@@ -586,6 +586,10 @@ export class StudioEditor {
         const byId=new Map<string,ReturnType<typeof assessStudioDeformationReviews>[number]>();
         for(const source of sources)for(const assessment of assessStudioDeformationReviews(reviews,source))
           if(assessment.status!=='other-form')byId.set(assessment.review.id,assessment);
+        for(const issue of assessStudioDeformationSnapshotReferences(reviews,this.project.deformationSnapshots??[])){
+          const assessment=byId.get(issue.reviewId);
+          if(assessment)byId.set(issue.reviewId,{...assessment,status:'stale',reasons:[...assessment.reasons,issue.reason]});
+        }
         for(const snapshot of this.project.deformationSnapshots??[]){
           assertCurrent();
           const valid=await verifyStudioDeformationSnapshot(snapshot);assertCurrent();
