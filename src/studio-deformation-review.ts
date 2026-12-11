@@ -73,7 +73,7 @@ export async function createStudioDeformationSnapshot(proposal:LocalDeformationP
  const copy=(list:unknown[],label:string)=>list.map(point=>{if(!Array.isArray(point)||point.length!==3||!point.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1_000_000))throw new Error('Snapshot enthält ungültige '+label+'.');return [point[0],point[1],point[2]] as [number,number,number];});
  const snapshot={reviewId:review.id,avatarId:review.avatarId,formId:review.formId,form:review.form,poseId:review.poseId,meshId:review.meshId,sourceAssetSha256:review.sourceAssetSha256,sourceImageSha256:review.sourceImageSha256,sourceGeometrySha256:review.sourceGeometrySha256,proposalSha256:review.proposalSha256,vertexCount:count,sourcePositions:copy(proposal.sourcePositions,'Quellvertices'),proposedPositions:copy(proposal.positions,'Zielvertices')};
  const fingerprintInput=new Float64Array(count*3);for(let i=0;i<count;i++){
-  const source=sourcePositions[i]!,target=proposedPositions[i]!,delta=proposal.displacements[i]!;
+  const source=snapshot.sourcePositions[i]!,target=snapshot.proposedPositions[i]!,delta=proposal.displacements[i]!;
   if(!Array.isArray(delta)||delta.length!==3||!delta.every(Number.isFinite)||target.some((value,axis)=>Math.abs(value-(source[axis]!+delta[axis]!))>1e-10))throw new Error('Vorgeschlagene Vertexpositionen stimmen nicht mit den gespeicherten Deltas überein.');
   fingerprintInput[i*3]=source[0];fingerprintInput[i*3+1]=source[1];fingerprintInput[i*3+2]=source[2];
  }
