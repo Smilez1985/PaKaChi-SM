@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Triangulations-Grenzwerte werden bereits beim Erstellen des Qualitätsberichts validiert – auch wenn keine kalibrierten Beobachtungen vorliegen. So kann ein leerer Bericht keine ungültige Parallaxen- oder Strahlfehler-Policy ausweisen. Regressionen decken Null-Parallaxe und `NaN`-Strahlfehler ab; Image-Reference-CI #48971375621 vollständig erfolgreich (Audit, Node-Regressionen, Chromium-E2E und TypeScript).
 - SHA-256-Integritätsprüfung der Deformations-Snapshots zusätzlich über den echten JSON-Persistenzpfad abgesichert: Der Projektlade-Test akzeptiert einen unveränderten Snapshot nach `JSON.stringify()`/`JSON.parse()` und verwirft nach dem Roundtrip manipulierte Vertexpositionen. Cluster-Landmark-CI #48965807120 vollständig erfolgreich (Dependency-Audit, Cluster-/Asset-Regressionen, Browser-Picking und TypeScript).
 
 ### Added
