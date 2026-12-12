@@ -64,7 +64,7 @@ function finiteMatrix(values: readonly number[]): Matrix4 {
   }
   const matrix = new Matrix4().fromArray([...values]);
   const determinant = matrix.determinant();
-  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-10) {
+  if (!Number.isFinite(determinant) || determinant === 0) {
     throw new Error('Transform is singular or numerically unstable.');
   }
   return matrix;
