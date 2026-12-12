@@ -79,8 +79,10 @@ test('project-load snapshot gate rejects altered or malformed snapshots and acce
  const snapshotReport={...report,sourceGeometrySha256:geometryHash} as DeformationTopologyReport;
  const record=await createStudioDeformationReview(snapshotProposal,snapshotReport,'accepted','snapshot-load-gate','2026-12-06T22:00:00.000Z');
  const snapshot=await createStudioDeformationSnapshot(snapshotProposal,record);
- assert.equal(await verifyStudioDeformationSnapshots([snapshot]),true);
- assert.equal(await verifyStudioDeformationSnapshots([{...snapshot,proposedPositions:[[8,8,8],...snapshot.proposedPositions.slice(1)]}]),false);
+ const restored=JSON.parse(JSON.stringify(snapshot));
+ assert.deepEqual(restored,snapshot);
+ assert.equal(await verifyStudioDeformationSnapshots([restored]),true);
+ assert.equal(await verifyStudioDeformationSnapshots([JSON.parse(JSON.stringify({...snapshot,proposedPositions:[[8,8,8],...snapshot.proposedPositions.slice(1)]}))]),false);
  assert.equal(await verifyStudioDeformationSnapshots([null as never]),false);
  assert.equal(await verifyStudioDeformationSnapshots(Array.from({length:33},()=>snapshot)),false);
 });
