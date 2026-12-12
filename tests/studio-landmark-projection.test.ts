@@ -106,6 +106,8 @@ test('reports read-only triangulation quality, low view coverage and missing obs
  const missing=createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'});
  assert.equal(missing.missingObservationCount,1);
  assert.equal(missing.items[0]!.status,'missing-observations');
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{minParallaxDegrees:0}),/Invalid triangulation thresholds/);
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{maxRayErrorWorld:Number.NaN}),/Invalid triangulation thresholds/);
 });
 
 

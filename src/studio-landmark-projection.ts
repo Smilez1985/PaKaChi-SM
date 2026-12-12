@@ -216,6 +216,14 @@ export function createLandmarkTriangulationQualityReport(
   identity: { avatarId: string; formId: string; poseId: string },
   options: LandmarkTriangulationOptions = {},
 ): LandmarkTriangulationQualityReport {
+  const minParallaxDegrees = options.minParallaxDegrees ?? 3;
+  const maxRayErrorWorld = options.maxRayErrorWorld ?? 0.05;
+  // Validate thresholds even when no calibrated observations exist; otherwise
+  // an empty report could misleadingly advertise an invalid quality policy.
+  if (!Number.isFinite(minParallaxDegrees) || minParallaxDegrees <= 0 || minParallaxDegrees >= 90 ||
+      !Number.isFinite(maxRayErrorWorld) || maxRayErrorWorld <= 0) {
+    throw new Error('Invalid triangulation thresholds.');
+  }
   const coverage = createLandmarkCalibrationCoverageReport(document, { ...identity, radiusWorld: 1 });
   const observations = createCalibratedLandmarkObservations(document, { ...identity, radiusWorld: 1 });
   const solved = observations.length ? triangulateLandmarkSeeds(observations, [
@@ -224,8 +232,6 @@ export function createLandmarkTriangulationQualityReport(
     0, 0, 1, 0,
     0, 0, 0, 1,
   ], options) : { seeds: [], rejected: [] };
-  const minParallaxDegrees = options.minParallaxDegrees ?? 3;
-  const maxRayErrorWorld = options.maxRayErrorWorld ?? 0.05;
   const items = coverage.items.map(item => {
     const seed = solved.seeds.find(value => value.landmarkId === item.landmarkId);
     if (seed) return {
