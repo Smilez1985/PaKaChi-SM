@@ -141,18 +141,21 @@ function triangulate(rays: readonly Ray[]): { point: Vector3; error: number; par
     }
   }
   const point = solve3(normal, rhs);
-  if (!point) return null;
+  if (!point || ![point.x, point.y, point.z].every(Number.isFinite)) return null;
   const errors = rays.map(ray => {
     const delta = point.clone().sub(ray.origin);
     return delta.clone().addScaledVector(ray.direction, -delta.dot(ray.direction)).length();
   });
   const error = Math.sqrt(errors.reduce((sum, value)=>sum+value*value,0)/errors.length);
+  if (!Number.isFinite(error)) return null;
   let parallax = 0;
   for (let i=0;i<rays.length;i++) for (let j=i+1;j<rays.length;j++) {
     const dot = Math.max(-1, Math.min(1, rays[i].direction.dot(rays[j].direction)));
     parallax = Math.max(parallax, Math.acos(dot));
   }
-  return { point, error, parallax: parallax*180/Math.PI };
+  const parallaxDegrees = parallax*180/Math.PI;
+  if (!Number.isFinite(parallaxDegrees)) return null;
+  return { point, error, parallax: parallaxDegrees };
 }
 
 /**
@@ -286,16 +289,21 @@ export function triangulateLandmarkSeeds(
       continue;
     }
     const local = result.point.applyMatrix4(worldToMesh);
+    const localRadius = group[0]!.radiusWorld / minScale;
     const confidence = Math.max(0, Math.min(1,
       Math.min(...group.map(item => item.confidence)) *
       Math.min(1, result.parallax / 15) *
       Math.max(0, 1 - result.error / maxError),
     ));
+    if (![local.x, local.y, local.z, localRadius, confidence].every(Number.isFinite) || localRadius <= 0) {
+      report.rejected.push({ ...identity, reason: 'Triangulated landmark exceeds finite mesh-local numeric bounds.' });
+      continue;
+    }
     report.seeds.push({
       ...identity,
       partId: group[0].partId,
       position: [local.x, local.y, local.z],
-      radius: group[0].radiusWorld / minScale,
+      radius: localRadius,
       surfaceLayerId: group[0].surfaceLayerId ?? null,
       viewCount: group.length,
       reprojectionProxyErrorWorld: result.error,
