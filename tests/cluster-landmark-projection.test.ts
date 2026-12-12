@@ -96,6 +96,14 @@ test('rejects malformed calibration, duplicate views and singular mesh transform
     observation('eye','head',point,{...a,fx:0}),observation('eye','head',point,b)
   ],new Matrix4().toArray()),/intrinsics/);
   assert.throws(()=>triangulateLandmarkSeeds([
+    observation('eye','head',point,{...a,cameraToWorld:new Matrix4().makeScale(2,1,1).toArray()}),
+    observation('eye','head',point,b),
+  ],new Matrix4().toArray()),/rigid, right-handed/);
+  assert.throws(()=>triangulateLandmarkSeeds([
+    observation('eye','head',point,{...a,cameraToWorld:new Matrix4().makeScale(-1,1,1).toArray()}),
+    observation('eye','head',point,b),
+  ],new Matrix4().toArray()),/rigid, right-handed/);
+  assert.throws(()=>triangulateLandmarkSeeds([
     observation('eye','head',point,a),observation('eye','head',point,b)
   ],new Matrix4().makeScale(0,1,1).toArray()),/singular/);
 });

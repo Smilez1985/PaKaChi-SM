@@ -79,6 +79,20 @@ function makeRay(observation: Landmark2DObservation): Ray {
     throw new Error('Invalid normalized 2D landmark observation or camera intrinsics.');
   }
   const cameraToWorld = finiteMatrix(camera.cameraToWorld);
+  const elements = cameraToWorld.elements;
+  const xAxis = new Vector3(elements[0]!, elements[1]!, elements[2]!);
+  const yAxis = new Vector3(elements[4]!, elements[5]!, elements[6]!);
+  const zAxis = new Vector3(elements[8]!, elements[9]!, elements[10]!);
+  const affine = Math.abs(elements[3]!) <= 1e-8 && Math.abs(elements[7]!) <= 1e-8 &&
+    Math.abs(elements[11]!) <= 1e-8 && Math.abs(elements[15]! - 1) <= 1e-8;
+  const orthonormal = Math.abs(xAxis.lengthSq() - 1) <= 1e-5 &&
+    Math.abs(yAxis.lengthSq() - 1) <= 1e-5 && Math.abs(zAxis.lengthSq() - 1) <= 1e-5 &&
+    Math.abs(xAxis.dot(yAxis)) <= 1e-5 && Math.abs(xAxis.dot(zAxis)) <= 1e-5 &&
+    Math.abs(yAxis.dot(zAxis)) <= 1e-5;
+  const handedness = xAxis.dot(yAxis.clone().cross(zAxis));
+  if (!affine || !orthonormal || Math.abs(handedness - 1) > 1e-5) {
+    throw new Error('Camera transform must be a rigid, right-handed camera-to-world transform.');
+  }
   // Image pixel Y grows downward, while the camera's local +Y axis points upward.
   const direction = new Vector3(
     (observation.x - camera.cx) / camera.fx,
