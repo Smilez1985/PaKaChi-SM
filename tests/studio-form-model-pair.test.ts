@@ -61,7 +61,7 @@ test('StudioProject validates and round-trips both form GLBs with their exact co
  assert.deepEqual(parseProject(withActiveRig).formModels?.animal.studio,activeStudio);
  assert.throws(()=>parseProject({...withActiveRig,studio:emptyStudio()}),/aktiven Formslot/);
  const workRig={...emptyStudio(),poseCorrections:false};
- const selectedWork=selectStudioForm(withActiveRig.formModels!,'humanoid');
+ const selectedWork=selectStudioForm(withActiveRig.formModels! as unknown as StudioFormModelPair,'humanoid');
  const switched=parseProject({...withActiveRig,model:selectedWork.model,studio:workRig,generationReference:selectedWork.generationReference,formModels:{...selectedWork.formModels,humanoid:{...selectedWork.formModels.humanoid,studio:workRig}}});
  assert.equal(switched.formModels?.activeForm,'humanoid');assert.deepEqual(switched.studio,workRig);
  assert.deepEqual(switched.deformationReviews,withActiveRig.deformationReviews);assert.deepEqual(switched.deformationSnapshots,withActiveRig.deformationSnapshots);
