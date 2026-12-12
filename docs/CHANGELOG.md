@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- SHA-256-Integritätsprüfung der Deformations-Snapshots zusätzlich über den echten JSON-Persistenzpfad abgesichert: Der Projektlade-Test akzeptiert einen unveränderten Snapshot nach `JSON.stringify()`/`JSON.parse()` und verwirft nach dem Roundtrip manipulierte Vertexpositionen. Cluster-Landmark-CI #48965807120 vollständig erfolgreich (Dependency-Audit, Cluster-/Asset-Regressionen, Browser-Picking und TypeScript).
+
+### Added
 - JSON-Speicher-/Lade-Roundtrip für gekoppelte Tier-/Arbeitsformmodelle ergänzt und durch Regression abgesichert: Das vollständige Projekt wird mit `JSON.stringify()` serialisiert, mit `JSON.parse()` wiederhergestellt und durch `parseProject()` validiert. Review-Entscheidungen und exakte Geometrie-Snapshots bleiben beim Wechsel Tierform → Arbeitsform → Tierform erhalten. Image-Reference-CI #48964670319 vollständig erfolgreich.
 - Projektimport prüft vor der Modellübernahme die SHA-256-Inhalte sämtlicher gespeicherter Geometrie-Snapshots. Beschädigte Vertexdaten, ungültige Snapshot-Strukturen und übergroße Snapshot-Sätze werden fail-closed abgewiesen; ältere Projekte ohne Snapshot-Feld bleiben kompatibel. Die Einzelprüfung markiert manipulierte Snapshots bei erneuter Review-Prüfung als veraltet.
 - Neue Deformationsreviews referenzieren den erwarteten Snapshot-Hash. Ein fehlender oder ausgetauschter Snapshot wird bei der Projektvalidierung erkannt.
