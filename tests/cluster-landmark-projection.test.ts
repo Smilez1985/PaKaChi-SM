@@ -96,6 +96,12 @@ test('rejects malformed calibration, duplicate views and singular mesh transform
     observation('eye','head',point,{...a,fx:0}),observation('eye','head',point,b)
   ],new Matrix4().toArray()),/intrinsics/);
   assert.throws(()=>triangulateLandmarkSeeds([
+    {...observation('eye','head',point,a),camera:null as unknown as LandmarkCameraCalibration},
+  ],new Matrix4().toArray()),/Invalid normalized 2D landmark observation or camera intrinsics/);
+  assert.throws(()=>triangulateLandmarkSeeds([
+    {...observation('eye','head',point,a),camera:{...a,cameraToWorld:[1,2] }},
+  ],new Matrix4().toArray()),/16 finite column-major values/);
+  assert.throws(()=>triangulateLandmarkSeeds([
     observation('eye','head',point,{...a,cameraToWorld:new Matrix4().makeScale(2,1,1).toArray()}),
     observation('eye','head',point,b),
   ],new Matrix4().toArray()),/rigid, right-handed/);

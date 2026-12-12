@@ -229,6 +229,10 @@ export function triangulateLandmarkSeeds(
         (observation.surfaceLayerId != null && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.surfaceLayerId))) {
       throw new Error('Invalid semantic landmark metadata or evidence radius.');
     }
+    // Validate each calibration before reading viewId or deciding that a
+    // single-view group is merely incomplete. Malformed camera data must never
+    // be silently hidden by the later depth-coverage rejection.
+    makeRay(observation);
     const key = JSON.stringify([observation.avatarId, observation.formId, observation.poseId, observation.landmarkId]);
     const group = groups.get(key) ?? [];
     if (group.some(item => item.camera.viewId === observation.camera.viewId)) {
