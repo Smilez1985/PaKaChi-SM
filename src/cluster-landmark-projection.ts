@@ -63,7 +63,10 @@ function finiteMatrix(values: readonly number[]): Matrix4 {
     throw new Error('Camera transform must contain 16 finite column-major values.');
   }
   const matrix = new Matrix4().fromArray([...values]);
-  if (Math.abs(matrix.determinant()) < 1e-10) throw new Error('Camera transform is singular.');
+  const determinant = matrix.determinant();
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-10) {
+    throw new Error('Transform is singular or numerically unstable.');
+  }
   return matrix;
 }
 

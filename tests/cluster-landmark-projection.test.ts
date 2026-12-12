@@ -153,3 +153,15 @@ test('rejects finite world radii that overflow when converted to mesh-local spac
   assert.equal(report.seeds.length,0);
   assert.match(report.rejected[0]!.reason,/finite mesh-local numeric bounds/);
 });
+
+
+test('rejects mesh transforms whose determinant overflows numeric precision',()=>{
+  const point=new Vector3(0,0,4);
+  const a=camera('front',new Vector3(-1,0,0),point);
+  const b=camera('side',new Vector3(1,0,0),point);
+  const meshWorld=new Matrix4().makeScale(1e110,1e110,1e110).toArray();
+  assert.throws(()=>triangulateLandmarkSeeds([
+    observation('eye','head',point,a),
+    observation('eye','head',point,b),
+  ],meshWorld),/singular or numerically unstable/);
+});
