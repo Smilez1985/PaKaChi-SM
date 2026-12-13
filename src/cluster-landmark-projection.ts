@@ -231,6 +231,7 @@ export function triangulateLandmarkSeeds(
   const worldToMesh = meshMatrix.clone().invert();
 
   const groups = new Map<string, Landmark2DObservation[]>();
+  const viewsByLandmark = new Map<string, Set<string>>();
   for (const observation of observations) {
     if (!observation || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.avatarId) ||
         !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.formId) ||
@@ -247,9 +248,12 @@ export function triangulateLandmarkSeeds(
     makeRay(observation);
     const key = JSON.stringify([observation.avatarId, observation.formId, observation.poseId, observation.landmarkId]);
     const group = groups.get(key) ?? [];
-    if (group.some(item => item.camera.viewId === observation.camera.viewId)) {
+    const seenViews = viewsByLandmark.get(key) ?? new Set<string>();
+    if (seenViews.has(observation.camera.viewId)) {
       throw new Error('A landmark may have only one observation per calibrated view.');
     }
+    seenViews.add(observation.camera.viewId);
+    viewsByLandmark.set(key, seenViews);
     if (group.length && (group[0].avatarId !== observation.avatarId ||
         group[0].formId !== observation.formId || group[0].poseId !== observation.poseId ||
         group[0].partId !== observation.partId ||
