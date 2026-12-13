@@ -132,7 +132,8 @@ function triangulate(rays: readonly Ray[]): { point: Vector3; error: number; par
   // Normalize all weights by their maximum. This preserves relative weighting
   // while keeping the normal equations well-scaled when every confidence is
   // valid but extremely small.
-  const maxConfidence = Math.max(...rays.map(ray => ray.confidence));
+  let maxConfidence = 0;
+  for (const ray of rays) maxConfidence = Math.max(maxConfidence, ray.confidence);
   if (!Number.isFinite(maxConfidence) || maxConfidence <= 0) return null;
   for (const ray of rays) {
     const d = ray.direction;
@@ -298,8 +299,12 @@ export function triangulateLandmarkSeeds(
     }
     const local = result.point.applyMatrix4(worldToMesh);
     const localRadius = group[0]!.radiusWorld / minScale;
+    let minObservationConfidence = 1;
+    for (const item of group) {
+      minObservationConfidence = Math.min(minObservationConfidence, item.confidence);
+    }
     const confidence = Math.max(0, Math.min(1,
-      Math.min(...group.map(item => item.confidence)) *
+      minObservationConfidence *
       Math.min(1, result.parallax / 15) *
       Math.max(0, 1 - result.error / maxError),
     ));
