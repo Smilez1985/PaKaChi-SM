@@ -129,9 +129,14 @@ function solve3(matrix: number[][], vector: number[]): Vector3 | null {
 function triangulate(rays: readonly Ray[]): { point: Vector3; error: number; parallax: number } | null {
   const normal = [[0,0,0],[0,0,0],[0,0,0]];
   const rhs = [0,0,0];
+  // Normalize all weights by their maximum. This preserves relative weighting
+  // while keeping the normal equations well-scaled when every confidence is
+  // valid but extremely small.
+  const maxConfidence = Math.max(...rays.map(ray => ray.confidence));
+  if (!Number.isFinite(maxConfidence) || maxConfidence <= 0) return null;
   for (const ray of rays) {
     const d = ray.direction;
-    const w = ray.confidence;
+    const w = ray.confidence / maxConfidence;
     const projection = [
       [1-d.x*d.x, -d.x*d.y, -d.x*d.z],
       [-d.y*d.x, 1-d.y*d.y, -d.y*d.z],

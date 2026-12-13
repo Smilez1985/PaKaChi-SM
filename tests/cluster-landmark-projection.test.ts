@@ -156,6 +156,23 @@ test('rejects finite world radii that overflow when converted to mesh-local spac
 
 
 
+
+test('triangulates valid observations with uniformly tiny confidence weights',()=>{
+  const point=new Vector3(0.2,0.1,4);
+  const a=camera('front',new Vector3(-1,0,0),point);
+  const b=camera('side',new Vector3(1,0,0),point);
+  const report=triangulateLandmarkSeeds([
+    {...observation('eye','head',point,a),confidence:1e-200},
+    {...observation('eye','head',point,b),confidence:1e-200},
+  ],new Matrix4().toArray());
+  assert.equal(report.rejected.length,0);
+  assert.equal(report.seeds.length,1);
+  assert.ok(Math.abs(report.seeds[0]!.position[0]-point.x)<1e-6);
+  assert.ok(Math.abs(report.seeds[0]!.position[1]-point.y)<1e-6);
+  assert.ok(Math.abs(report.seeds[0]!.position[2]-point.z)<1e-6);
+  assert.ok(report.seeds[0]!.confidence>0);
+});
+
 test('accepts small but well-conditioned uniform mesh scales',()=>{
   const point=new Vector3(0,0,4);
   const a=camera('front',new Vector3(-1,0,0),point);
