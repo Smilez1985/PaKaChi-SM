@@ -211,7 +211,12 @@ export function triangulateLandmarkSeeds(
     let p = 0, q = 1;
     if (Math.abs(gram[0]![2]!) > Math.abs(gram[p]![q]!)) { p = 0; q = 2; }
     if (Math.abs(gram[1]![2]!) > Math.abs(gram[p]![q]!)) { p = 1; q = 2; }
-    if (Math.abs(gram[p]![q]!) < 1e-14) break;
+    const diagonalScale = Math.max(
+      Math.abs(gram[0]![0]!),
+      Math.abs(gram[1]![1]!),
+      Math.abs(gram[2]![2]!),
+    );
+    if (Math.abs(gram[p]![q]!) <= Number.EPSILON * diagonalScale * 16) break;
     const angle = 0.5 * Math.atan2(2 * gram[p]![q]!, gram[q]![q]! - gram[p]![p]!);
     const c = Math.cos(angle), s = Math.sin(angle);
     const pp = gram[p]![p]!, qq = gram[q]![q]!, pq = gram[p]![q]!;

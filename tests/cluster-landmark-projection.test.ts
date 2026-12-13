@@ -198,3 +198,22 @@ test('rejects mesh transforms whose determinant overflows numeric precision',()=
     observation('eye','head',point,b),
   ],meshWorld),/singular or numerically unstable/);
 });
+
+test('rejects ill-conditioned tiny mesh transforms using scale-relative singular values',()=>{
+  const point=new Vector3(0,0,4);
+  const a=camera('front',new Vector3(-1,0,0),point);
+  const b=camera('side',new Vector3(1,0,0),point);
+  const scale=1e-9;
+  // Two almost parallel basis columns make the true smallest singular value
+  // smaller than the supported threshold, although each column is nonzero.
+  const meshWorld=new Matrix4().set(
+    scale,scale,0,0,
+    0,scale*1e-4,0,0,
+    0,0,scale,0,
+    0,0,0,1,
+  ).toArray();
+  assert.throws(()=>triangulateLandmarkSeeds([
+    observation('eye','head',point,a),
+    observation('eye','head',point,b),
+  ],meshWorld),/no usable scale/);
+});
