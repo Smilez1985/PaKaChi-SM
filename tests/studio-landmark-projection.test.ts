@@ -108,6 +108,13 @@ test('reports read-only triangulation quality, low view coverage and missing obs
  assert.equal(missing.items[0]!.status,'missing-observations');
  assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{minParallaxDegrees:0}),/Invalid triangulation thresholds/);
  assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{maxRayErrorWorld:Number.NaN}),/Invalid triangulation thresholds/);
+ const scaled=createLandmarkTriangulationQualityReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{evidenceRadiusWorld:0.004});
+ assert.equal(scaled.thresholds.evidenceRadiusWorld,0.004);
+ assert.ok(Math.abs(scaled.thresholds.maxRayErrorWorld-0.0005)<1e-12);
+ const absolute=createLandmarkTriangulationQualityReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{evidenceRadiusWorld:0.004,maxRayErrorWorld:0.02,maxRayErrorRadiusRatio:0.001});
+ assert.equal(absolute.thresholds.maxRayErrorWorld,0.02);
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{maxRayErrorRadiusRatio:0}),/Invalid triangulation thresholds/);
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{evidenceRadiusWorld:0}),/Invalid triangulation thresholds/);
 });
 
 

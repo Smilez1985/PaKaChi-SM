@@ -191,6 +191,11 @@ export interface LandmarkTriangulationQualityItem {
   reason: string | null;
 }
 
+export interface LandmarkTriangulationQualityOptions extends LandmarkTriangulationOptions {
+  /** World-space evidence radius used by this read-only diagnostic; defaults to 1. */
+  evidenceRadiusWorld?: number;
+}
+
 export interface LandmarkTriangulationQualityReport {
   avatarId: string;
   formId: string;
@@ -199,7 +204,7 @@ export interface LandmarkTriangulationQualityReport {
   policy: 'read-only';
   automaticCalibrationApplied: false;
   triangulatedPositionsExported: false;
-  thresholds: { minParallaxDegrees: number; maxRayErrorWorld: number };
+  thresholds: { minParallaxDegrees: number; maxRayErrorWorld: number; maxRayErrorRadiusRatio: number; evidenceRadiusWorld: number };
   readyCount: number;
   rejectedCount: number;
   missingObservationCount: number;
@@ -214,18 +219,22 @@ export interface LandmarkTriangulationQualityReport {
 export function createLandmarkTriangulationQualityReport(
   document: ImageReferenceDocument,
   identity: { avatarId: string; formId: string; poseId: string },
-  options: LandmarkTriangulationOptions = {},
+  options: LandmarkTriangulationQualityOptions = {},
 ): LandmarkTriangulationQualityReport {
   const minParallaxDegrees = options.minParallaxDegrees ?? 3;
-  const maxRayErrorWorld = options.maxRayErrorWorld ?? 0.05;
+  const evidenceRadiusWorld = options.evidenceRadiusWorld ?? 1;
+  const maxRayErrorRadiusRatio = options.maxRayErrorRadiusRatio ?? 0.125;
+  const maxRayErrorWorld = options.maxRayErrorWorld ?? evidenceRadiusWorld * maxRayErrorRadiusRatio;
   // Validate thresholds even when no calibrated observations exist; otherwise
   // an empty report could misleadingly advertise an invalid quality policy.
   if (!Number.isFinite(minParallaxDegrees) || minParallaxDegrees <= 0 || minParallaxDegrees >= 90 ||
+      !Number.isFinite(evidenceRadiusWorld) || evidenceRadiusWorld <= 0 ||
+      !Number.isFinite(maxRayErrorRadiusRatio) || maxRayErrorRadiusRatio <= 0 ||
       !Number.isFinite(maxRayErrorWorld) || maxRayErrorWorld <= 0) {
     throw new Error('Invalid triangulation thresholds.');
   }
-  const coverage = createLandmarkCalibrationCoverageReport(document, { ...identity, radiusWorld: 1 });
-  const observations = createCalibratedLandmarkObservations(document, { ...identity, radiusWorld: 1 });
+  const coverage = createLandmarkCalibrationCoverageReport(document, { ...identity, radiusWorld: evidenceRadiusWorld });
+  const observations = createCalibratedLandmarkObservations(document, { ...identity, radiusWorld: evidenceRadiusWorld });
   const solved = observations.length ? triangulateLandmarkSeeds(observations, [
     1, 0, 0, 0,
     0, 1, 0, 0,
@@ -255,7 +264,7 @@ export function createLandmarkTriangulationQualityReport(
     policy: 'read-only',
     automaticCalibrationApplied: false,
     triangulatedPositionsExported: false,
-    thresholds: { minParallaxDegrees, maxRayErrorWorld },
+    thresholds: { minParallaxDegrees, maxRayErrorWorld, maxRayErrorRadiusRatio, evidenceRadiusWorld },
     readyCount: items.filter(item => item.status === 'ready').length,
     rejectedCount: items.filter(item => item.status === 'rejected').length,
     missingObservationCount: items.filter(item => item.status === 'missing-observations').length,
