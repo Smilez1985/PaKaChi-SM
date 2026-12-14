@@ -162,7 +162,7 @@ test('scales the ray residual tolerance with evidence radius while preserving th
     const b=camera('side',new Vector3(scale,0,0),point);
     const c=camera('top',new Vector3(0,scale,0),point);
     const noisy=observation('eye','head',point,c);
-    noisy.x=Math.min(1,noisy.x+0.02);
+    noisy.x=Math.min(1,noisy.x+0.2);
     return [
       {...observation('eye','head',point,a),radiusWorld:0.4*scale},
       {...observation('eye','head',point,b),radiusWorld:0.4*scale},
