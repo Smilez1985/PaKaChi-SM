@@ -161,10 +161,6 @@ test('compares shared evidence radii with a relative tolerance across world scal
   const b=camera('side',new Vector3(1,0,0),point);
   const base=observation('eye','head',point,a);
   const matching=observation('eye','head',point,b);
-  const tinyConflict=triangulateLandmarkSeeds([
-    {...base,radiusWorld:1e-10},
-    {...matching,radiusWorld:1.1e-10},
-  ],new Matrix4().toArray());
   assert.throws(()=>triangulateLandmarkSeeds([
     {...base,radiusWorld:1e-10},
     {...matching,radiusWorld:1.1e-10},
