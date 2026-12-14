@@ -173,6 +173,31 @@ test('triangulates valid observations with uniformly tiny confidence weights',()
   assert.ok(report.seeds[0]!.confidence>0);
 });
 
+test('keeps confidence-weighted triangulation stable when observation order changes',()=>{
+  const point=new Vector3(0.2,0.1,4);
+  const a=camera('front',new Vector3(-1,0,0),point);
+  const b=camera('side',new Vector3(1,0,0),point);
+  const c=camera('top',new Vector3(0,1,0),point);
+  const noisy={...observation('eye','head',point,c),confidence:0.25};
+  noisy.x+=0.02;
+  const observations=[
+    {...observation('eye','head',point,a),confidence:0.95},
+    {...observation('eye','head',point,b),confidence:0.8},
+    noisy,
+  ];
+  const forward=triangulateLandmarkSeeds(observations,new Matrix4().toArray(),{maxRayErrorWorld:0.1});
+  const reverse=triangulateLandmarkSeeds([...observations].reverse(),new Matrix4().toArray(),{maxRayErrorWorld:0.1});
+  assert.equal(forward.rejected.length,0);
+  assert.equal(reverse.rejected.length,0);
+  assert.equal(forward.seeds.length,1);
+  assert.equal(reverse.seeds.length,1);
+  for(let axis=0;axis<3;axis++) {
+    assert.ok(Math.abs(forward.seeds[0]!.position[axis]!-reverse.seeds[0]!.position[axis]!)<1e-8);
+  }
+  assert.ok(Math.abs(forward.seeds[0]!.reprojectionProxyErrorWorld-reverse.seeds[0]!.reprojectionProxyErrorWorld)<1e-8);
+  assert.ok(Math.abs(forward.seeds[0]!.confidence-reverse.seeds[0]!.confidence)<1e-8);
+});
+
 test('accepts small but well-conditioned uniform mesh scales',()=>{
   const point=new Vector3(0,0,4);
   const a=camera('front',new Vector3(-1,0,0),point);
