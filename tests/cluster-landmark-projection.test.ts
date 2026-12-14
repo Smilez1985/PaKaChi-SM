@@ -217,3 +217,23 @@ test('rejects ill-conditioned tiny mesh transforms using scale-relative singular
     observation('eye','head',point,b),
   ],meshWorld),/no usable scale/);
 });
+
+test('accepts small rotated anisotropic mesh scales above the singular-value floor',()=>{
+  const point=new Vector3(0.2,0.1,4);
+  const a=camera('front',new Vector3(-1,0,0),point);
+  const b=camera('side',new Vector3(1,0,0),point);
+  const rotation=new Quaternion().setFromAxisAngle(new Vector3(1,2,3).normalize(),0.73);
+  const meshWorld=new Matrix4().compose(
+    new Vector3(0,0,0),
+    rotation,
+    new Vector3(1e-8,2e-8,3e-8),
+  ).toArray();
+  const report=triangulateLandmarkSeeds([
+    observation('eye','head',point,a),
+    observation('eye','head',point,b),
+  ],meshWorld);
+  assert.equal(report.rejected.length,0);
+  assert.equal(report.seeds.length,1);
+  assert.ok(report.seeds[0]!.position.every(Number.isFinite));
+  assert.ok(report.seeds[0]!.radius>0);
+});

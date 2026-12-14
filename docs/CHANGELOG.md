@@ -1,8 +1,5 @@
 ## [Unreleased]
 
-### Fixed
-- Die Jacobi-Diagonalisierung zur Bestimmung der kleinsten Mesh-Singularzahl verwendet eine relative Abbruchschwelle auf Basis der Diagonalgröße und Maschinenpräzision statt eines festen absoluten Grenzwerts. Das verhindert, dass kleine, nahezu abhängige Transformationsachsen durch vorzeitigen Abbruch als ausreichend konditioniert gelten. Regression für eine kleine, nahezu singuläre Transformation; Cluster-Landmark-CI #49148995250 vollständig erfolgreich (npm ci, Dependency-Audit, Cluster-/Asset-/Landmark-Regressionen, Browser-Picking und TypeScript).
-
 ### Added
 - Die Landmark-Gruppierung indiziert bereits verwendete Kamera-`viewId`s je Landmark mit `Set`. Die Ablehnung doppelter Ansichten bleibt unverändert, die wiederholte lineare Suche innerhalb einer Gruppe entfällt. Cluster-Landmark-CI #49139709933 vollständig erfolgreich (npm ci, Dependency-Audit, Cluster-/Asset-/Landmark-Regressionen, Browser-Picking und TypeScript).
 - Die Landmark-Triangulation aggregiert maximale und minimale Beobachtungskonfidenz inkrementell statt über Spread-Argumente. Dadurch hängt die Verarbeitung großer Beobachtungsgruppen nicht mehr vom JavaScript-Argumentlimit ab; die Gewichtungsformel bleibt unverändert. Cluster-Landmark-CI #49137473121 vollständig erfolgreich (npm ci, Dependency-Audit, Cluster-/Asset-/Landmark-Regressionen, Browser-Picking und TypeScript).
