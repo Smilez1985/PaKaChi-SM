@@ -264,7 +264,8 @@ export function triangulateLandmarkSeeds(
         group[0].formId !== observation.formId || group[0].poseId !== observation.poseId ||
         group[0].partId !== observation.partId ||
         group[0].surfaceLayerId !== observation.surfaceLayerId ||
-        Math.abs(group[0].radiusWorld - observation.radiusWorld) > 1e-8)) {
+        Math.abs(group[0].radiusWorld - observation.radiusWorld) >
+          Math.max(group[0].radiusWorld, observation.radiusWorld) * 1e-8)) {
       throw new Error('Observations for one landmark must share part, layer and radius metadata.');
     }
     group.push(observation);
