@@ -300,7 +300,7 @@ export function triangulateLandmarkSeeds(
     // A ray intersection behind any camera is geometrically invalid even when
     // the infinite lines intersect with a small residual. Enforce cheirality.
     const behindCamera = rays.some(ray =>
-      result.point.clone().sub(ray.origin).dot(ray.direction) <= 1e-8,
+      result.point.clone().sub(ray.origin).dot(ray.direction) <= 0,
     );
     if (behindCamera) {
       report.rejected.push({ ...identity, reason: 'Triangulated landmark lies behind at least one camera.' });

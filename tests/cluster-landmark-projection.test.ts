@@ -18,6 +18,20 @@ function observation(landmarkId:string,partId:string,point:Vector3,calibration:L
   return {...project(point,calibration),avatarId:'pakachi',formId:'animal-form',poseId:'front-neutral',landmarkId,partId,confidence:0.98,camera:calibration,radiusWorld:0.4};
 }
 
+test('accepts positive camera depth below an arbitrary world-unit epsilon',()=>{
+  const point=new Vector3(0,0,4e-10);
+  const a=camera('front',new Vector3(-1e-10,0,0),point);
+  const b=camera('side',new Vector3(1e-10,0,0),point);
+  const report=triangulateLandmarkSeeds([
+    observation('eye','head',point,a),
+    observation('eye','head',point,b),
+  ],new Matrix4().toArray());
+  assert.equal(report.rejected.length,0);
+  assert.equal(report.seeds.length,1);
+  assert.ok(Math.abs(report.seeds[0]!.position[2]-point.z)<1e-18);
+  assert.ok(report.seeds[0]!.reprojectionProxyErrorWorld<1e-18);
+});
+
 test('triangulates calibrated multi-view 2D landmarks into mesh-local 3D seeds',()=>{
   const point=new Vector3(0.2,0.1,4);
   const a=camera('front',new Vector3(-1,0,0),point);
