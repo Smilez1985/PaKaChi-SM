@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Die Cheirality-Prüfung der Landmark-Triangulation verwendet keine feste absolute Mindesttiefe mehr. Eine Beobachtung wird nur bei nichtpositiver Kameratiefe abgewiesen; gültige Szenen mit sehr kleinen Weltkoordinaten bleiben dadurch rekonstruierbar. Regression für Kameras und Zielpunkt im Bereich `1e-10`; Cluster-Landmark-CI #49287390607 vollständig erfolgreich (npm ci, Dependency-Audit, Cluster-/Asset-/Landmark-Regressionen, Browser-Picking und TypeScript).
 - Die Jacobi-Diagonalisierung zur Bestimmung der kleinsten Mesh-Singularzahl verwendet eine relative Abbruchschwelle auf Basis der Diagonalgröße und Maschinenpräzision statt eines festen absoluten Grenzwerts. Das verhindert, dass kleine, nahezu abhängige Transformationsachsen durch vorzeitigen Abbruch als ausreichend konditioniert gelten. Regression für eine kleine, nahezu singuläre Transformation; Cluster-Landmark-CI #49148995250 vollständig erfolgreich (npm ci, Dependency-Audit, Cluster-/Asset-/Landmark-Regressionen, Browser-Picking und TypeScript).
 
 ### Added
