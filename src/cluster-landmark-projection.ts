@@ -33,7 +33,10 @@ export interface Landmark2DObservation {
 
 export interface LandmarkTriangulationOptions {
   minParallaxDegrees?: number;
+  /** Absolute world-unit override; takes precedence over the radius-relative default. */
   maxRayErrorWorld?: number;
+  /** Allowed RMS ray residual as a fraction of each landmark's evidence radius. Defaults to 0.125. */
+  maxRayErrorRadiusRatio?: number;
 }
 
 export interface TriangulatedLandmarkSeed extends ClusterLandmarkSeed {
@@ -182,9 +185,13 @@ export function triangulateLandmarkSeeds(
     throw new Error('At least one 2D landmark observation is required.');
   }
   const minParallax = options.minParallaxDegrees ?? 3;
-  const maxError = options.maxRayErrorWorld ?? 0.05;
+  const maxErrorWorld = options.maxRayErrorWorld;
+  const maxErrorRadiusRatio = options.maxRayErrorRadiusRatio ?? 0.125;
   if (!Number.isFinite(minParallax) || minParallax <= 0 || minParallax >= 90 ||
-      !Number.isFinite(maxError) || maxError <= 0) throw new Error('Invalid triangulation thresholds.');
+      (maxErrorWorld !== undefined && (!Number.isFinite(maxErrorWorld) || maxErrorWorld <= 0)) ||
+      !Number.isFinite(maxErrorRadiusRatio) || maxErrorRadiusRatio <= 0) {
+    throw new Error('Invalid triangulation thresholds.');
+  }
   const meshMatrix = finiteMatrix(meshWorld);
   const elements = meshMatrix.elements;
   if (Math.abs(elements[3]!) > 1e-10 || Math.abs(elements[7]!) > 1e-10 ||
@@ -309,6 +316,13 @@ export function triangulateLandmarkSeeds(
     }
     if (result.parallax < minParallax) {
       report.rejected.push({ ...identity, reason: 'Camera baseline is too small for reliable depth.' });
+      continue;
+    }
+    // Scale the residual tolerance with the semantic evidence radius by default.
+    // Callers can retain an absolute world-unit tolerance through maxRayErrorWorld.
+    const maxError = maxErrorWorld ?? group[0]!.radiusWorld * maxErrorRadiusRatio;
+    if (!Number.isFinite(maxError) || maxError <= 0) {
+      report.rejected.push({ ...identity, reason: 'Evidence radius produces an unusable ray-error tolerance.' });
       continue;
     }
     if (result.error > maxError) {

@@ -155,6 +155,34 @@ test('accepts qualified uppercase, dotted and colon-delimited semantic and camer
 });
 
 
+test('scales the ray residual tolerance with evidence radius while preserving the absolute override',()=>{
+  const makeEvidence=(scale:number)=>{
+    const point=new Vector3(0,0,4*scale);
+    const a=camera('front',new Vector3(-scale,0,0),point);
+    const b=camera('side',new Vector3(scale,0,0),point);
+    const c=camera('top',new Vector3(0,scale,0),point);
+    const noisy=observation('eye','head',point,c);
+    noisy.x=Math.min(1,noisy.x+0.02);
+    return [
+      {...observation('eye','head',point,a),radiusWorld:0.4*scale},
+      {...observation('eye','head',point,b),radiusWorld:0.4*scale},
+      {...noisy,radiusWorld:0.4*scale},
+    ];
+  };
+  for(const scale of [1e-4,1e4]){
+    const report=triangulateLandmarkSeeds(makeEvidence(scale),new Matrix4().toArray());
+    assert.equal(report.seeds.length,0);
+    assert.match(report.rejected[0]!.reason,/residual/);
+  }
+  const evidence=makeEvidence(1e-4);
+  const absoluteOverride=triangulateLandmarkSeeds(evidence,new Matrix4().toArray(),{
+    maxRayErrorWorld:1,
+    maxRayErrorRadiusRatio:1e-12,
+  });
+  assert.equal(absoluteOverride.rejected.length,0);
+  assert.equal(absoluteOverride.seeds.length,1);
+});
+
 test('compares shared evidence radii with a relative tolerance across world scales',()=>{
   const point=new Vector3(0,0,4);
   const a=camera('front',new Vector3(-1,0,0),point);
