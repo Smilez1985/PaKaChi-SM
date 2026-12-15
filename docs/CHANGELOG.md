@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+- Fehler einer verspäteten Formpaar-Generierung sind jetzt an den weiterhin aktiven `pairController` gebunden. Nach einem Bildwechsel darf ein alter asynchroner Fehler weder die Vorschau des neuen Bildes entfernen noch dessen Statusmeldung überschreiben. Regression ergänzt; Image-Reference-CI #49599909757 vollständig erfolgreich (npm ci, Dependency-Audit, Bildreferenz-/Landmark-/Crop-/Silhouetten-/Generation-/HTTP-/Persistenztests, Browser-Transparenzmasken und TypeScript). Commits `4015383`, `57214a2`.
+
+### Added
 ### Added
 - Die asynchrone Form-Auswahl blendet den Paarbereich bei einem Ladefehler nur noch aus, wenn der fehlerhafte Referenzeditor weiterhin der aktive Editor ist. Verspätete Fehlerantworten eines vorherigen Bildes können damit die Auswahl des neuen Bildes nicht mehr verstecken. Regression ergänzt; Image-Reference-CI #49562459800 vollständig erfolgreich (npm ci, Dependency-Audit, Bildreferenz-/Landmark-/Crop-/Silhouetten-/Generation-/HTTP-/Persistenztests, Browser-Transparenzmasken und TypeScript). Commit `3a76dc2`, Fixture-Korrektur `c58c9c5`.
 - Die gemeinsame Übernahme der Tier- und Arbeitsform bindet sich jetzt an den aktiven Referenzeditor, die konkrete Quelldatei, das vorbereitete Formpaar, beide generierten Outputs und das unveränderte Projektziel. Nach einem Bildwechsel werden verspätete Referenz-/Importantworten verworfen; sie können keine alten Modelle mehr übernehmen. Regression ergänzt; Image-Reference-CI #49561006585 vollständig erfolgreich (npm ci, Dependency-Audit, Bildreferenz-Hierarchie, Landmark-Projektion, Crop, Silhouette, Generation-Gating, HTTP-Provenienz, Paar-Persistenz, Browser-Transparenzmasken und TypeScript). Commits `0242038`, `6eeefe9`, `8286e1c`, `037bb28`.
