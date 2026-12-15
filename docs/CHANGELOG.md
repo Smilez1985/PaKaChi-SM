@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Die Landmark-Qualitätsübersicht zählt jetzt explizit Landmarken mit Teilabdeckung; Detailzeilen zeigen zusätzlich die anatomische Part-ID. Beide zugehörigen CI-Läufe (#49504628577 und #49504628574) einschließlich Audit, Regressionen, Browserprüfungen und TypeScript erfolgreich.
 - Der Studio-2D→3D-Ablauf zeigt vor der Kandidatenerzeugung den read-only Landmark-Triangulations-Qualitätsbericht auf Basis desselben Evidenzradius wie die Rekonstruktion. Zusammenfassung der bereit/abgelehnt/fehlend-Zählwerte sowie je Landmarke Status, Parallaxe, RMS-Strahlfehler und Ablehnungsgrund. Cluster-Landmark-CI #49492059880 und Image-Reference-CI #49492059910 vollständig erfolgreich.
 - Die Qualitätsanzeige im Studio weist je Landmarke die Zahl kalibrierter Ansichten im Verhältnis zu allen vorhandenen Ansichten, die IDs fehlender Ansichten und die Triangulationskonfidenz aus. Status, Parallaxe und RMS-Strahlfehler bleiben sichtbar. Damit wird unvollständige Mehransicht-Abdeckung nicht hinter einem grundsätzlich triangulierbaren Status verborgen. Cluster-Landmark-CI #49495597713 und Image-Reference-CI #49495597707 vollständig erfolgreich.
 
