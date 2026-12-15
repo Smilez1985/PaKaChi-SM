@@ -29,6 +29,13 @@ test('maps confirmed source-pixel landmarks only through matching image-bound vi
  assert.ok(observations.every(item=>item.confidence===1&&item.avatarId==='pakachi'&&item.formId==='animal-form'&&item.radiusWorld===.12));
 });
 
+test('rejects a source region assigned to multiple views before resolving landmark observations',()=>{
+ const doc=fixture();
+ doc.views.find(item=>item.id==='side')!.regionIds.push('front-region');
+ assert.throws(()=>createCalibratedLandmarkObservations(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral',radiusWorld:.12}),/invalid-image-reference-document:views/);
+ assert.throws(()=>createLandmarkCalibrationCoverageReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral',radiusWorld:.12}),/invalid-image-reference-document:views/);
+});
+
 test('does not borrow another form or pose calibration and rejects foreign image hashes',()=>{
  const doc=fixture();
  doc.regions.push({id:'work-region',label:'Work view',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:0,y:0,width:400,height:500}});
