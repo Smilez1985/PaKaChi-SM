@@ -434,6 +434,20 @@ export function validateImageReferenceDocument(value:ImageReferenceDocument):Ima
     if(!finite(landmark.x)||!finite(landmark.y)||landmark.x<0||landmark.y<0||landmark.x>source.width||landmark.y>source.height)issues.push({path:p+'.position',message:'Landmarke liegt außerhalb des Quellbildes.'});
     if(!finite(landmark.radiusPx)||landmark.radiusPx<=0||landmark.radiusPx>Math.max(source.width,source.height)*2)issues.push({path:p+'.radiusPx',message:'Landmarkenradius muss positiv und begrenzt sein.'});
   }
+  // A correspondence is one semantic landmark per pose and view. Multiple
+  // crops may belong to a view, but must not emit duplicate rays for that same
+  // correspondence: the triangulator deliberately rejects repeated view IDs.
+  const correspondenceViews=new Set<string>();
+  for(const [i,landmark] of (Array.isArray(landmarks)?landmarks:[]).entries()){
+    const viewId=regionParents.get(landmark.regionId);
+    if(!viewId)continue;
+    const formId=viewParents.get(viewId);
+    if(!formId)continue;
+    const correspondenceId=landmark.correspondenceId??landmark.id;
+    const key=JSON.stringify([formId,landmark.poseId,correspondenceId,viewId]);
+    if(correspondenceViews.has(key))issues.push({path:`landmarks[${i}].correspondenceId`,message:'Dieselbe Landmarken-Korrespondenz darf innerhalb einer Pose und Ansicht nur einmal vorkommen.'});
+    else correspondenceViews.add(key);
+  }
   const observations=value.observations??[];
   const landmarkById=new Map(Array.isArray(landmarks)?landmarks.map(item=>[item.id,item]):[]);
   if(!Array.isArray(observations)||observations.length>10000)issues.push({path:'observations',message:'Maximal 10.000 Bildbeobachtungen sind zulässig.'});

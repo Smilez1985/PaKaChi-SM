@@ -66,6 +66,18 @@ test('rejects shared regions and ambiguous confidence values',()=>{
  assert.ok(issues.some(x=>x.path==='regions[0].confidenceEvidence'));
 });
 
+test('rejects duplicate landmark correspondences inside one view across detail crops',()=>{
+ const d=base();
+ d.regions.push({id:'r-face-detail',label:'Gesichtsdetail',kind:'detail',status:'confirmed',geometry:{type:'rectangle',x:20,y:20,width:80,height:80}});
+ d.views[0]!.regionIds.push('r-face-detail');
+ d.landmarks=[
+  {id:'eye-main',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'neutral',x:100,y:100,radiusPx:4},
+  {id:'eye-detail',correspondenceId:'left-eye',regionId:'r-face-detail',partId:'head',poseId:'neutral',x:110,y:105,radiusPx:4},
+ ];
+ const issues=validateImageReferenceDocument(d);
+ assert.ok(issues.some(issue=>issue.path==='landmarks[1].correspondenceId'&&issue.message.includes('innerhalb einer Pose und Ansicht')));
+});
+
 test('requires every detected region to be linked or explicitly ignored',()=>{
  const d=base();d.regions.push({id:'r-uncertain',label:'Unklare Figur',kind:'avatar',status:'suggested',confidence:.42,geometry:{type:'rectangle',x:1100,y:50,width:150,height:200}});
  let result=checkImageReferenceReadiness(d);assert.equal(result.ready,false);assert.ok(result.issues.some(x=>x.path==='regions.r-uncertain.status'));
