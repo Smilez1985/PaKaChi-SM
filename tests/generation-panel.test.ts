@@ -208,3 +208,19 @@ test('late paired generation failure cannot overwrite replacement image state',a
  rejectOld(new Error('old generation failed'));await new Promise(r=>setTimeout(r,15));
  assert.equal(f.host.querySelector('.generation-form-pair')!.hasAttribute('hidden'),false);assert.equal(f.host.querySelector('.generation-form-pair-models')!.children.length,0);assert.equal(f.host.querySelector('.generation-form-pair')!.textContent?.includes('fehlgeschlagen'),false);
 });
+
+
+test('late paired crop preparation cannot publish a package after the project revision changes',async t=>{
+ const f=fixture(t);let release!:()=>void;
+ f.delayPairPackage(()=>new Promise<void>(resolve=>{release=resolve;}));
+ await f.choose();
+ const first=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,second=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;
+ await until(()=>first.options.length===2&&second.options.length===2);
+ first.value=JSON.stringify(['form-animal','region-front']);second.value=JSON.stringify(['form-work','region-work']);
+ first.dispatchEvent(new f.w.Event('change') as unknown as Event);second.dispatchEvent(new f.w.Event('change') as unknown as Event);
+ f.button('pair-prepare').click();await until(()=>!!release);
+ f.change();release();await new Promise(r=>setTimeout(r,15));
+ assert.equal(f.host.querySelectorAll('.generation-form-pair-preview img').length,0);
+ assert.ok(f.button('pair-generate').disabled);
+ assert.equal(f.adoptions,0);
+});
