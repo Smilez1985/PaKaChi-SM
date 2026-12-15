@@ -88,6 +88,16 @@ test('rejects landmark correspondences that span anatomical parts across views',
  assert.ok(issues.some(issue=>issue.path==='landmarks[1].partId'&&issue.message.includes('mehreren anatomischen Parts')));
 });
 
+test('scopes landmark correspondence identity by form and pose',()=>{
+ const d=base();
+ d.landmarks=[
+  {id:'animal-eye-neutral',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'neutral',x:100,y:100,radiusPx:4},
+  {id:'animal-eye-blink',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'blink',x:100,y:100,radiusPx:4},
+  {id:'work-eye-neutral',correspondenceId:'left-eye',regionId:'r-work',partId:'head',poseId:'neutral',x:900,y:100,radiusPx:4},
+ ];
+ assert.deepEqual(validateImageReferenceDocument(d),[]);
+});
+
 test('requires every detected region to be linked or explicitly ignored',()=>{
  const d=base();d.regions.push({id:'r-uncertain',label:'Unklare Figur',kind:'avatar',status:'suggested',confidence:.42,geometry:{type:'rectangle',x:1100,y:50,width:150,height:200}});
  let result=checkImageReferenceReadiness(d);assert.equal(result.ready,false);assert.ok(result.issues.some(x=>x.path==='regions.r-uncertain.status'));
