@@ -97,10 +97,13 @@ test('reports read-only triangulation quality, low view coverage and missing obs
  assert.ok(quality.items[0]!.parallaxDegrees!>=quality.thresholds.minParallaxDegrees);
  assert.ok(quality.items[0]!.rayErrorWorld!<=quality.thresholds.maxRayErrorWorld);
  assert.equal(quality.items[0]!.viewIds.length,2);
+ assert.equal(quality.partialCalibrationCount,0);
  const oneView=fixture();oneView.cameraCalibrations=oneView.cameraCalibrations!.slice(0,1);
  const rejected=createLandmarkTriangulationQualityReport(oneView,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'});
  assert.equal(rejected.rejectedCount,1);
  assert.equal(rejected.items[0]!.status,'rejected');
+ assert.equal(rejected.partialCalibrationCount,1);
+ assert.deepEqual(rejected.items[0]!.calibratedViewIds,['front']);
  assert.match(rejected.items[0]!.reason!,/At least two calibrated views/);
  const none=fixture();none.cameraCalibrations=[];
  const missing=createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'});

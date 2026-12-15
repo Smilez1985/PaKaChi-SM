@@ -208,6 +208,7 @@ export interface LandmarkTriangulationQualityReport {
   readyCount: number;
   rejectedCount: number;
   missingObservationCount: number;
+  partialCalibrationCount: number;
   items: LandmarkTriangulationQualityItem[];
 }
 
@@ -268,6 +269,7 @@ export function createLandmarkTriangulationQualityReport(
     readyCount: items.filter(item => item.status === 'ready').length,
     rejectedCount: items.filter(item => item.status === 'rejected').length,
     missingObservationCount: items.filter(item => item.status === 'missing-observations').length,
+    partialCalibrationCount: items.filter(item => item.calibratedViewIds.length > 0 && item.calibratedViewIds.length < item.viewIds.length).length,
     items,
   };
 }
