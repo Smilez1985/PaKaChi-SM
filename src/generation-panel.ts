@@ -40,7 +40,7 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
  alignment.id='generation-rig-alignment';alignmentLabel.htmlFor=alignment.id;for(const value of ['support','bounds']){const option=document.createElement('option');option.value=value;alignment.append(option);}
  rigStatus.setAttribute('role','status');rigControls.append(rigLabel,template,alignmentLabel,alignment,rigNotice,rig,original,rigStatus);
  panel.append(heading,destination,notice,label,file,chosen,referenceHost,pairControls,start,retry,cancel,discard,status,preview,rigControls,apply);host.append(panel);
- let source:File|undefined,referenceEditor:ReferenceEditor|undefined,referenceReady=false,job:ProviderJob|undefined,sequence=0,controller:AbortController|undefined,disposePreview:(()=>void)|undefined,pending=false,disposed=false,generationReference:ImageReferenceGenerationManifest|undefined,pairUrls:string[]=[],pairPackage:ImageReferenceFormPairCrops|undefined,pairOutputs:[Uint8Array,Uint8Array]|undefined,pairModelCleanups:Array<()=>void>=[],pairJobs:ProviderJob[]=[],pairController:AbortController|undefined;
+ let source:File|undefined,referenceEditor:ReferenceEditor|undefined,referenceReady=false,job:ProviderJob|undefined,sequence=0,controller:AbortController|undefined,disposePreview:(()=>void)|undefined,pending=false,disposed=false,generationReference:ImageReferenceGenerationManifest|undefined,pairUrls:string[]=[],pairPackage:ImageReferenceFormPairCrops|undefined,pairOutputs:[Uint8Array,Uint8Array]|undefined,pairModelCleanups:Array<()=>void>=[],pairJobs:ProviderJob[]=[],pairController:AbortController|undefined,pairChoicesEpoch=0;
  let prepared:Awaited<ReturnType<typeof prepareDraftRig>>|undefined;
  let rigPreviewHost:HTMLDivElement|undefined;
  let retryRequest:{config:ProviderConfig;target:ProjectRevision;selected:File;keys:Map<string,string>;reference:ImageReferenceGenerationManifest}|undefined;
@@ -66,9 +66,9 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
  function select(value:File,initial?:ImageReferenceDocument){clear();source=undefined;status.textContent='';if(!['image/png','image/jpeg'].includes(value.type)||!value.size||value.size>20*1024*1024){status.textContent=t('PNG/JPEG bis 20 MiB erforderlich.','PNG/JPEG up to 20 MiB required.');}else{source=value;referenceHost.hidden=false;referenceEditor=(deps.referenceEditor??mountImageReferenceEditor)(referenceHost,value,language,()=>{referenceReady=false;refresh();void updateReferenceReadiness();},initial,bridge.semanticCatalog?.());void updateReferenceReadiness();status.textContent=t('Bitte Bildbereiche markieren, zuordnen und bestätigen.','Mark, assign and confirm image regions before generation.');}refresh();}
  async function updateReferenceReadiness(){const editor=referenceEditor;if(!editor)return;try{const ready=await editor.ready();if(referenceEditor!==editor)return;referenceReady=ready;refresh();if(ready)void populatePairChoices();if(!ready)status.textContent=t('3D gesperrt: Alle Bereiche müssen bestätigt oder ignoriert und korrekt zugeordnet sein.','3D locked: every region must be confirmed or ignored and correctly assigned.');}catch{if(referenceEditor!==editor)return;referenceReady=false;refresh();}}
  async function populatePairChoices(){
-  const editor=referenceEditor;if(!editor)return;
+  const editor=referenceEditor;if(!editor)return;const epoch=++pairChoicesEpoch,isCurrent=()=>!disposed&&referenceEditor===editor&&pairChoicesEpoch===epoch;
   try{
-   const referenceDocument=await editor.reference();if(referenceEditor!==editor)return;
+   const referenceDocument=await editor.reference();if(!isCurrent())return;
    const previousAvatar=pairAvatar.value,previousFirst=pairFirst.value,previousSecond=pairSecond.value;
    pairAvatar.replaceChildren();referenceDocument.avatars.forEach(avatar=>{const option=document.createElement('option');option.value=avatar.id;option.textContent=avatar.label;pairAvatar.append(option);});
    if(referenceDocument.avatars.some(avatar=>avatar.id===previousAvatar))pairAvatar.value=previousAvatar;else if(referenceDocument.avatars[0])pairAvatar.value=referenceDocument.avatars[0].id;
@@ -84,7 +84,7 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
    }
    const fill=(select:HTMLSelectElement,previous:string)=>{select.replaceChildren();choices.forEach(choice=>{const option=document.createElement('option');option.value=choice.value;option.textContent=choice.label;select.append(option);});if(choices.some(choice=>choice.value===previous))select.value=previous;else if(choices[0])select.value=choices[0].value;};
    fill(pairFirst,previousFirst);fill(pairSecond,previousSecond);refresh();
-  }catch{if(referenceEditor===editor)pairControls.hidden=true;}
+  }catch{if(isCurrent())pairControls.hidden=true;}
  }
  pairAvatar.onchange=()=>{clearPairPreview();void populatePairChoices();};pairFirst.onchange=pairSecond.onchange=()=>{clearPairPreview();refresh();};
  pairPrepare.onclick=async()=>{
