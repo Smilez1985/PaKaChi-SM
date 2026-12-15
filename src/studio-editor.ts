@@ -829,12 +829,13 @@ export class StudioEditor {
         const targetForm=this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value;
         if(targetForm!=='animal'&&targetForm!=='humanoid')throw new Error('Tierform oder Arbeitsform muss ausdrücklich ausgewählt sein.');
         const qualityReport=createLandmarkTriangulationQualityReport(doc,{avatarId,formId,poseId},{evidenceRadiusWorld:radiusWorld});
-        note('Kalibrierungsqualität · '+qualityReport.readyCount+' bereit · '+qualityReport.rejectedCount+' abgelehnt · '+qualityReport.missingObservationCount+' ohne Beobachtungen');
+        const partialCoverageCount=qualityReport.items.filter(item=>item.calibratedViewIds.length>0&&item.calibratedViewIds.length<item.viewIds.length).length;
+        note('Kalibrierungsqualität · '+qualityReport.readyCount+' bereit · '+qualityReport.rejectedCount+' abgelehnt · '+qualityReport.missingObservationCount+' ohne Beobachtungen · '+partialCoverageCount+' mit Teilabdeckung');
         note('Qualitätsgrenzen · Mindestparallaxe '+qualityReport.thresholds.minParallaxDegrees.toFixed(2)+'° · maximaler RMS-Strahlfehler '+qualityReport.thresholds.maxRayErrorWorld.toPrecision(4)+' · Evidenzradius '+qualityReport.thresholds.evidenceRadiusWorld.toPrecision(4)+' · relatives Verhältnis '+qualityReport.thresholds.maxRayErrorRadiusRatio.toPrecision(4));
         qualityReport.items.forEach(item=>{
           const row=document.createElement('p');
           row.className='subtle';
-          row.textContent=item.landmarkId+' · '+item.status+' · Ansichten '+item.calibratedViewIds.length+'/'+item.viewIds.length+(item.calibratedViewIds.length<item.viewIds.length?' · fehlen: '+item.viewIds.filter(viewId=>!item.calibratedViewIds.includes(viewId)).join(', '):'')+(item.parallaxDegrees===null?'':' · Parallaxe '+item.parallaxDegrees.toFixed(2)+'°')+(item.rayErrorWorld===null?'':' · RMS-Strahlfehler '+item.rayErrorWorld.toPrecision(4))+(item.confidence===null?'':' · Konfidenz '+item.confidence.toFixed(3))+(item.reason?' · '+item.reason:'');
+          row.textContent=item.landmarkId+' · Part '+item.partId+' · '+item.status+' · Ansichten '+item.calibratedViewIds.length+'/'+item.viewIds.length+(item.calibratedViewIds.length<item.viewIds.length?' · fehlen: '+item.viewIds.filter(viewId=>!item.calibratedViewIds.includes(viewId)).join(', '):'')+(item.parallaxDegrees===null?'':' · Parallaxe '+item.parallaxDegrees.toFixed(2)+'°')+(item.rayErrorWorld===null?'':' · RMS-Strahlfehler '+item.rayErrorWorld.toPrecision(4))+(item.confidence===null?'':' · Konfidenz '+item.confidence.toFixed(3))+(item.reason?' · '+item.reason:'');
           results.append(row);
         });
         note('Quellmodell, Meshinventar und echte Mesh-Transformationen prüfen …');
