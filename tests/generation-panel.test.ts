@@ -224,3 +224,16 @@ test('late paired crop preparation cannot publish a package after the project re
  assert.ok(f.button('pair-generate').disabled);
  assert.equal(f.adoptions,0);
 });
+
+
+test('late paired-choice failure cannot hide choices from a newer refresh of the same editor',async t=>{
+ const f=fixture(t);let rejectOld!:(error:Error)=>void,firstReference=true;
+ f.delayReference(()=>{if(firstReference){firstReference=false;return new Promise<void>((_resolve,reject)=>{rejectOld=reject;});}return Promise.resolve();});
+ await f.choose();await until(()=>!!rejectOld);
+ f.host.querySelector<HTMLSelectElement>('#generation-pair-avatar')!.dispatchEvent(new f.w.Event('change') as unknown as Event);
+ const avatar=f.host.querySelector<HTMLSelectElement>('#generation-pair-avatar')!;
+ await until(()=>avatar.options.length===1);
+ rejectOld(new Error('older paired-choice refresh failed'));await new Promise(r=>setTimeout(r,15));
+ assert.equal(f.host.querySelector('.generation-form-pair')!.hasAttribute('hidden'),false);
+ assert.equal(avatar.options.length,1);
+});
