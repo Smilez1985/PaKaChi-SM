@@ -78,6 +78,16 @@ test('rejects duplicate landmark correspondences inside one view across detail c
  assert.ok(issues.some(issue=>issue.path==='landmarks[1].correspondenceId'&&issue.message.includes('innerhalb einer Pose und Ansicht')));
 });
 
+test('rejects landmark correspondences that span anatomical parts across views',()=>{
+ const d=base();
+ d.landmarks=[
+  {id:'eye-front',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'neutral',x:100,y:100,radiusPx:4},
+  {id:'eye-side',correspondenceId:'left-eye',regionId:'r-animal-side',partId:'ear',poseId:'neutral',x:600,y:100,radiusPx:4},
+ ];
+ const issues=validateImageReferenceDocument(d);
+ assert.ok(issues.some(issue=>issue.path==='landmarks[1].partId'&&issue.message.includes('mehreren anatomischen Parts')));
+});
+
 test('requires every detected region to be linked or explicitly ignored',()=>{
  const d=base();d.regions.push({id:'r-uncertain',label:'Unklare Figur',kind:'avatar',status:'suggested',confidence:.42,geometry:{type:'rectangle',x:1100,y:50,width:150,height:200}});
  let result=checkImageReferenceReadiness(d);assert.equal(result.ready,false);assert.ok(result.issues.some(x=>x.path==='regions.r-uncertain.status'));

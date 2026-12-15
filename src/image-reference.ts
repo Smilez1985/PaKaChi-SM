@@ -438,15 +438,20 @@ export function validateImageReferenceDocument(value:ImageReferenceDocument):Ima
   // crops may belong to a view, but must not emit duplicate rays for that same
   // correspondence: the triangulator deliberately rejects repeated view IDs.
   const correspondenceViews=new Set<string>();
+  const correspondenceParts=new Map<string,string>();
   for(const [i,landmark] of (Array.isArray(landmarks)?landmarks:[]).entries()){
     const viewId=regionParents.get(landmark.regionId);
     if(!viewId)continue;
     const formId=viewParents.get(viewId);
     if(!formId)continue;
     const correspondenceId=landmark.correspondenceId??landmark.id;
-    const key=JSON.stringify([formId,landmark.poseId,correspondenceId,viewId]);
-    if(correspondenceViews.has(key))issues.push({path:`landmarks[${i}].correspondenceId`,message:'Dieselbe Landmarken-Korrespondenz darf innerhalb einer Pose und Ansicht nur einmal vorkommen.'});
-    else correspondenceViews.add(key);
+    const correspondenceKey=JSON.stringify([formId,landmark.poseId,correspondenceId]);
+    const previousPart=correspondenceParts.get(correspondenceKey);
+    if(previousPart!==undefined&&previousPart!==landmark.partId)issues.push({path:`landmarks[${i}].partId`,message:'Dieselbe Landmarken-Korrespondenz darf innerhalb einer Form und Pose nicht mehreren anatomischen Parts zugeordnet sein.'});
+    else correspondenceParts.set(correspondenceKey,landmark.partId);
+    const viewKey=JSON.stringify([correspondenceKey,viewId]);
+    if(correspondenceViews.has(viewKey))issues.push({path:`landmarks[${i}].correspondenceId`,message:'Dieselbe Landmarken-Korrespondenz darf innerhalb einer Pose und Ansicht nur einmal vorkommen.'});
+    else correspondenceViews.add(viewKey);
   }
   const observations=value.observations??[];
   const landmarkById=new Map(Array.isArray(landmarks)?landmarks.map(item=>[item.id,item]):[]);
