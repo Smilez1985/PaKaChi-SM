@@ -84,7 +84,7 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
    }
    const fill=(select:HTMLSelectElement,previous:string)=>{select.replaceChildren();choices.forEach(choice=>{const option=document.createElement('option');option.value=choice.value;option.textContent=choice.label;select.append(option);});if(choices.some(choice=>choice.value===previous))select.value=previous;else if(choices[0])select.value=choices[0].value;};
    fill(pairFirst,previousFirst);fill(pairSecond,previousSecond);refresh();
-  }catch{pairControls.hidden=true;}
+  }catch{if(referenceEditor===editor)pairControls.hidden=true;}
  }
  pairAvatar.onchange=()=>{clearPairPreview();void populatePairChoices();};pairFirst.onchange=pairSecond.onchange=()=>{clearPairPreview();refresh();};
  pairPrepare.onclick=async()=>{
