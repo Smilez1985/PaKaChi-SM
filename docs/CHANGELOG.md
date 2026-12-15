@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Parallele asynchrone Aktualisierungen der Tier-/Arbeitsform-Auswahl sind jetzt durch `pairChoicesEpoch` gegen veraltete Antworten abgesichert. Nur der zuletzt gestartete Refresh desselben aktiven Editors darf Optionen veröffentlichen oder den Auswahlbereich bei einem Fehler ausblenden. Regression für eine verspätete Fehlerantwort nach erfolgreichem neuem Refresh ergänzt; Image-Reference-CI #49602018957 vollständig erfolgreich (npm ci, Dependency-Audit, alle Bildreferenz-/Landmark-/Crop-/Silhouetten-/Generation-/HTTP-/Persistenztests, Browser-Transparenzmasken und TypeScript). Commits `ae0677b`, `0a3e5c0`.
 - Die asynchrone Vorbereitung des Tier-/Arbeitsform-Crop-Paares ist jetzt zusätzlich an die Projektrevision gebunden. Bei Projektänderung während des Crop-Aufrufs werden verspätete Ergebnisse nicht mehr in der Oberfläche veröffentlicht. Regression ergänzt; Image-Reference-CI #49600887092 vollständig erfolgreich, einschließlich Dependency-Audit, Bildreferenz-/Landmark-/Crop-/Silhouetten-/Generation-/HTTP-/Persistenztests, Browserprüfung und TypeScript. Commits `a3dae2f`, `7b3ecd1`.
 
 ### Added
