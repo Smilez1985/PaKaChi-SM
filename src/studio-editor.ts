@@ -834,7 +834,7 @@ export class StudioEditor {
         qualityReport.items.forEach(item=>{
           const row=document.createElement('p');
           row.className='subtle';
-          row.textContent=item.landmarkId+' · '+item.status+(item.parallaxDegrees===null?'':' · Parallaxe '+item.parallaxDegrees.toFixed(2)+'°')+(item.rayErrorWorld===null?'':' · RMS-Strahlfehler '+item.rayErrorWorld.toPrecision(4))+(item.reason?' · '+item.reason:'');
+          row.textContent=item.landmarkId+' · '+item.status+' · Ansichten '+item.calibratedViewIds.length+'/'+item.viewIds.length+(item.calibratedViewIds.length<item.viewIds.length?' · fehlen: '+item.viewIds.filter(viewId=>!item.calibratedViewIds.includes(viewId)).join(', '):'')+(item.parallaxDegrees===null?'':' · Parallaxe '+item.parallaxDegrees.toFixed(2)+'°')+(item.rayErrorWorld===null?'':' · RMS-Strahlfehler '+item.rayErrorWorld.toPrecision(4))+(item.confidence===null?'':' · Konfidenz '+item.confidence.toFixed(3))+(item.reason?' · '+item.reason:'');
           results.append(row);
         });
         note('Quellmodell, Meshinventar und echte Mesh-Transformationen prüfen …');
