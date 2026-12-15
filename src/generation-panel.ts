@@ -162,11 +162,12 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
  file.onchange=()=>{const value=file.files?.[0];if(value)select(value);file.value='';};
  panel.ondragover=event=>{event.preventDefault();event.stopPropagation();};panel.ondrop=event=>{event.preventDefault();event.stopPropagation();document.body.classList.remove('dragging');const value=event.dataTransfer?.files[0];if(value)select(value);};
  start.onclick=async()=>{
-  if(pending||!source||!referenceEditor)return;
+  const editor=referenceEditor,selectedSource=source;
+  if(pending||!selectedSource||!editor||!referenceReady)return;
   const config=readProviderConfig(storage).config,target=bridge.target();
   if(!target||!providerRoute(config,'generation').length)return;
   const keys=new Map(config.profiles.map(profile=>[profile.id,getProviderKey(profile)]));
-  try{const selected=await referenceEditor.selectedPackage();if(!referenceReady||!source)return;void begin(config,target,selected.crop,keys,selected.manifest);}catch{status.textContent=t('Kein freigegebener Bildausschnitt. Markierungen und Zuordnungen prüfen.','No approved image crop. Check markings and assignments.');}
+  try{const selected=await editor.selectedPackage();if(referenceEditor!==editor||source!==selectedSource||!referenceReady||!matches(target))return;void begin(config,target,selected.crop,keys,selected.manifest);}catch{if(referenceEditor===editor&&source===selectedSource)status.textContent=t('Kein freigegebener Bildausschnitt. Markierungen und Zuordnungen prüfen.','No approved image crop. Check markings and assignments.');}
  };
  retry.onclick=()=>{if(pending||!retryRequest||!matches(retryRequest.target))return;const request=retryRequest;void begin(request.config,request.target,request.selected,request.keys,request.reference);};
  async function begin(config:ProviderConfig,target:ProjectRevision,selected:File,keys:Map<string,string>,reference:ImageReferenceGenerationManifest){
