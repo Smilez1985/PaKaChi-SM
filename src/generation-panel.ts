@@ -88,9 +88,9 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
  }
  pairAvatar.onchange=()=>{clearPairPreview();void populatePairChoices();};pairFirst.onchange=pairSecond.onchange=()=>{clearPairPreview();refresh();};
  pairPrepare.onclick=async()=>{
-  const editor=referenceEditor,selectedSource=source,avatarId=pairAvatar.value,firstValue=pairFirst.value,secondValue=pairSecond.value;
-  if(!editor||!selectedSource||pending||!referenceReady)return;
-  const isCurrent=()=>!disposed&&referenceEditor===editor&&source===selectedSource&&referenceReady&&pairAvatar.value===avatarId&&pairFirst.value===firstValue&&pairSecond.value===secondValue;
+  const editor=referenceEditor,selectedSource=source,target=bridge.target(),avatarId=pairAvatar.value,firstValue=pairFirst.value,secondValue=pairSecond.value;
+  if(!editor||!selectedSource||!target||pending||!referenceReady)return;
+  const isCurrent=()=>!disposed&&referenceEditor===editor&&source===selectedSource&&referenceReady&&matches(target)&&pairAvatar.value===avatarId&&pairFirst.value===firstValue&&pairSecond.value===secondValue;
   try{
    const first=JSON.parse(firstValue) as [string,string],second=JSON.parse(secondValue) as [string,string];
    const selections=[{formId:first[0],regionId:first[1]},{formId:second[0],regionId:second[1]}] as [ImageReferenceFormCropSelection,ImageReferenceFormCropSelection];
