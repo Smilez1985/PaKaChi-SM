@@ -148,7 +148,7 @@ test('explicitly prepares two distinct confirmed form crops without starting gen
 
 
 test('late paired adoption from a replaced image editor cannot import the previous form pair',async t=>{
- const f=fixture(t);const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;Object.defineProperty(URL,'createObjectURL',{configurable:true,value:()=> 'blob:pair-preview'});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:()=>{}});t.after(()=>{Object.defineProperty(URL,'createObjectURL',{configurable:true,value:originalCreate});Object.defineProperty(URL,'revokeObjectURL,{configurable:true,value:originalRevoke});});await f.choose();
+ const f=fixture(t);const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;Object.defineProperty(URL,'createObjectURL',{configurable:true,value:()=> 'blob:pair-preview'});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:()=>{}});t.after(()=>{Object.defineProperty(URL,'createObjectURL',{configurable:true,value:originalCreate});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:originalRevoke});});await f.choose();
  const first=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,second=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;
  await until(()=>first.options.length===2&&second.options.length===2);
  first.value=JSON.stringify(['form-animal','region-front']);second.value=JSON.stringify(['form-work','region-work']);first.dispatchEvent(new f.w.Event('change') as unknown as Event);second.dispatchEvent(new f.w.Event('change') as unknown as Event);
