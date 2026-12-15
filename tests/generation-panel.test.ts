@@ -184,3 +184,15 @@ test('both generated form models require one explicit paired adoption action',as
  assert.equal(f.adoptions,0);f.button('pair-adopt').click();await until(()=>f.adoptions===1);
  assert.deepEqual(f.adoptedReference,referenceDocument);assert.equal(f.adoptedGenerationReference?.selection.form.id,'form-animal');assert.equal(f.cleanups,2);assert.ok(f.button('pair-adopt').hidden);
 });
+
+
+test('late failed paired-choice loading cannot hide replacement image choices',async t=>{
+ const f=fixture(t);let rejectOld!:(error:Error)=>void,firstReference=true;
+ f.delayReference(()=>{if(firstReference){firstReference=false;return new Promise<void>((_resolve,reject)=>{rejectOld=reject;});}});
+ await f.choose();await until(()=>!!rejectOld);
+ await f.choose();const first=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,second=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;
+ await until(()=>first.options.length===2&&second.options.length===2);
+ rejectOld(new Error('old editor reference failed'));await new Promise(r=>setTimeout(r,10));
+ assert.equal(f.host.querySelector('.generation-form-pair')!.hasAttribute('hidden'),false);
+ assert.equal(first.options.length,2);assert.equal(second.options.length,2);
+});
