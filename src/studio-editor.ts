@@ -119,6 +119,7 @@ export class StudioEditor {
   private landmarkDeformationPreviewForm:'animal'|'humanoid'|null=null;
   private pendingLandmarkDeformationReview:{proposal:LocalDeformationProposal;report:DeformationTopologyReport;form:'animal'|'humanoid';revision:number;preview:LandmarkGeometryPreviewHandle}|null=null;
   private landmarkDeformationImportEpoch=new AsyncContextEpoch();
+  private landmarkDeformationUiAbort:AbortController|null=null;
   private deformationReviewAssessments=new Map<string,ReturnType<typeof assessStudioDeformationReviews>[number]>();
   private landmarkPickRadius=.05;
   private exportingFigure=false;
@@ -500,6 +501,8 @@ export class StudioEditor {
   }
 
   private renderLandmarkDeformationPreview(panel:HTMLElement){
+    this.landmarkDeformationUiAbort?.abort();
+    const uiAbort=new AbortController();this.landmarkDeformationUiAbort=uiAbort;
     const section=document.createElement('section');section.dataset.landmarkDeformationPreview='';
     const heading=document.createElement('h4');heading.textContent='Lokale Landmarken-Deformation · nur Vorschau';section.append(heading);
     const help=document.createElement('p');help.className='subtle';help.textContent='Importiert einen vorbereiteten Deformationsvorschlag. Das Studio prüft Quell-Asset, Bildreferenz, Avatar, Form, Mesh und Topologie erneut gegen das aktuell geladene Modell. Nur safe-for-human-review wird angezeigt; keine Übernahme und kein Export.';section.append(help);
@@ -689,7 +692,7 @@ export class StudioEditor {
       if(this.landmarkDeformationPreview){this.restoreLandmarkDeformationPreview();status.textContent='Datei geändert; vorherige Deformationsvorschau zurückgesetzt.';clear.disabled=true;}
     });
     const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
-    formSelect?.addEventListener('change',()=>{this.landmarkDeformationImportEpoch.invalidate();if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';clear.disabled=true;}});
+    formSelect?.addEventListener('change',()=>{this.landmarkDeformationImportEpoch.invalidate();if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';clear.disabled=true;}},{signal:uiAbort.signal});
   }
 
   private renderLandmarkReview(){
@@ -1584,7 +1587,7 @@ export class StudioEditor {
     const json=JSON.stringify(value);if(new Blob([json]).size>80*1024*1024)throw new Error('Projekt ist größer als 80 MB. Bitte das Quellbild verkleinern oder ein kleineres Modell verwenden.');
     const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`${this.project.avatar.id}.pakachi.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);this.dirty=false;this.render();this.hooks.feedback('Studio-Projekt mit Modell, Kontrollpunkten, Posen, Bewegungen und unverändertem Quellbild heruntergeladen.');
   }
-  dispose(){this.landmarkDeformationImportEpoch.invalidate();this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();if(this.proposalOrigin)this.stopMove();this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.disposed=true;this.view.dispose();this.rig.dispose();this.host.replaceChildren();}
+  dispose(){this.landmarkDeformationImportEpoch.invalidate();this.landmarkDeformationUiAbort?.abort();this.landmarkDeformationUiAbort=null;this.restoreLandmarkDeformationPreview();this.rig.stopSkinPreview();this.automaticCheck?.abort();this.automaticProposal=null;this.playbackTransition.cancel();if(this.proposalOrigin)this.stopMove();this.moveCheck?.abort();this.surfaceCheck?.abort();this.libraryRequest?.abort();this.disposed=true;this.view.dispose();this.rig.dispose();this.host.replaceChildren();}
 }
 export function encodeModel(buffer:ArrayBuffer):string {let s='';const bytes=new Uint8Array(buffer);for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);}
 export function decodeModel(base64:string):ArrayBuffer {return Uint8Array.from(atob(base64),c=>c.charCodeAt(0)).buffer;}
