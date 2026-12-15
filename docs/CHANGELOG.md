@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Fixed
+- Die asynchrone Vorbereitung des Tier-/Arbeitsform-Crop-Paares ist jetzt zusätzlich an die Projektrevision gebunden. Bei Projektänderung während des Crop-Aufrufs werden verspätete Ergebnisse nicht mehr in der Oberfläche veröffentlicht. Regression ergänzt; Image-Reference-CI #49600887092 vollständig erfolgreich, einschließlich Dependency-Audit, Bildreferenz-/Landmark-/Crop-/Silhouetten-/Generation-/HTTP-/Persistenztests, Browserprüfung und TypeScript. Commits `a3dae2f`, `7b3ecd1`.
+
+### Added
+### Fixed
 - Fehler einer verspäteten Formpaar-Generierung sind jetzt an den weiterhin aktiven `pairController` gebunden. Nach einem Bildwechsel darf ein alter asynchroner Fehler weder die Vorschau des neuen Bildes entfernen noch dessen Statusmeldung überschreiben. Regression ergänzt; Image-Reference-CI #49599909757 vollständig erfolgreich (npm ci, Dependency-Audit, Bildreferenz-/Landmark-/Crop-/Silhouetten-/Generation-/HTTP-/Persistenztests, Browser-Transparenzmasken und TypeScript). Commits `4015383`, `57214a2`.
 
 ### Added
