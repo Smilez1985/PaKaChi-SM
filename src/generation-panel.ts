@@ -88,13 +88,15 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
  }
  pairAvatar.onchange=()=>{clearPairPreview();void populatePairChoices();};pairFirst.onchange=pairSecond.onchange=()=>{clearPairPreview();refresh();};
  pairPrepare.onclick=async()=>{
-  const editor=referenceEditor;if(!editor||pending||!referenceReady)return;
+  const editor=referenceEditor,selectedSource=source,avatarId=pairAvatar.value,firstValue=pairFirst.value,secondValue=pairSecond.value;
+  if(!editor||!selectedSource||pending||!referenceReady)return;
+  const isCurrent=()=>!disposed&&referenceEditor===editor&&source===selectedSource&&referenceReady&&pairAvatar.value===avatarId&&pairFirst.value===firstValue&&pairSecond.value===secondValue;
   try{
-   const first=JSON.parse(pairFirst.value) as [string,string],second=JSON.parse(pairSecond.value) as [string,string];
+   const first=JSON.parse(firstValue) as [string,string],second=JSON.parse(secondValue) as [string,string];
    const selections=[{formId:first[0],regionId:first[1]},{formId:second[0],regionId:second[1]}] as [ImageReferenceFormCropSelection,ImageReferenceFormCropSelection];
    if(selections[0].formId===selections[1].formId||selections[0].regionId===selections[1].regionId)throw new Error('distinct-form-selections-required');
    pairPrepare.disabled=true;clearPairPreview();pairStatus.textContent=t('Beide bestätigten Bildbereiche werden ausgeschnitten und geprüft …','Cropping and validating both confirmed image regions …');
-   const result=await editor.selectedFormPairPackage(pairAvatar.value,selections);if(referenceEditor!==editor)return;pairPackage=result;
+   const result=await editor.selectedFormPairPackage(avatarId,selections);if(!isCurrent())return;pairPackage=result;
    result.crops.forEach((crop,index)=>{
     const figure=document.createElement('figure'),caption=document.createElement('figcaption'),image=document.createElement('img'),detail=document.createElement('p');
     const form=result.plan.forms[index]!;const url=URL.createObjectURL(crop);pairUrls.push(url);
@@ -102,8 +104,8 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
     figure.append(caption,image,detail);pairPreview.append(figure);
    });
    pairStatus.textContent=t('Zwei getrennte, quellgebundene Form-Crops sind bereit. Du kannst beide 3D-Entwürfe gemeinsam starten.','Two separate source-bound form crops are ready. You can now start both 3D drafts together.');
-  }catch{clearPairPreview();pairStatus.textContent=t('Paar konnte nicht vorbereitet werden. Avatar, zwei verschiedene Formen und bestätigte Hauptausschnitte prüfen.','Could not prepare the pair. Check the avatar, two distinct forms and confirmed main regions.');}
-  finally{if(referenceEditor===editor)refresh();}
+  }catch{if(isCurrent()){clearPairPreview();pairStatus.textContent=t('Paar konnte nicht vorbereitet werden. Avatar, zwei verschiedene Formen und bestätigte Hauptausschnitte prüfen.','Could not prepare the pair. Check the avatar, two distinct forms and confirmed main regions.');}}
+  finally{if(referenceEditor===editor&&source===selectedSource)refresh();}
  };
  pairAdopt.onclick=async()=>{
   const outputs=pairOutputs,preparedPair=pairPackage,target=bridge.target(),editor=referenceEditor,selectedSource=source;
