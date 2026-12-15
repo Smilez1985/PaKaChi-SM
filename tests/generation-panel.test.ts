@@ -196,3 +196,15 @@ test('late failed paired-choice loading cannot hide replacement image choices',a
  assert.equal(f.host.querySelector('.generation-form-pair')!.hasAttribute('hidden'),false);
  assert.equal(first.options.length,2);assert.equal(second.options.length,2);
 });
+
+
+test('late paired generation failure cannot overwrite replacement image state',async t=>{
+ const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;Object.defineProperty(URL,'createObjectURL',{configurable:true,value:()=> 'blob:pair-preview'});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:()=>{}});t.after(()=>{Object.defineProperty(URL,'createObjectURL',{configurable:true,value:originalCreate});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:originalRevoke});});
+ let rejectOld!:(error:Error)=>void;const f=fixture(t,async()=>new Promise((_resolve,reject)=>{rejectOld=reject;}));await f.choose();
+ const first=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,second=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;await until(()=>first.options.length===2&&second.options.length===2);
+ first.value=JSON.stringify(['form-animal','region-front']);second.value=JSON.stringify(['form-work','region-work']);first.dispatchEvent(new f.w.Event('change') as unknown as Event);second.dispatchEvent(new f.w.Event('change') as unknown as Event);
+ f.button('pair-prepare').click();await until(()=>f.host.querySelectorAll('.generation-form-pair-preview img').length===2);f.button('pair-generate').click();await until(()=>!!rejectOld);
+ await f.choose();await until(()=>f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!.options.length===2);
+ rejectOld(new Error('old generation failed'));await new Promise(r=>setTimeout(r,15));
+ assert.equal(f.host.querySelector('.generation-form-pair')!.hasAttribute('hidden'),false);assert.equal(f.host.querySelector('.generation-form-pair-models')!.children.length,0);assert.equal(f.host.querySelector('.generation-form-pair')!.textContent?.includes('fehlgeschlagen'),false);
+});
