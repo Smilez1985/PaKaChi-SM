@@ -20,7 +20,7 @@ const referenceManifest:ImageReferenceGenerationManifest={format:'pakachi-image-
 const referenceDocument:ImageReferenceDocument={format:'pakachi-image-reference',version:1,source:{sha256:'a'.repeat(64),width:100,height:100},regions:[{id:'region-front',label:'Front',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:10,y:10,width:50,height:70}},{id:'region-work',label:'Work',kind:'form',status:'confirmed',geometry:{type:'rectangle',x:55,y:10,width:40,height:70}}],views:[{id:'view-front',label:'Front',regionIds:['region-front']},{id:'view-work',label:'Work',regionIds:['region-work']}],forms:[{id:'form-animal',label:'Animal',viewIds:['view-front']},{id:'form-work',label:'Work',viewIds:['view-work']}],avatars:[{id:'avatar-panda',label:'Panda',formIds:['form-animal','form-work']}]};
 const semanticCatalog:Cluster2DSemanticCatalog={schemaVersion:1,characterId:'pakachi',parts:[{id:'head',label:'Head',parentPartId:null}],surfaceLayers:[{id:'fur',label:'Fur',partId:null}]};
 async function until(check:()=>boolean){for(let i=0;i<100;i++){if(check())return;await new Promise(r=>setTimeout(r,5));}assert.fail('UI did not settle');}
-function fixture(t:TestContext,run?:ProviderAdapter['run'],fallback=false,prepareRig?:typeof prepareDraftRig,referenceReady=true){
+function fixture(t:TestContext,run?:ProviderAdapter['run'],fallback=false,prepareRig?:typeof prepareDraftRig,referenceReady:boolean|(()=>Promise<boolean>)=true){
  const w=new Window();Object.assign(globalThis,{window:w,document:w.document});
  const host=document.createElement('div');document.body.append(host);
  const profile={id:'gen',name:'Local',adapter:'custom-generation' as const,endpoint:'http://127.0.0.1:8766',model:'triposr'};
@@ -29,7 +29,7 @@ function fixture(t:TestContext,run?:ProviderAdapter['run'],fallback=false,prepar
  let target={session:'one',revision:1},calls=0,adoptions=0,cleanups=0,previewCalls=0,adopted:Uint8Array|undefined;
  const panel=mountGenerationPanel(host,{target:()=>target,semanticCatalog:()=>structuredClone(semanticCatalog),adopt:async(output,expected,valid,reference,generationReference,catalog)=>{await beforeAdopt?.();if(!valid()||expected.session!==target.session||expected.revision!==target.revision)return false;adopted=output;adoptedReference=reference;adoptedGenerationReference=generationReference;adoptedSemanticCatalog=catalog;adoptions++;return true;},adoptPair:async(outputs,expected,valid,reference,manifests,_forms,catalog)=>{await beforeAdopt?.();if(!valid()||expected.session!==target.session||expected.revision!==target.revision)return false;adopted=outputs[0];adoptedReference=reference;adoptedGenerationReference=manifests[0];adoptedSemanticCatalog=catalog;adoptions++;return true;}},()=> 'de',w.localStorage,{
   adapter:(key,p)=>{assert.equal(key,(p.id==='backup'?'y':'x').repeat(48));return {id:'custom-generation',probe:async()=>({model:'triposr',capabilities:['image-to-3d']}),run:async request=>{calls++;seenReference=request.input.reference;return run?run(request):{kind:'model',bytes};}};
-  },validate:validateGeneration,prepareRig,referenceEditor:(_host,_source,_language,_changed,initial)=>{restoredReference=initial;return {ready:async()=>referenceReady,selectedCrop:async()=>new File([new Uint8Array([1,2,3])],'region.png',{type:'image/png'}),selectedPackage:async()=>({crop:new File([new Uint8Array([1,2,3])],'region.png',{type:'image/png'}),manifest:structuredClone(referenceManifest)}),selectedFormPairPackage:async(_avatar,selections)=>({plan:{format:'pakachi-image-reference-form-pair',version:1,source:{sha256:'a'.repeat(64),width:100,height:100},avatar:{id:'avatar-panda',label:'Panda'},forms:selections.map((selection,index)=>({region:{id:selection.regionId,label:index?'Work':'Front',kind:index?'form':'view'},form:{id:selection.formId,label:index?'Work':'Animal'},view:{id:index?'view-work':'view-front',label:index?'Work':'Front'},crop:{x:10,y:10,width:40,height:70}})) as any},crops:[new File([new Uint8Array([1,2,3])],'animal.png',{type:'image/png'}),new File([new Uint8Array([4,5,6])],'work.png',{type:'image/png'})],manifests:[structuredClone(referenceManifest),{...structuredClone(referenceManifest),selection:{...referenceManifest.selection,regionId:'region-work',form:{id:'form-work',label:'Work'},view:{id:'view-work',label:'Work'}}}]}),reference:async()=>structuredClone(referenceDocument),dispose(){}};},preview:async()=>{previewCalls++;return ()=>{cleanups++;};},
+  },validate:validateGeneration,prepareRig,referenceEditor:(_host,_source,_language,_changed,initial)=>{restoredReference=initial;return {ready:async()=>typeof referenceReady==='function'?referenceReady():referenceReady,selectedCrop:async()=>new File([new Uint8Array([1,2,3])],'region.png',{type:'image/png'}),selectedPackage:async()=>({crop:new File([new Uint8Array([1,2,3])],'region.png',{type:'image/png'}),manifest:structuredClone(referenceManifest)}),selectedFormPairPackage:async(_avatar,selections)=>({plan:{format:'pakachi-image-reference-form-pair',version:1,source:{sha256:'a'.repeat(64),width:100,height:100},avatar:{id:'avatar-panda',label:'Panda'},forms:selections.map((selection,index)=>({region:{id:selection.regionId,label:index?'Work':'Front',kind:index?'form':'view'},form:{id:selection.formId,label:index?'Work':'Animal'},view:{id:index?'view-work':'view-front',label:index?'Work':'Front'},crop:{x:10,y:10,width:40,height:70}})) as any},crops:[new File([new Uint8Array([1,2,3])],'animal.png',{type:'image/png'}),new File([new Uint8Array([4,5,6])],'work.png',{type:'image/png'})],manifests:[structuredClone(referenceManifest),{...structuredClone(referenceManifest),selection:{...referenceManifest.selection,regionId:'region-work',form:{id:'form-work',label:'Work'},view:{id:'view-work',label:'Work'}}}]}),reference:async()=>structuredClone(referenceDocument),dispose(){}};},preview:async()=>{previewCalls++;return ()=>{cleanups++;};},
  });
  t.after(()=>{panel.dispose();w.happyDOM.abort();});
  const button=(id:string)=>host.querySelector<HTMLButtonElement>('#generation-'+id)!;
@@ -96,6 +96,19 @@ test('cancellation during local skeleton preparation ignores late output and nev
  const f=fixture(t,undefined,false,async(_bytes,template,signal)=>{observed=signal;return new Promise(resolve=>{complete=r=>resolve({...r,report:{...r.report,template}});});});
  await f.choose();f.button('start').click();await until(()=>!f.button('apply').hidden);f.button('rig').click();await until(()=>!!observed);f.button('cancel').click();assert.ok(observed!.aborted);
  complete({bytes,report:{template:'biped',bones:21,meshes:1,vertices:3,method:'proportional-template',review:'required'}});await new Promise(r=>setTimeout(r,15));assert.equal(f.adoptions,0);assert.equal(f.previewCalls,1);assert.ok(f.button('apply').hidden);
+});
+
+test('late readiness from a replaced image editor cannot unlock the current image',async t=>{
+ let releaseOld!:(value:boolean)=>void,editors=0;
+ const f=fixture(t,undefined,false,undefined,()=>editors++===0?new Promise<boolean>(resolve=>{releaseOld=resolve;}):Promise.resolve(false));
+ await f.choose();
+ f.panel.select(new File([new Uint8Array([137,80,78,71,1])],'replacement.png',{type:'image/png'}));
+ await new Promise(r=>setTimeout(r,5));
+ releaseOld(true);
+ await new Promise(r=>setTimeout(r,5));
+ f.change();
+ assert.ok(f.button('start').disabled);
+ assert.equal(f.calls,0);
 });
 
 test('generation stays locked until every image region is explicitly assigned and confirmed',async t=>{
