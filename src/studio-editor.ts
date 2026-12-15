@@ -60,6 +60,7 @@ import { mountClusterFormSilhouettePanel } from './cluster-form-silhouette-panel
 import { compareStudioFormModelPairSilhouettes } from './studio-form-silhouette-pair.ts';
 import { mountStudioFormSilhouettePairPanel } from './studio-form-silhouette-pair-panel.ts';
 import { createClusterFormCalibrationPairReport } from './cluster-form-calibration-pair.ts';
+import { createLandmarkTriangulationQualityReport } from './studio-landmark-projection.ts';
 import { mountStudioFormCalibrationPairPanel } from './studio-form-calibration-pair-panel.ts';
 import { validStudioFormModelPair } from './studio-form-model-pair.ts';
 import type { StudioSurfacePickHit } from './studio-landmark-picking.ts';
@@ -827,6 +828,15 @@ export class StudioEditor {
         if(!this.host.querySelector<HTMLInputElement>('#cluster-landmark-form-mapping-confirm')?.checked)throw new Error('Bitte zuerst ausdrücklich bestätigen, dass die Bildreferenz-Form der oben gewählten Tier- oder Arbeitsform entspricht.');
         const targetForm=this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value;
         if(targetForm!=='animal'&&targetForm!=='humanoid')throw new Error('Tierform oder Arbeitsform muss ausdrücklich ausgewählt sein.');
+        const qualityReport=createLandmarkTriangulationQualityReport(doc,{avatarId,formId,poseId},{evidenceRadiusWorld:radiusWorld});
+        note('Kalibrierungsqualität · '+qualityReport.readyCount+' bereit · '+qualityReport.rejectedCount+' abgelehnt · '+qualityReport.missingObservationCount+' ohne Beobachtungen');
+        note('Qualitätsgrenzen · Mindestparallaxe '+qualityReport.thresholds.minParallaxDegrees.toFixed(2)+'° · maximaler RMS-Strahlfehler '+qualityReport.thresholds.maxRayErrorWorld.toPrecision(4)+' · Evidenzradius '+qualityReport.thresholds.evidenceRadiusWorld.toPrecision(4)+' · relatives Verhältnis '+qualityReport.thresholds.maxRayErrorRadiusRatio.toPrecision(4));
+        qualityReport.items.forEach(item=>{
+          const row=document.createElement('p');
+          row.className='subtle';
+          row.textContent=item.landmarkId+' · '+item.status+(item.parallaxDegrees===null?'':' · Parallaxe '+item.parallaxDegrees.toFixed(2)+'°')+(item.rayErrorWorld===null?'':' · RMS-Strahlfehler '+item.rayErrorWorld.toPrecision(4))+(item.reason?' · '+item.reason:'');
+          results.append(row);
+        });
         note('Quellmodell, Meshinventar und echte Mesh-Transformationen prüfen …');
         const manifest=await createStudioFormManifest(this.rig.root,this.project.model,targetForm,new Date().toISOString(),this.project.semanticCatalog);
         if(this.disposed)return;
@@ -842,7 +852,8 @@ export class StudioEditor {
             meshWorld:rootInverse.clone().multiply(binding.mesh.matrixWorld).toArray(),
           })),
         });
-        results.replaceChildren();
+        const qualityRows=[...results.children];
+        results.replaceChildren(...qualityRows);
         const totalSeeds=result.meshResults.reduce((sum,item)=>sum+item.triangulation.seeds.length,0);
         const totalRejected=result.meshResults.reduce((sum,item)=>sum+item.triangulation.rejected.length,0);
         const totalClassified=result.meshResults.reduce((sum,item)=>sum+item.classifiedTriangles,0);
