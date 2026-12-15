@@ -106,17 +106,20 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
   finally{if(referenceEditor===editor)refresh();}
  };
  pairAdopt.onclick=async()=>{
-  const outputs=pairOutputs,preparedPair=pairPackage,target=bridge.target(),editor=referenceEditor;
-  if(!outputs||!preparedPair||!target||!editor||pending||!matches(target))return;
+  const outputs=pairOutputs,preparedPair=pairPackage,target=bridge.target(),editor=referenceEditor,selectedSource=source;
+  if(!outputs||!preparedPair||!target||!editor||!selectedSource||pending||!matches(target))return;
+  const isCurrent=()=>!disposed&&referenceEditor===editor&&source===selectedSource&&pairPackage===preparedPair&&pairOutputs===outputs&&matches(target);
   pending=true;pairAdopt.disabled=true;refresh();
   try{
-   const reference=await editor.reference(),semanticCatalog=bridge.semanticCatalog?.();
+   const reference=await editor.reference();if(!isCurrent())return;
+   const semanticCatalog=bridge.semanticCatalog?.();
    const forms=preparedPair.plan.forms.map(item=>({formId:item.form.id,label:item.form.label})) as [{formId:string;label:string},{formId:string;label:string}];
-   const accepted=await bridge.adoptPair(outputs,target,()=>!disposed&&matches(target),reference,[preparedPair.manifests[0]!,preparedPair.manifests[1]!],forms,semanticCatalog);
+   const accepted=await bridge.adoptPair(outputs,target,isCurrent,reference,[preparedPair.manifests[0]!,preparedPair.manifests[1]!],forms,semanticCatalog);
+   if(!isCurrent())return;
    if(accepted){clearPairPreview();pairStatus.textContent=t('Beide Formen wurden gemeinsam übernommen und als Paar gespeichert.','Both forms were adopted together and saved as a pair.');}
    else pairStatus.textContent=t('Paar nicht übernommen. Das bisherige Projekt bleibt erhalten.','Pair not adopted. The existing project remains unchanged.');
-  }catch{pairStatus.textContent=t('Paarübernahme fehlgeschlagen. Beide Modelle bleiben als Entwürfe erhalten.','Pair adoption failed. Both models remain available as drafts.');}
-  finally{pending=false;pairAdopt.disabled=false;refresh();}
+  }catch{if(isCurrent())pairStatus.textContent=t('Paarübernahme fehlgeschlagen. Beide Modelle bleiben als Entwürfe erhalten.','Pair adoption failed. Both models remain available as drafts.');}
+  finally{if(isCurrent()){pending=false;pairAdopt.disabled=false;refresh();}}
  };
  pairGenerate.onclick=async()=>{
   const preparedPair=pairPackage,target=bridge.target(),config=readProviderConfig(storage).config;
