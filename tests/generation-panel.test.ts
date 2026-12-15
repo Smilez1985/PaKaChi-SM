@@ -152,7 +152,7 @@ test('late failed paired crop preparation cannot clear a replacement image previ
  const f=fixture(t);const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;Object.defineProperty(URL,'createObjectURL',{configurable:true,value:()=> 'blob:pair-preview'});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:()=>{}});t.after(()=>{Object.defineProperty(URL,'createObjectURL',{configurable:true,value:originalCreate});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:originalRevoke});});
  await f.choose();const first=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,second=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;await until(()=>first.options.length===2&&second.options.length===2);
  first.value=JSON.stringify(['form-animal','region-front']);second.value=JSON.stringify(['form-work','region-work']);first.dispatchEvent(new f.w.Event('change') as unknown as Event);second.dispatchEvent(new f.w.Event('change') as unknown as Event);
- let rejectOld!:(error:Error)=>void;f.delayPairPackage(()=>new Promise<void>((_resolve,reject)=>{rejectOld=reject;}));
+ let rejectOld!:(error:Error)=>void,blockNext=true;f.delayPairPackage(()=>{if(blockNext){blockNext=false;return new Promise<void>((_resolve,reject)=>{rejectOld=reject;});}return Promise.resolve();});
  f.button('pair-prepare').click();await until(()=>!!rejectOld);
  await f.choose();const nextFirst=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,nextSecond=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;await until(()=>nextFirst.options.length===2&&nextSecond.options.length===2);
  nextFirst.value=JSON.stringify(['form-animal','region-front']);nextSecond.value=JSON.stringify(['form-work','region-work']);nextFirst.dispatchEvent(new f.w.Event('change') as unknown as Event);nextSecond.dispatchEvent(new f.w.Event('change') as unknown as Event);
@@ -188,7 +188,7 @@ test('both generated form models require one explicit paired adoption action',as
 
 test('late failed paired-choice loading cannot hide replacement image choices',async t=>{
  const f=fixture(t);let rejectOld!:(error:Error)=>void,firstReference=true;
- f.delayReference(()=>{if(firstReference){firstReference=false;return new Promise<void>((_resolve,reject)=>{rejectOld=reject;});}});
+ f.delayReference(()=>{if(firstReference){firstReference=false;return new Promise<void>((_resolve,reject)=>{rejectOld=reject;});}return Promise.resolve();});
  await f.choose();await until(()=>!!rejectOld);
  await f.choose();const first=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,second=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;
  await until(()=>first.options.length===2&&second.options.length===2);
