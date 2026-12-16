@@ -89,6 +89,17 @@ test('vault lock aborts active generation and ignores late backend output',async
  let complete!:(value:{kind:'model';bytes:Uint8Array})=>void,signal:AbortSignal|undefined;
  const f=fixture(t,async request=>{signal=request.signal;return new Promise(resolve=>{complete=resolve;});});await f.choose();f.button('start').click();await until(()=>!!signal);lockProviderSession();assert.ok(signal!.aborted);complete({kind:'model',bytes});await new Promise(r=>setTimeout(r,10));assert.equal(f.previewCalls,0);assert.equal(f.adoptions,0);assert.ok(f.button('apply').hidden);
 });
+test('late generation failure cannot overwrite a changed project status',async t=>{
+ let rejectRun!:(error:Error)=>void;
+ const f=fixture(t,()=>new Promise((_resolve,reject)=>{rejectRun=reject;}));
+ await f.choose();f.button('start').click();await until(()=>!!rejectRun);
+ f.change();const status=f.host.querySelector('[role="status"]')!.textContent;
+ rejectRun(new Error('stale generation failed'));await new Promise(r=>setTimeout(r,20));
+ assert.equal(f.host.querySelector('[role="status"]')!.textContent,status);
+ assert.equal(f.adoptions,0);
+ assert.ok(f.button('apply').hidden);
+});
+
 test('invalid image, service failure and invalid model do not expose an apply action',async t=>{
  const f=fixture(t,async()=>({kind:'model',bytes:new Uint8Array([1,2,3])}));f.panel.select(new File(['bad'],'bad.txt',{type:'text/plain'}));assert.ok(f.button('start').disabled);assert.equal(f.calls,0);
  await f.choose();f.button('start').click();await until(()=>f.host.textContent!.includes('fehlgeschlagen'));assert.ok(f.button('apply').hidden);assert.equal(f.previewCalls,0);assert.equal(f.adoptions,0);
