@@ -294,3 +294,14 @@ test('late paired-choice failure cannot hide choices from a newer refresh of the
  assert.equal(f.host.querySelector('.generation-form-pair')!.hasAttribute('hidden'),false);
  assert.equal(avatar.options.length,1);
 });
+
+test('late rig preparation failure cannot overwrite a changed project status',async t=>{
+ let rejectRig!:(error:Error)=>void;
+ const f=fixture(t,undefined,false,()=>new Promise((_resolve,reject)=>{rejectRig=reject;}));
+ await f.choose();f.button('start').click();await until(()=>!f.button('apply').hidden);
+ f.button('rig').click();await until(()=>!!rejectRig);
+ const status=f.host.querySelector<HTMLParagraphElement>('#generation-rig-status')!;
+ const pendingStatus=status.textContent;
+ f.change();rejectRig(new Error('old rig preparation failed'));await new Promise(r=>setTimeout(r,15));
+ assert.equal(status.textContent,pendingStatus);
+});
