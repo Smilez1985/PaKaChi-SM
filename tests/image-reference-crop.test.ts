@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createImageReferenceFormPairCropPlan,createImageReferenceGenerationManifest,planImageReferenceCrop} from '../src/image-reference-crop.ts';
+import {createImageReferenceFormPairCropPlan,createImageReferenceGenerationManifest,planImageReferenceCrop,validateImageReferenceFormPairManifests} from '../src/image-reference-crop.ts';
 import type {ImageReferenceDocument} from '../src/image-reference.ts';
 import type {ImageReferenceRegion} from '../src/image-reference.ts';
 const region=(geometry:ImageReferenceRegion['geometry']):ImageReferenceRegion=>({id:'region-1',label:'Test',kind:'view',status:'confirmed',geometry});
@@ -69,6 +69,24 @@ test('composite reference produces two independently bounded form crops with exp
   ],
  });
 });
+test('paired generation manifests must match the exact reference source, regions, views and forms',()=>{
+ const document=pairDocument();
+ const forms=[{formId:'animal-form',label:'Tierform'},{formId:'work-form',label:'Arbeitsform'}] as const;
+ const manifests=[
+  createImageReferenceGenerationManifest(document,'animal-region','b'.repeat(64)),
+  createImageReferenceGenerationManifest(document,'work-region','c'.repeat(64)),
+ ] as const;
+ assert.doesNotThrow(()=>validateImageReferenceFormPairManifests(document,manifests,forms));
+ const wrongSource=structuredClone(manifests);wrongSource[1].source.sha256='d'.repeat(64);
+ assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongSource,forms),/form-pair-manifest-source-or-avatar-mismatch/);
+ const wrongRegion=structuredClone(manifests);wrongRegion[0].selection.regionId='work-region';
+ assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongRegion,forms),/form-pair-manifest-provenance-mismatch/);
+ const wrongForm=structuredClone(manifests);wrongForm[1].selection.form.label='Tierform';
+ assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongForm,forms),/form-pair-manifest-provenance-mismatch/);
+ const wrongCrop=structuredClone(manifests);wrongCrop[0].selection.crop.x++;
+ assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongCrop,forms),/form-pair-manifest-provenance-mismatch/);
+});
+
 test('composite split requires two distinct explicitly selected forms of the same avatar',()=>{
  const document=pairDocument();
  assert.throws(()=>createImageReferenceFormPairCropPlan(document,'pakachi',[
