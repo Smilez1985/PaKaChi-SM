@@ -67,6 +67,35 @@ export function createImageReferenceGenerationManifest(document:ImageReferenceDo
 }
 
 
+/** Revalidate the two persisted generation manifests against the exact reference and selected forms before adoption. */
+export function validateImageReferenceFormPairManifests(
+ document:ImageReferenceDocument,
+ manifests:readonly [ImageReferenceGenerationManifest,ImageReferenceGenerationManifest],
+ forms:readonly [{formId:string;label:string},{formId:string;label:string}],
+):void {
+ if(!Array.isArray(manifests)||manifests.length!==2||!Array.isArray(forms)||forms.length!==2)throw new Error('invalid-form-pair-manifests');
+ const [first,second]=manifests;
+ if(!first||!second||first.format!=='pakachi-image-reference-generation'||second.format!=='pakachi-image-reference-generation'||first.version!==1||second.version!==1)throw new Error('invalid-form-pair-manifest-version');
+ if(first.selection.avatar.id!==second.selection.avatar.id||first.source.sha256.toLowerCase()!==second.source.sha256.toLowerCase()||first.source.width!==second.source.width||first.source.height!==second.source.height)throw new Error('form-pair-manifest-source-or-avatar-mismatch');
+ const plan=createImageReferenceFormPairCropPlan(document,first.selection.avatar.id,[
+  {formId:forms[0].formId,regionId:first.selection.regionId},
+  {formId:forms[1].formId,regionId:second.selection.regionId},
+ ]);
+ if(first.source.sha256.toLowerCase()!==document.source.sha256.toLowerCase()||first.source.width!==document.source.width||first.source.height!==document.source.height)throw new Error('form-pair-manifest-reference-mismatch');
+ for(let index=0;index<2;index++){
+  const manifest=manifests[index]!,expected=plan.forms[index]!,selection=manifest.selection;
+  const geometry=document.regions.find(region=>region.id===expected.region.id)!.geometry;
+  const mask={type:geometry.type,vertices:geometry.type==='polygon'?geometry.points.length:4,holes:geometry.type==='polygon'?(geometry.holes?.length??0):0};
+  if(selection.avatar.id!==plan.avatar.id||selection.avatar.label!==plan.avatar.label||
+   selection.form.id!==expected.form.id||selection.form.label!==expected.form.label||
+   selection.view.id!==expected.view.id||selection.view.label!==expected.view.label||
+   selection.regionId!==expected.region.id||selection.label!==expected.region.label||selection.kind!==expected.region.kind||
+   selection.form.id!==forms[index]!.formId||selection.form.label!==forms[index]!.label||
+   selection.crop.x!==expected.crop.x||selection.crop.y!==expected.crop.y||selection.crop.width!==expected.crop.width||selection.crop.height!==expected.crop.height||
+   !/^[a-f0-9]{64}$/i.test(selection.crop.sha256)||selection.mask.type!==mask.type||selection.mask.vertices!==mask.vertices||selection.mask.holes!==mask.holes)throw new Error('form-pair-manifest-provenance-mismatch');
+ }
+}
+
 export interface ImageReferenceFormCropSelection {formId:string;regionId:string}
 export interface ImageReferenceFormCropPlan {
  region:{id:string;label:string;kind:'form'|'view'};
