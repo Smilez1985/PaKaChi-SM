@@ -31,7 +31,7 @@ import { mountAgentPanel } from './agent-panel.ts';
 import { availableMoves, importedAvatar, parseCatalog, catalogChoices } from './catalog.ts';
 import type { Avatar, Move } from './catalog.ts';
 import { Playback } from './playback.ts';
-import { disposeModel, parseModel, modelBounds, validateRenderableModel, Viewer } from './viewer.ts';
+import { disposeModel, parseModel, modelBounds, validateRenderableModel, validateRenderableAnimations, Viewer } from './viewer.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <aside class="rail">
@@ -354,6 +354,7 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     const moves = availableMoves(next, gltf.animations.map(c => c.name));
     // Validate all vertex and morph data before replacing a working avatar.
     validateRenderableModel(gltf.scene);
+    validateRenderableAnimations(gltf.scene,gltf.animations);
     // Check studio/model compatibility before replacing the current avatar.
     let bones=0, meshes=0;gltf.scene.traverse(n=>{if(n.type==='Bone')bones++;if('isMesh' in n)meshes++;});
     if(bones>256 || project && (project.studio.boneRest.length!==bones+(project.studio.boneInsertions?.length??0) || project.studio.points.some(p=>p.mesh!==undefined && p.mesh>=meshes))) {throw new Error('Studio-Daten passen nicht zum Modell oder das Modell hat mehr als 256 Gelenke.');}
@@ -441,6 +442,8 @@ async function boot(): Promise<void> {
         // Both forms must pass the same full geometry preflight before project construction.
         validateRenderableModel(animal.scene);
         validateRenderableModel(humanoid.scene);
+        validateRenderableAnimations(animal.scene,animal.animations);
+        validateRenderableAnimations(humanoid.scene,humanoid.animations);
         const avatarId=manifests[0].selection.avatar.id;
         if(manifests[1].selection.avatar.id!==avatarId||manifests[0].selection.form.id!==forms[0].formId||manifests[1].selection.form.id!==forms[1].formId)throw new Error('form-pair-provenance-mismatch');
         const current=editor.exportProject();
