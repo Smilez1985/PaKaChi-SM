@@ -68,6 +68,16 @@ test('late single-model adoption stops when the project revision changes',async 
 });
 
 
+test('late single-model adoption failure cannot overwrite a changed project status',async t=>{
+ const f=fixture(t);let rejectImport!:(error:Error)=>void;
+ f.delayImport(()=>new Promise<void>((_resolve,reject)=>{rejectImport=reject;}));
+ await f.choose();f.button('start').click();await until(()=>!f.button('apply').hidden);
+ f.button('apply').click();await until(()=>!!rejectImport);
+ f.change();rejectImport(new Error('stale import failed'));await new Promise(r=>setTimeout(r,15));
+ assert.equal(f.adoptions,0);
+ assert.equal(f.host.querySelector('[role="status"]')?.textContent?.includes('Übernahme fehlgeschlagen'),false);
+});
+
 test('generated model adoption carries the shared character semantic catalog',async t=>{
  const f=fixture(t);await f.choose();f.button('start').click();await until(()=>!f.button('apply').hidden);f.button('apply').click();await until(()=>f.adoptions===1);assert.deepEqual(f.adoptedSemanticCatalog,semanticCatalog);
 });
