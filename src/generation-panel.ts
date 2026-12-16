@@ -186,10 +186,10 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
   }:createLocalGenerationAdapter(tokenFor));
   file.disabled=true;cancel.disabled=false;refresh();status.textContent=t('Bild wird vorbereitet …','Preparing image …');
   try{
-   const bytes=new Uint8Array(await selected.arrayBuffer());if(current!==sequence)return;
+   const bytes=new Uint8Array(await selected.arrayBuffer());if(current!==sequence||!matches(target))return;
    const task=job=new ProviderJob(registry,{config,role:'generation',input:{prompt:'Image reconstruction',source:{mediaType:selected.type as 'image/png'|'image/jpeg',bytes},reference},target,timeoutMs:3600000,preflightFallbacks:true,mayRun:()=>current===sequence&&matches(target),validate:deps.validate??validateGeneration});
-   task.subscribe(state=>{if(current===sequence){const phases:Record<string,string>={checking:'Verbindung prüfen',queued:'Vorbereiten',running:'Generierung läuft',validating:'Modell prüfen',preview:'Vorschau vorbereiten',failed:'Fehlgeschlagen',cancelled:'Abgebrochen','timed-out':'Zeitlimit erreicht'};status.textContent=t('Auftrag: '+(phases[state.status]??state.status),'Job: '+state.status)+' · '+state.profile.name;}});task.start();
-   const result=await task.done;if(current!==sequence)return;
+   task.subscribe(state=>{if(current===sequence&&matches(target)){const phases:Record<string,string>={checking:'Verbindung prüfen',queued:'Vorbereiten',running:'Generierung läuft',validating:'Modell prüfen',preview:'Vorschau vorbereiten',failed:'Fehlgeschlagen',cancelled:'Abgebrochen','timed-out':'Zeitlimit erreicht'};status.textContent=t('Auftrag: '+(phases[state.status]??state.status),'Job: '+state.status)+' · '+state.profile.name;}});task.start();
+   const result=await task.done;if(current!==sequence||!matches(target))return;
    if(result.status!=='preview'){
     if(result.executionStarted&&['failed','timed-out'].includes(result.status)){
      const next=remainingProviderConfig(config,'generation',result.profile.id);
@@ -201,7 +201,7 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
    preview.hidden=false;const cleanup=await (deps.preview??showGenerationPreview)(preview,output.bytes,signal);
    if(current!==sequence||!matches(target)){cleanup();if(current===sequence){preview.hidden=true;apply.hidden=true;discard.disabled=true;status.textContent=t('Projekt wurde geändert. Veraltete Vorschau verworfen; bitte neu generieren.','Project changed. Stale preview discarded; generate again.');}return;}disposePreview=cleanup;apply.hidden=false;discard.disabled=false;
    status.textContent=matches(target)?t('Entwurf prüfen: drehen, zoomen. Optional einen Skelettentwurf vorbereiten, dann ausdrücklich übernehmen.','Review the draft: rotate and zoom. Optionally prepare a skeleton draft, then explicitly accept.'):t('Projekt wurde geändert. Ergebnis wird nicht übernommen; neu generieren.','Project changed. Result cannot be applied; generate again.');
-  }catch{if(current===sequence){job?.cancel();disposePreview?.();disposePreview=undefined;preview.hidden=true;status.textContent=t('Generierung oder Vorschau fehlgeschlagen. Dienst, Token, Bild und Laufzeit prüfen; vorhandenes Modell bleibt erhalten.','Generation or preview failed. Check service, token, image and runtime; current model is preserved.');if(retryRequest)status.textContent+=' '+t('Der vorherige Dienst könnte noch arbeiten. „Nächsten Anbieter versuchen“ sendet einen neuen Auftrag.','The previous service may still be running. “Try next provider” sends a new job.');}}
+  }catch{if(current===sequence&&matches(target)){job?.cancel();disposePreview?.();disposePreview=undefined;preview.hidden=true;status.textContent=t('Generierung oder Vorschau fehlgeschlagen. Dienst, Token, Bild und Laufzeit prüfen; vorhandenes Modell bleibt erhalten.','Generation or preview failed. Check service, token, image and runtime; current model is preserved.');if(retryRequest)status.textContent+=' '+t('Der vorherige Dienst könnte noch arbeiten. „Nächsten Anbieter versuchen“ sendet einen neuen Auftrag.','The previous service may still be running. “Try next provider” sends a new job.');}}
   finally{if(current===sequence){pending=false;cancel.disabled=true;file.disabled=false;refresh();}}
  };
  cancel.onclick=()=>{clear(true);status.textContent=t('Lokal abgebrochen; ein vollständiger Stopp des Dienstes ist nicht bestätigt.','Cancelled locally; complete service shutdown is not confirmed.');refresh();};
