@@ -231,7 +231,7 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
   if(!matches(target)){apply.disabled=true;status.textContent=t('Projekt geändert: Übernahme gesperrt.','Project changed: import blocked.');return;}
   const output=job.preview();if(output.kind!=='model')return;const current=sequence;pending=true;refresh();apply.disabled=true;start.disabled=true;
   try{const reference=await referenceEditor?.reference();const semanticCatalog=bridge.semanticCatalog?.();if(current!==sequence||!matches(target))return;const accepted=await bridge.adopt(prepared?.bytes??output.bytes,target,()=>!disposed&&sequence===current&&matches(target),reference,generationReference,semanticCatalog);if(current!==sequence||!matches(target))return;if(accepted){const wasRigged=!!prepared;clear(true);status.textContent=wasRigged?t('Beweglicher Entwurf geladen. Gelenke in „Gelenke bearbeiten“ korrigieren und Beugungen in „Figur bewegen“ prüfen.','Rigged draft loaded. Adjust joints in Edit joints and inspect bends in Move figure.'):t('Neuer Avatar geladen. Rigging und visuelle Qualitätsprüfung bleiben erforderlich.','New avatar loaded. Rigging and visual quality review are still required.');}else status.textContent=t('Nicht übernommen: abgebrochen oder Projekt inzwischen geändert.','Not applied: cancelled or project changed.');}
-  catch{if(current===sequence)status.textContent=t('Übernahme fehlgeschlagen.','Import failed.');}
+  catch{if(current===sequence&&matches(target))status.textContent=t('Übernahme fehlgeschlagen.','Import failed.');}
   finally{if(current===sequence)pending=false;refresh();}
  };
  const reset=()=>{clear(true);status.textContent='';refresh();};
