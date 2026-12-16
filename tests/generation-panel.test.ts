@@ -305,3 +305,14 @@ test('late rig preparation failure cannot overwrite a changed project status',as
  f.change();rejectRig(new Error('old rig preparation failed'));await new Promise(r=>setTimeout(r,15));
  assert.equal(status.textContent,pendingStatus);
 });
+
+test('late paired generation failure cannot overwrite a changed project status',async t=>{
+ const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;Object.defineProperty(URL,'createObjectURL',{configurable:true,value:()=> 'blob:pair-preview'});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:()=>{}});t.after(()=>{Object.defineProperty(URL,'createObjectURL',{configurable:true,value:originalCreate});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:originalRevoke});});
+ let rejectOld!:(error:Error)=>void;const f=fixture(t,async()=>new Promise((_resolve,reject)=>{rejectOld=reject;}));await f.choose();
+ const first=f.host.querySelector<HTMLSelectElement>('#generation-pair-first')!,second=f.host.querySelector<HTMLSelectElement>('#generation-pair-second')!;await until(()=>first.options.length===2&&second.options.length===2);
+ first.value=JSON.stringify(['form-animal','region-front']);second.value=JSON.stringify(['form-work','region-work']);first.dispatchEvent(new f.w.Event('change') as unknown as Event);second.dispatchEvent(new f.w.Event('change') as unknown as Event);
+ f.button('pair-prepare').click();await until(()=>f.host.querySelectorAll('.generation-form-pair-preview img').length===2);f.button('pair-generate').click();await until(()=>!!rejectOld);
+ const status=f.host.querySelector<HTMLParagraphElement>('#generation-pair-status')!,before=status.textContent;
+ f.change();rejectOld(new Error('old paired job failed'));await new Promise(r=>setTimeout(r,15));
+ assert.equal(status.textContent,before);assert.equal(f.adoptions,0);
+});
