@@ -38,3 +38,41 @@ test('renderable model rejects non-finite tangents and colors',()=>{
  item.geometry.setAttribute('tangent',new THREE.Float32BufferAttribute([1,0,0,1,1,0,0,1,1,0,Number.NaN,1],4));
  assert.throws(()=>validateRenderableModel(item),/form-model-non-finite-tangent/);
 });
+
+function skinnedMesh(){
+ const root=new THREE.Group(),bone=new THREE.Bone();root.add(bone);
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute([0,0,0,0,0,0,0,0,0,0,0,0],4));
+ geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
+ geometry.setIndex([0,1,2]);
+ const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshBasicMaterial());
+ const skeleton=new THREE.Skeleton([bone]);mesh.bind(skeleton);root.add(mesh);
+ return {root,mesh,geometry};
+}
+test('skinned model accepts valid bone bindings and normalized weights',()=>{
+ const {root}=skinnedMesh();
+ assert.deepEqual(validateRenderableModel(root),{meshes:1,triangles:1,vertices:3});
+});
+test('skinned model rejects missing or mismatched skin attributes',()=>{
+ const {root,geometry}=skinnedMesh();geometry.deleteAttribute('skinWeight');
+ assert.throws(()=>validateRenderableModel(root),/form-model-invalid-skin-attributes/);
+});
+test('skinned model rejects out-of-range bone indices and invalid weights',()=>{
+ const a=skinnedMesh();a.geometry.getAttribute('skinIndex').setX(0,2);
+ assert.throws(()=>validateRenderableModel(a.root),/form-model-invalid-skin-index/);
+ const b=skinnedMesh();b.geometry.getAttribute('skinWeight').setX(0,-0.1);
+ assert.throws(()=>validateRenderableModel(b.root),/form-model-invalid-skin-weight/);
+ const c=skinnedMesh();c.geometry.getAttribute('skinWeight').setX(0,0.5);
+ assert.throws(()=>validateRenderableModel(c.root),/form-model-unnormalized-skin-weight/);
+});
+test('skinned model rejects bones outside the model hierarchy and invalid inverse matrices',()=>{
+ const a=skinnedMesh(),external=new THREE.Bone();a.mesh.skeleton.bones[0]=external;
+ assert.throws(()=>validateRenderableModel(a.root),/form-model-skeleton-bone-outside-root/);
+ const b=skinnedMesh();b.mesh.skeleton.boneInverses[0].elements[0]=Number.NaN;
+ assert.throws(()=>validateRenderableModel(b.root),/form-model-invalid-bone-inverse/);
+});
+test('unskinned meshes cannot carry orphan skin attributes',()=>{
+ const item=mesh();item.geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute([0,0,0,0,0,0,0,0,0,0,0,0],4));
+ assert.throws(()=>validateRenderableModel(item),/form-model-skin-attributes-without-skinned-mesh/);
+});

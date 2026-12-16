@@ -1,7 +1,7 @@
 ## [Unreleased]
 
 ### Fixed
-- Die zentrale GLB-Validierung prüft jetzt alle Vertex-Attribute und Morph-Targets auf endliche Werte und passende Vertex-Anzahlen, bevor ein Modell in Viewer oder Paarübernahme gelangt. Regressionen für fehlerhafte Normalen, UVs, Tangenten und Morph-Targets ergänzt. Die Prüfung ist im Einzelimport und in der gemeinsamen Paarübernahme vor der Projektkonstruktion eingebunden; der Image-Reference-Workflow führt den neuen Regressionstest aus. CI ausstehend.
+- Die zentrale GLB-Validierung prüft jetzt alle Vertex-Attribute und Morph-Targets auf endliche Werte und passende Vertex-Anzahlen, bevor ein Modell in Viewer oder Paarübernahme gelangt. Regressionen für fehlerhafte Normalen, UVs, Tangenten und Morph-Targets ergänzt. Die Prüfung ist im Einzelimport und in der gemeinsamen Paarübernahme vor der Projektkonstruktion eingebunden; der Image-Reference-Workflow führt den neuen Regressionstest aus. Der erste Lauf deckte einen TypeScript-Typfehler bei Morph-Attributen auf; behoben. Zusätzlich validiert die Prüfung Skeleton-Hierarchie, Bone-Inversen, Bind-Matrizen sowie Skin-Indizes und normierte Gewichte. Regressionen ergänzt; CI erneut ausstehend.
 
 ### Fixed
 - Paar-Generierungsmanifeste vor dem GLB-Parsing gegen die aktuelle Referenzquelle und den erwarteten Form-/View-/Regions-/Crop-/Maskenplan validiert. Abweichende Quellhashes, Zuordnungen oder Geometrie werden zurückgewiesen. Regressionen ergänzt. Image-Reference-CI #49791637534 vollständig erfolgreich (`79df9f9`, `821e961`, `a0c0ab0`).

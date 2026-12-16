@@ -71,11 +71,32 @@ export function validateRenderableModel(root:THREE.Object3D):{meshes:number;tria
    if(name==='position')continue;
    validateAttribute(attribute as THREE.BufferAttribute|THREE.InterleavedBufferAttribute,name,position.count);
   }
-  for(const [name,targets] of Object.entries(geometry.morphAttributes)){
+  for(const [name,targets] of Object.entries(geometry.morphAttributes) as [string,(THREE.BufferAttribute|THREE.InterleavedBufferAttribute)[]][]){
    for(let targetIndex=0;targetIndex<targets.length;targetIndex++){
     validateAttribute(targets[targetIndex] as THREE.BufferAttribute|THREE.InterleavedBufferAttribute,`morph-${name}-${targetIndex}`,position.count);
    }
   }
+  const skinIndex=geometry.getAttribute('skinIndex'),skinWeight=geometry.getAttribute('skinWeight');
+  if(object instanceof THREE.SkinnedMesh){
+   const bones=new Set<THREE.Bone>();root.traverse(node=>{if(node instanceof THREE.Bone)bones.add(node);});
+   const skeleton=object.skeleton;
+   if(!skinIndex||!skinWeight||skinIndex.itemSize!==4||skinWeight.itemSize!==4)throw new Error('form-model-invalid-skin-attributes');
+   if(skeleton.bones.length===0||skeleton.bones.length>256||skeleton.boneInverses.length!==skeleton.bones.length)throw new Error('form-model-invalid-skeleton');
+   if(skeleton.bones.some(bone=>!bones.has(bone)))throw new Error('form-model-skeleton-bone-outside-root');
+   for(const inverse of skeleton.boneInverses)for(const value of inverse.elements)if(!Number.isFinite(value))throw new Error('form-model-invalid-bone-inverse');
+   for(let i=0;i<position.count;i++){
+    let total=0;
+    for(let component=0;component<4;component++){
+     const boneIndex=skinIndex.getComponent(i,component),weight=skinWeight.getComponent(i,component);
+     if(!Number.isInteger(boneIndex)||boneIndex<0||boneIndex>=skeleton.bones.length)throw new Error('form-model-invalid-skin-index');
+     if(!Number.isFinite(weight)||weight<0)throw new Error('form-model-invalid-skin-weight');
+     total+=weight;
+    }
+    if(!Number.isFinite(total)||total<=0||Math.abs(total-1)>1e-3)throw new Error('form-model-unnormalized-skin-weight');
+   }
+   for(const value of object.bindMatrix.elements)if(!Number.isFinite(value))throw new Error('form-model-invalid-bind-matrix');
+   for(const value of object.bindMatrixInverse.elements)if(!Number.isFinite(value))throw new Error('form-model-invalid-bind-matrix-inverse');
+  }else if(skinIndex||skinWeight)throw new Error('form-model-skin-attributes-without-skinned-mesh');
   const index=geometry.getIndex(),elementCount=index?.count??position.count;
   if(elementCount<3||elementCount%3!==0)throw new Error('form-model-invalid-triangle-count');
   if(index)for(let i=0;i<index.count;i++)if(!Number.isInteger(index.getX(i))||index.getX(i)<0||index.getX(i)>=position.count)throw new Error('form-model-invalid-triangle-index');
