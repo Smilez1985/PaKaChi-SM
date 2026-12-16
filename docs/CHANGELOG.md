@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Added
+- Die GLB-Vorprüfung validiert zusätzlich Animation-Clips und Tracks: erlaubte Transform-/Morph-Properties, auflösbare Zielknoten, passende Wertdimensionen, endliche Keyframe-Werte sowie streng steigende Zeitstempel innerhalb der Clipdauer. glTF-CUBICSPLINE-Tracks mit dreifacher Wertdatenmenge werden unterstützt. Einzelimport und Tier-/Arbeitsform-Paarübernahme nutzen dieselbe Prüfung; Regressionen ergänzt. CI für den aktuellen Stand ausstehend.
+
 ### Fixed
 - Die zentrale GLB-Validierung prüft jetzt alle Vertex-Attribute und Morph-Targets auf endliche Werte und passende Vertex-Anzahlen, bevor ein Modell in Viewer oder Paarübernahme gelangt. Regressionen für fehlerhafte Normalen, UVs, Tangenten und Morph-Targets ergänzt. Die Prüfung ist im Einzelimport und in der gemeinsamen Paarübernahme vor der Projektkonstruktion eingebunden; der Image-Reference-Workflow führt den neuen Regressionstest aus. Der erste Lauf deckte einen TypeScript-Typfehler bei Morph-Attributen auf; behoben. Zusätzlich validiert die Prüfung Skeleton-Hierarchie, Bone-Inversen, Bind-Matrizen sowie Skin-Indizes und normierte Gewichte. Regressionen ergänzt; CI erneut ausstehend.
 
