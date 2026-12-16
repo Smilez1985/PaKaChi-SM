@@ -52,6 +52,27 @@ export async function parseModel(buffer: ArrayBuffer): Promise<GLTF> {
   return gltf;
 }
 
+/** Reject malformed generated geometry before it can enter a project. */
+export function validateRenderableModel(root:THREE.Object3D):{meshes:number;triangles:number;vertices:number}{
+ let meshes=0,triangles=0,vertices=0;
+ root.traverse(object=>{
+  if(!(object instanceof THREE.Mesh))return;
+  meshes++;
+  const position=object.geometry.getAttribute('position');
+  if(!position||position.itemSize<3||position.count<3)throw new Error('form-model-invalid-position-attribute');
+  for(let i=0;i<position.count;i++){
+   if(!Number.isFinite(position.getX(i))||!Number.isFinite(position.getY(i))||!Number.isFinite(position.getZ(i)))throw new Error('form-model-non-finite-vertex');
+  }
+  const index=object.geometry.getIndex(),elementCount=index?.count??position.count;
+  if(elementCount<3||elementCount%3!==0)throw new Error('form-model-invalid-triangle-count');
+  if(index)for(let i=0;i<index.count;i++)if(!Number.isInteger(index.getX(i))||index.getX(i)<0||index.getX(i)>=position.count)throw new Error('form-model-invalid-triangle-index');
+  triangles+=elementCount/3;vertices+=position.count;
+ });
+ if(meshes===0||triangles===0)throw new Error('form-model-has-no-visible-mesh');
+ modelBounds(root);
+ return {meshes,triangles,vertices};
+}
+
 export function modelBounds(root:THREE.Object3D):THREE.Box3 {
   root.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
   if(!Number.isFinite(size.length())||size.length()===0)throw new Error('Das Modell enthält keine sichtbare Geometrie.');
