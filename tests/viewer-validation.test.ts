@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {validateRenderableModel} from '../src/viewer.ts';
+import {validateRenderableModel,validateRenderableAnimations} from '../src/viewer.ts';
 
 function mesh(){
  const geometry=new THREE.BufferGeometry();
@@ -83,9 +83,8 @@ function animationRoot(){
 test('animation validation accepts valid transform tracks and glTF cubic-spline payloads',()=>{
  const {root}=animationRoot();
  const linear=new THREE.VectorKeyframeTrack('RootBone.position',[0,1],[0,0,0,1,0,0]);
- const cubic=new THREE.VectorKeyframeTrack('RootBone.scale',[0,1],[0,0,0,1,1,1,1,1,1,2,2,2,2,2,2,0,0,0,3,3,3]);
+ const cubic=new THREE.VectorKeyframeTrack('RootBone.scale',[0,1],[0,0,0,1,1,1,1,1,1,2,2,2,2,2,2,0,0,0]);
  // CUBICSPLINE stores three value vectors per timestamp.
- cubic.values=new Float32Array(18);
  assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('valid',1,[linear,cubic])]),{clips:1,tracks:2,keyframes:4});
 });
 test('animation validation rejects invalid durations, empty clips and missing targets',()=>{
