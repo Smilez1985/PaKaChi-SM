@@ -12,6 +12,7 @@ import type {ProjectRevision} from './ai-jobs.ts';
 import {verifyImageReferenceSourceAsset} from './image-reference.ts';
 import {verifyStudioDeformationSnapshots} from './studio-deformation-review.ts';
 import type {ImageReferenceDocument} from './image-reference.ts';
+import {validateImageReferenceFormPairManifests} from './image-reference-crop.ts';
 import type {ImageReferenceGenerationManifest} from './image-reference-crop.ts';
 import type {Cluster2DSemanticCatalog} from './cluster-2d-classifier.ts';
 import {mountAssistantPanel} from './assistant-panel.ts';
@@ -431,6 +432,7 @@ async function boot(): Promise<void> {
     },
     adoptPair:async(bytes,expected,valid,reference,manifests,forms,semanticCatalog)=>{
       if(busy||!editor)return false;
+      validateImageReferenceFormPairManifests(reference,manifests,forms);
       const guard=()=>{const now=generationTarget();return valid()&&studio&&!editor?.interactionActive&&now.session===expected.session&&now.revision===expected.revision;};
       let animal:Awaited<ReturnType<typeof parseModel>>|undefined,humanoid:Awaited<ReturnType<typeof parseModel>>|undefined;
       try{
