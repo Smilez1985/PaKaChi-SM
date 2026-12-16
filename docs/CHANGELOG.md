@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Rigging-Fehler im Generation-Panel an die Projektrevision gebunden: verspätete Fehler beim Erstellen eines Skelettentwurfs überschreiben nach einem Projektwechsel nicht mehr den aktuellen Status. Regression ergänzt; Image-Reference-CI #49780431265 vollständig erfolgreich (`1e37f4a`, `cbd34a5`).
 - Generierungsergebnisse im Generation-Panel an die Projektrevision gebunden: Nach dem Lesen der Bilddatei und nach Abschluss des Provider-Auftrags wird `matches(target)` geprüft; verspätete Status- und Fehlerereignisse einer veralteten Projektsitzung verändern die aktuelle UI nicht. Regression für verzögerten Provider-Fehler nach Projektwechsel ergänzt. Image-Reference-CI #49758925191 vollständig erfolgreich (`04a7e77`, `c996a3f`).
 - Einzelmodell-Übernahme: Ein verspäteter Importfehler aktualisiert den Status nach einem Projektwechsel nicht mehr. Fehlerpfad ist an lokale Sequenz und Projektrevision gebunden; Regression für verzögert fehlschlagenden Import ergänzt. Image-Reference-CI #49755348594 vollständig erfolgreich (`462f61c`, `964dba8`).
 - Einzelmodell-Vorschau im Generation-Panel an die Projektrevision gebunden: Nach dem asynchronen Preview-Aufbau wird `matches(target)` erneut geprüft; eine veraltete Vorschau wird bereinigt und verborgen, die Übernahme bleibt gesperrt. Regression für einen Projektwechsel während verzögerter Vorschauerzeugung ergänzt. Image-Reference-CI #49741289580 vollständig erfolgreich. Commits `026106b`, `e01d6c1`, `61c1014`.
