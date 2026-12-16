@@ -52,6 +52,48 @@ export async function parseModel(buffer: ArrayBuffer): Promise<GLTF> {
   return gltf;
 }
 
+/** Reject malformed animation clips and tracks before they can enter a project. */
+export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.AnimationClip[]):{clips:number;tracks:number;keyframes:number}{
+ let tracks=0,keyframes=0;
+ for(let clipIndex=0;clipIndex<clips.length;clipIndex++){
+  const clip=clips[clipIndex];
+  if(!clip||!Number.isFinite(clip.duration)||clip.duration<0)throw new Error(`form-model-invalid-animation-duration-${clipIndex}`);
+  if(!Array.isArray(clip.tracks)||clip.tracks.length===0)throw new Error(`form-model-empty-animation-${clipIndex}`);
+  for(let trackIndex=0;trackIndex<clip.tracks.length;trackIndex++){
+   const track=clip.tracks[trackIndex],label=`${clipIndex}-${trackIndex}`;
+   if(typeof track.name!=='string'||!track.name.trim())throw new Error(`form-model-invalid-animation-track-name-${label}`);
+   let binding:ReturnType<typeof THREE.PropertyBinding.parseTrackName>;
+   try{binding=THREE.PropertyBinding.parseTrackName(track.name);}catch{throw new Error(`form-model-invalid-animation-track-binding-${label}`);}
+   const node=THREE.PropertyBinding.findNode(root,binding.nodeName);
+   if(!node)throw new Error(`form-model-animation-target-missing-${label}`);
+   const property=binding.propertyName;
+   if(property!=='position'&&property!=='quaternion'&&property!=='scale'&&property!=='morphTargetInfluences')throw new Error(`form-model-animation-property-unsupported-${label}`);
+   const valueSize=track.getValueSize();
+   const expectedSize=property==='quaternion'?4:property==='morphTargetInfluences'?1:3;
+   if(valueSize!==expectedSize)throw new Error(`form-model-animation-value-size-${label}`);
+   if(property==='morphTargetInfluences'){
+    if(!(node instanceof THREE.Mesh)||!node.morphTargetInfluences)throw new Error(`form-model-animation-morph-target-missing-${label}`);
+    const target=binding.propertyIndex;
+    if(target!==undefined&&target!==null&&node.morphTargetDictionary&&!(String(target) in node.morphTargetDictionary))throw new Error(`form-model-animation-morph-name-missing-${label}`);
+   }else if(binding.propertyIndex!==undefined&&binding.propertyIndex!==null)throw new Error(`form-model-animation-property-index-invalid-${label}`);
+   const times=track.times,values=track.values;
+   if(times.length===0||values.length===0||values.length%(times.length*valueSize)!==0)throw new Error(`form-model-animation-keyframe-shape-${label}`);
+   const valueMultiplier=values.length/(times.length*valueSize);
+   // glTF CUBICSPLINE stores in-tangent, value and out-tangent for each key.
+   if(valueMultiplier!==1&&valueMultiplier!==3)throw new Error(`form-model-animation-keyframe-shape-${label}`);
+   let previous=-Infinity;
+   for(let i=0;i<times.length;i++){
+    const time=times[i];
+    if(!Number.isFinite(time)||time<0||time<=previous||time>clip.duration+1e-5)throw new Error(`form-model-animation-invalid-time-${label}`);
+    previous=time;
+   }
+   for(let i=0;i<values.length;i++)if(!Number.isFinite(values[i]))throw new Error(`form-model-animation-non-finite-value-${label}`);
+   tracks++;keyframes+=times.length;
+  }
+ }
+ return {clips:clips.length,tracks,keyframes};
+}
+
 /** Reject malformed generated geometry before it can enter a project. */
 export function validateRenderableModel(root:THREE.Object3D):{meshes:number;triangles:number;vertices:number}{
  let meshes=0,triangles=0,vertices=0;
