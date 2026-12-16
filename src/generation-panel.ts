@@ -117,9 +117,9 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
    const semanticCatalog=bridge.semanticCatalog?.();
    const forms=preparedPair.plan.forms.map(item=>({formId:item.form.id,label:item.form.label})) as [{formId:string;label:string},{formId:string;label:string}];
    const accepted=await bridge.adoptPair(outputs,target,isCurrent,reference,[preparedPair.manifests[0]!,preparedPair.manifests[1]!],forms,semanticCatalog);
+   if(accepted&&!disposed&&pairAdoptionEpoch===adoptionEpoch&&referenceEditor===editor&&source===selectedSource){pending=false;clearPairPreview();pairStatus.textContent=t('Beide Formen wurden gemeinsam übernommen und als Paar gespeichert.','Both forms were adopted together and saved as a pair.');refresh();return;}
    if(!isCurrent())return;
-   if(accepted){pending=false;clearPairPreview();pairStatus.textContent=t('Beide Formen wurden gemeinsam übernommen und als Paar gespeichert.','Both forms were adopted together and saved as a pair.');}
-   else pairStatus.textContent=t('Paar nicht übernommen. Das bisherige Projekt bleibt erhalten.','Pair not adopted. The existing project remains unchanged.');
+   pairStatus.textContent=t('Paar nicht übernommen. Das bisherige Projekt bleibt erhalten.','Pair not adopted. The existing project remains unchanged.');
   }catch{if(isCurrent())pairStatus.textContent=t('Paarübernahme fehlgeschlagen. Beide Modelle bleiben als Entwürfe erhalten.','Pair adoption failed. Both models remain available as drafts.');}
   finally{if(!disposed&&pairAdoptionEpoch===adoptionEpoch){pending=false;pairAdopt.disabled=false;refresh();}}
  };
