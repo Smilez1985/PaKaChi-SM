@@ -31,7 +31,7 @@ import { mountAgentPanel } from './agent-panel.ts';
 import { availableMoves, importedAvatar, parseCatalog, catalogChoices } from './catalog.ts';
 import type { Avatar, Move } from './catalog.ts';
 import { Playback } from './playback.ts';
-import { disposeModel, parseModel, modelBounds, Viewer } from './viewer.ts';
+import { disposeModel, parseModel, modelBounds, validateRenderableModel, Viewer } from './viewer.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <aside class="rail">
@@ -352,9 +352,8 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     if (token !== request||!valid()) { return false; }
     const next: Avatar = project ? {...project.avatar,id:restore.identity?.id??avatar?.id??'local-import',model:restore.identity?.model??avatar?.model??'',rigVersion:restore.identity?.rigVersion??avatar?.rigVersion??'studio-1'} : file ? importedAvatar(file.name, gltf.animations.map(c => c.name)) : avatar!;
     const moves = availableMoves(next, gltf.animations.map(c => c.name));
-    // Validate visible geometry before replacing a working avatar.
-    const hasMesh = gltf.scene.getObjectsByProperty('isMesh', true).length > 0;
-    if (!hasMesh) { throw new Error('Das Modell enthält keine sichtbare Geometrie.'); }
+    // Validate all vertex and morph data before replacing a working avatar.
+    validateRenderableModel(gltf.scene);
     // Check studio/model compatibility before replacing the current avatar.
     let bones=0, meshes=0;gltf.scene.traverse(n=>{if(n.type==='Bone')bones++;if('isMesh' in n)meshes++;});
     if(bones>256 || project && (project.studio.boneRest.length!==bones+(project.studio.boneInsertions?.length??0) || project.studio.points.some(p=>p.mesh!==undefined && p.mesh>=meshes))) {throw new Error('Studio-Daten passen nicht zum Modell oder das Modell hat mehr als 256 Gelenke.');}
@@ -439,10 +438,9 @@ async function boot(): Promise<void> {
         animal=await parseModel(bytes[0].slice().buffer);
         humanoid=await parseModel(bytes[1].slice().buffer);
         if(!guard())return false;
-        for(const model of [animal,humanoid]){
-          if(!model.scene.getObjectsByProperty('isMesh',true).length)throw new Error('form-model-has-no-visible-mesh');
-          modelBounds(model.scene);
-        }
+        // Both forms must pass the same full geometry preflight before project construction.
+        validateRenderableModel(animal.scene);
+        validateRenderableModel(humanoid.scene);
         const avatarId=manifests[0].selection.avatar.id;
         if(manifests[1].selection.avatar.id!==avatarId||manifests[0].selection.form.id!==forms[0].formId||manifests[1].selection.form.id!==forms[1].formId)throw new Error('form-pair-provenance-mismatch');
         const current=editor.exportProject();
