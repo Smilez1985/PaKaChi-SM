@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AnimationMixer, SkinnedMesh } from 'three';
-import { parseModel, disposeModel } from '../src/viewer.ts';
+import { AnimationMixer, BufferGeometry, Float32BufferAttribute, Mesh, SkinnedMesh } from 'three';
+import { parseModel, disposeModel, validateRenderableModel } from '../src/viewer.ts';
 
 // Node's fetch works with embedded glTF buffers; only this browser progress event is missing.
 if (typeof globalThis.ProgressEvent === 'undefined') {
@@ -24,4 +24,15 @@ test('bundled glTF files load through the production loader and animate real bon
     assert.ok(head.quaternion.angleTo(before) > .1);
     mixer.stopAllAction(); mixer.uncacheRoot(gltf.scene); disposeModel(gltf.scene);
   }
+});
+
+test('generated form model validation rejects malformed mesh geometry',()=>{
+ const valid=new BufferGeometry();valid.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ const mesh=new Mesh(valid);assert.deepEqual(validateRenderableModel(mesh),{meshes:1,triangles:1,vertices:3});
+ const noTriangles=new BufferGeometry();noTriangles.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0],3));
+ assert.throws(()=>validateRenderableModel(new Mesh(noTriangles)),/form-model-invalid-triangle-count/);
+ const nonFinite=new BufferGeometry();nonFinite.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,NaN,0],3));
+ assert.throws(()=>validateRenderableModel(new Mesh(nonFinite)),/form-model-non-finite-vertex/);
+ const invalidIndex=new BufferGeometry();invalidIndex.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));invalidIndex.setIndex([0,1,9]);
+ assert.throws(()=>validateRenderableModel(new Mesh(invalidIndex)),/form-model-invalid-triangle-index/);
 });
