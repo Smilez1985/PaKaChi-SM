@@ -158,7 +158,7 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
    pairOutputs=[outputs[0]!,outputs[1]!];pairAdopt.hidden=false;pairStatus.textContent=t('Beide Formmodelle sind geprüft und können gemeinsam als ein Avatar-Projekt übernommen werden.','Both form models are validated and can be adopted together as one avatar project.');
   }catch{
    if(pairController===controller){pairModelCleanups.forEach(cleanup=>cleanup());pairModelCleanups=[];pairModelPreview.replaceChildren();
-    pairStatus.textContent=t('Paar-Generierung fehlgeschlagen oder Projekt geändert. Kein Teilresultat wurde übernommen; beide Aufträge bei Bedarf neu starten.','Pair generation failed or the project changed. No partial result was imported; restart both jobs if needed.');}
+    if(matches(target))pairStatus.textContent=t('Paar-Generierung fehlgeschlagen oder Projekt geändert. Kein Teilresultat wurde übernommen; beide Aufträge bei Bedarf neu starten.','Pair generation failed or the project changed. No partial result was imported; restart both jobs if needed.');}
   }finally{
    if(pairController===controller){pairController=undefined;pairJobs=[];pending=false;cancel.disabled=true;refresh();}
   }
