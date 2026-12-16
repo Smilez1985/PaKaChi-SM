@@ -252,7 +252,7 @@ test('successful paired adoption may replace the project revision and still fini
  f.button('pair-generate').click();await until(()=>!f.button('pair-adopt').hidden);
  f.advanceRevisionOnPairAdoption();f.button('pair-adopt').click();await until(()=>f.adoptions===1);
  await until(()=>f.host.querySelector('#generation-pair-status')!.textContent!.includes('gemeinsam übernommen'));
- assert.equal(f.button('pair-adopt').hidden,true);assert.equal(f.button('pair-prepare').disabled,false);
+ assert.equal(f.button('pair-adopt').hidden,true);assert.equal(f.button('pair-adopt').disabled,true);assert.equal(f.button('pair-prepare').disabled,false);
 });
 
 test('late failed paired-choice loading cannot hide replacement image choices',async t=>{
