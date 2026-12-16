@@ -45,6 +45,17 @@ test('image selection does not send; generated preview requires explicit accepta
  const f=fixture(t);await f.choose();assert.equal(f.calls,0);f.button('start').click();await until(()=>!f.button('apply').hidden);
  assert.equal(f.calls,1);assert.equal(f.previewCalls,1);assert.equal(f.adoptions,0);f.button('apply').click();await until(()=>f.adoptions===1&&f.cleanups===1);assert.ok(f.button('apply').hidden);
 });
+test('late single-model adoption stops when the project revision changes',async t=>{
+ const f=fixture(t);let release!:()=>void;
+ f.delayImport(()=>new Promise<void>(resolve=>{release=resolve;}));
+ await f.choose();f.button('start').click();await until(()=>!f.button('apply').hidden);
+ f.button('apply').click();await until(()=>!!release);
+ f.change();release();await new Promise(r=>setTimeout(r,15));
+ assert.equal(f.adoptions,0);
+ assert.equal(f.host.querySelector('[role="status"]')?.textContent?.includes('Nicht übernommen'),false);
+});
+
+
 test('generated model adoption carries the shared character semantic catalog',async t=>{
  const f=fixture(t);await f.choose();f.button('start').click();await until(()=>!f.button('apply').hidden);f.button('apply').click();await until(()=>f.adoptions===1);assert.deepEqual(f.adoptedSemanticCatalog,semanticCatalog);
 });
