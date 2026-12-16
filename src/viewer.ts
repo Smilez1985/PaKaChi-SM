@@ -68,9 +68,10 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    if(!node)throw new Error(`form-model-animation-target-missing-${label}`);
    const property=binding.propertyName;
    if(property!=='position'&&property!=='quaternion'&&property!=='scale'&&property!=='morphTargetInfluences')throw new Error(`form-model-animation-property-unsupported-${label}`);
-   const valueSize=track.getValueSize();
+   const storedValueSize=track.getValueSize();
    const expectedSize=property==='quaternion'?4:property==='morphTargetInfluences'?1:3;
-   if(valueSize!==expectedSize)throw new Error(`form-model-animation-value-size-${label}`);
+   if(storedValueSize!==expectedSize&&storedValueSize!==expectedSize*3)throw new Error(`form-model-animation-value-size-${label}`);
+   const valueSize=expectedSize;
    if(property==='morphTargetInfluences'){
     if(!(node instanceof THREE.Mesh)||!node.morphTargetInfluences)throw new Error(`form-model-animation-morph-target-missing-${label}`);
     const target=binding.propertyIndex;
