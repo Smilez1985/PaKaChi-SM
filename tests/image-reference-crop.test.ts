@@ -79,8 +79,8 @@ test('paired generation manifests must match the exact reference source, regions
  assert.doesNotThrow(()=>validateImageReferenceFormPairManifests(document,manifests,forms));
  const wrongSource=structuredClone(manifests);wrongSource[1].source.sha256='d'.repeat(64);
  assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongSource,forms),/form-pair-manifest-source-or-avatar-mismatch/);
- const wrongRegion=structuredClone(manifests);wrongRegion[0].selection.regionId='work-region';
- assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongRegion,forms),/form-pair-manifest-provenance-mismatch/);
+ const wrongRegion=structuredClone(manifests);wrongRegion[0].selection.regionId='unassigned-region';
+ assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongRegion,forms),/form-region-view-assignment/);
  const wrongForm=structuredClone(manifests);wrongForm[1].selection.form.label='Tierform';
  assert.throws(()=>validateImageReferenceFormPairManifests(document,wrongForm,forms),/form-pair-manifest-provenance-mismatch/);
  const wrongCrop=structuredClone(manifests);wrongCrop[0].selection.crop.x++;
