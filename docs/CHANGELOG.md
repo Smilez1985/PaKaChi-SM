@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Security
+- Vite von 8.3.4 auf den gepatchten Stand 8.3.7 aktualisiert; Rolldown und alle optionalen Plattform-Bindings auf 1.2.18 synchronisiert. Damit wird GHSA-p4f5-76q4-ffq7 (kritische RCE bei netzwerkexponiertem Dev-Server) adressiert. Lockfile-Integrities und Auflösungen aktualisiert; Audit-/CI-Nachprüfung läuft.
+
 ### Added
 - Die GLB-Vorprüfung validiert zusätzlich Animation-Clips und Tracks: erlaubte Transform-/Morph-Properties, auflösbare Zielknoten, passende Wertdimensionen, endliche Keyframe-Werte sowie streng steigende Zeitstempel innerhalb der Clipdauer. glTF-CUBICSPLINE-Tracks mit dreifacher Wertdatenmenge werden unterstützt. Einzelimport und Tier-/Arbeitsform-Paarübernahme nutzen dieselbe Prüfung; Regressionen ergänzt. CI für den aktuellen Stand ausstehend.
 
