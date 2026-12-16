@@ -50,7 +50,7 @@ test('late single-model preview is discarded after the project revision changes'
  f.delayPreview(()=>new Promise<void>(resolve=>{release=resolve;}));
  await f.choose();f.button('start').click();await until(()=>f.previewCalls===1);
  f.change();release();await new Promise(r=>setTimeout(r,15));
- assert.equal(f.host.querySelector('#generation-preview')?.hasAttribute('hidden'),true);
+ assert.equal(f.host.querySelector('.generation-panel > .generation-preview')?.hasAttribute('hidden'),true);
  assert.equal(f.button('apply').hasAttribute('hidden'),true);
  assert.equal(f.adoptions,0);
  assert.ok(f.host.textContent?.includes('Veraltete Vorschau verworfen'));
