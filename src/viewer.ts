@@ -55,15 +55,28 @@ export async function parseModel(buffer: ArrayBuffer): Promise<GLTF> {
 /** Reject malformed generated geometry before it can enter a project. */
 export function validateRenderableModel(root:THREE.Object3D):{meshes:number;triangles:number;vertices:number}{
  let meshes=0,triangles=0,vertices=0;
+ const validateAttribute=(attribute:THREE.BufferAttribute|THREE.InterleavedBufferAttribute,label:string,expectedCount:number)=>{
+  if(attribute.count!==expectedCount||attribute.itemSize<1||attribute.itemSize>4)throw new Error(`form-model-invalid-${label}-attribute`);
+  for(let i=0;i<attribute.count;i++)for(let component=0;component<attribute.itemSize;component++){
+   if(!Number.isFinite(attribute.getComponent(i,component)))throw new Error(`form-model-non-finite-${label}`);
+  }
+ };
  root.traverse(object=>{
   if(!(object instanceof THREE.Mesh))return;
   meshes++;
-  const position=object.geometry.getAttribute('position');
+  const geometry=object.geometry,position=geometry.getAttribute('position');
   if(!position||position.itemSize<3||position.count<3)throw new Error('form-model-invalid-position-attribute');
-  for(let i=0;i<position.count;i++){
-   if(!Number.isFinite(position.getX(i))||!Number.isFinite(position.getY(i))||!Number.isFinite(position.getZ(i)))throw new Error('form-model-non-finite-vertex');
+  validateAttribute(position,'position',position.count);
+  for(const [name,attribute] of Object.entries(geometry.attributes)){
+   if(name==='position')continue;
+   validateAttribute(attribute as THREE.BufferAttribute|THREE.InterleavedBufferAttribute,name,position.count);
   }
-  const index=object.geometry.getIndex(),elementCount=index?.count??position.count;
+  for(const [name,targets] of Object.entries(geometry.morphAttributes)){
+   for(let targetIndex=0;targetIndex<targets.length;targetIndex++){
+    validateAttribute(targets[targetIndex] as THREE.BufferAttribute|THREE.InterleavedBufferAttribute,`morph-${name}-${targetIndex}`,position.count);
+   }
+  }
+  const index=geometry.getIndex(),elementCount=index?.count??position.count;
   if(elementCount<3||elementCount%3!==0)throw new Error('form-model-invalid-triangle-count');
   if(index)for(let i=0;i<index.count;i++)if(!Number.isInteger(index.getX(i))||index.getX(i)<0||index.getX(i)>=position.count)throw new Error('form-model-invalid-triangle-index');
   triangles+=elementCount/3;vertices+=position.count;

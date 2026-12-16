@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Die zentrale GLB-Validierung prüft jetzt alle Vertex-Attribute und Morph-Targets auf endliche Werte und passende Vertex-Anzahlen, bevor ein Modell in Viewer oder Paarübernahme gelangt. Regressionen für fehlerhafte Normalen, UVs, Tangenten und Morph-Targets ergänzt. CI ausstehend.
+
+### Fixed
 - Paar-Generierungsmanifeste vor dem GLB-Parsing gegen die aktuelle Referenzquelle und den erwarteten Form-/View-/Regions-/Crop-/Maskenplan validiert. Abweichende Quellhashes, Zuordnungen oder Geometrie werden zurückgewiesen. Regressionen ergänzt. Image-Reference-CI #49791637534 vollständig erfolgreich (`79df9f9`, `821e961`, `a0c0ab0`).
 - Erfolgreiche gemeinsame Übernahme beider Formen: Die vom erfolgreichen `adoptPair()` selbst ausgelöste Projektrevision wird nicht mehr fälschlich als veralteter Vorgang behandelt. Vorschau und `pending` werden abgeschlossen, Bedienelemente freigegeben; Epoch-/Editor-/Quellprüfungen verhindern weiterhin, dass abgelöste Vorgänge neuere UI-Zustände verändern. Regression ergänzt. Image-Reference-CI #49785091337 vollständig erfolgreich (`c18531e`, `081ad9e`).
 - Paar-Generierung im Generation-Panel an die Projektrevision gebunden: Ein verspäteter Provider-Fehler nach Projektwechsel überschreibt den aktuellen Status nicht mehr; Ressourcen des aktiven Controllers werden weiterhin bereinigt. Regression ergänzt. Image-Reference-CI #49783759669 vollständig erfolgreich (Dependency-Audit, Bildreferenz-/Landmark-/Crop-/Silhouetten-/Generation-/HTTP-/Persistenztests, Browser-Transparenzmasken und TypeScript). Commits `3530ba6`, `3a8d51c`, `eaae6ed`.
