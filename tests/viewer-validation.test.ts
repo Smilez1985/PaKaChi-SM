@@ -167,3 +167,19 @@ test('animation validation rejects duplicate bindings to the same animated prope
  const indexed=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[0]',[0,1],[0,1]);
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('duplicate-morph',1,[named,indexed])]),/form-model-animation-duplicate-binding/);
 });
+
+test('animation validation accepts full-array glTF morph tracks and rejects overlapping indexed tracks',()=>{
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ geometry.morphAttributes.position=[
+  new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3),
+  new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3)
+ ];
+ const face=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial());face.name='Face';
+ face.morphTargetDictionary={Smile:0,Frown:1};face.morphTargetInfluences=[0,0];
+ const root=new THREE.Group();root.add(face);
+ const fullArray=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences',[0,1],[0,0,1,1]);
+ assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('full-morph-array',1,[fullArray])]),{clips:1,tracks:1,keyframes:2});
+ const indexed=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Smile]',[0,1],[0,1]);
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('overlap',1,[fullArray,indexed])]),/form-model-animation-duplicate-binding/);
+});
