@@ -60,6 +60,7 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
   if(!clip||!Number.isFinite(clip.duration)||clip.duration<0)throw new Error(`form-model-invalid-animation-duration-${clipIndex}`);
   if(!Array.isArray(clip.tracks)||clip.tracks.length===0)throw new Error(`form-model-empty-animation-${clipIndex}`);
   const boundProperties=new Set<string>();
+  const boundMorphTargets=new Map<string,Set<number>|null>();
   for(let trackIndex=0;trackIndex<clip.tracks.length;trackIndex++){
    const track=clip.tracks[trackIndex],label=`${clipIndex}-${trackIndex}`;
    if(typeof track.name!=='string'||!track.name.trim())throw new Error(`form-model-invalid-animation-track-name-${label}`);
@@ -69,12 +70,8 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    if(!node)throw new Error(`form-model-animation-target-missing-${label}`);
    const property=binding.propertyName;
    if(property!=='position'&&property!=='quaternion'&&property!=='scale'&&property!=='morphTargetInfluences')throw new Error(`form-model-animation-property-unsupported-${label}`);
-   const storedValueSize=track.getValueSize();
-   const expectedSize=property==='quaternion'?4:property==='morphTargetInfluences'?1:3;
-   const isCubicSpline=(track as unknown as {createInterpolant?:{isInterpolantFactoryMethodGLTFCubicSpline?:boolean}}).createInterpolant?.isInterpolantFactoryMethodGLTFCubicSpline===true;
-   if(storedValueSize!==expectedSize*(isCubicSpline?3:1))throw new Error(`form-model-animation-value-size-${label}`);
-   const valueSize=expectedSize;
-   let propertyTarget:string|number|null=null;
+   let propertyTarget:number|null=null;
+   let expectedSize=property==='quaternion'?4:3;
    if(property==='morphTargetInfluences'){
     if(!(node instanceof THREE.Mesh)||!node.morphTargetInfluences)throw new Error(`form-model-animation-morph-target-missing-${label}`);
     const target=binding.propertyIndex;
@@ -83,11 +80,22 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
      const targetIndex=typeof target==='number'?target:dictionary&&String(target) in dictionary?dictionary[String(target)]:/^\d+$/.test(String(target))?Number(target):-1;
      if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=node.morphTargetInfluences.length)throw new Error(`form-model-animation-morph-name-missing-${label}`);
      propertyTarget=targetIndex;
-    }
-   }else if(binding.propertyIndex!==undefined&&binding.propertyIndex!==null)throw new Error(`form-model-animation-property-index-invalid-${label}`);
-   const bindingKey=JSON.stringify([node.uuid,property,propertyTarget]);
-   if(boundProperties.has(bindingKey))throw new Error(`form-model-animation-duplicate-binding-${label}`);
-   boundProperties.add(bindingKey);
+     expectedSize=1;
+    }else expectedSize=node.morphTargetInfluences.length;
+    const previous=boundMorphTargets.get(node.uuid);
+    if(previous===null||propertyTarget===null&&previous!==undefined||propertyTarget!==null&&previous?.has(propertyTarget))throw new Error(`form-model-animation-duplicate-binding-${label}`);
+    if(propertyTarget===null)boundMorphTargets.set(node.uuid,null);
+    else{const targets=previous??new Set<number>();targets.add(propertyTarget);boundMorphTargets.set(node.uuid,targets);}
+   }else{
+    if(binding.propertyIndex!==undefined&&binding.propertyIndex!==null)throw new Error(`form-model-animation-property-index-invalid-${label}`);
+    const bindingKey=JSON.stringify([node.uuid,property]);
+    if(boundProperties.has(bindingKey))throw new Error(`form-model-animation-duplicate-binding-${label}`);
+    boundProperties.add(bindingKey);
+   }
+   const storedValueSize=track.getValueSize();
+   const isCubicSpline=(track as unknown as {createInterpolant?:{isInterpolantFactoryMethodGLTFCubicSpline?:boolean}}).createInterpolant?.isInterpolantFactoryMethodGLTFCubicSpline===true;
+   if(storedValueSize!==expectedSize*(isCubicSpline?3:1))throw new Error(`form-model-animation-value-size-${label}`);
+   const valueSize=expectedSize;
    const times=track.times,values=track.values;
    if(times.length===0||values.length===0||values.length%(times.length*valueSize)!==0)throw new Error(`form-model-animation-keyframe-shape-${label}`);
    const valueMultiplier=values.length/(times.length*valueSize);
