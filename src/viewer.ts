@@ -77,7 +77,7 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
     const target=binding.propertyIndex;
     if(target!==undefined&&target!==null){
      const dictionary=node.morphTargetDictionary;
-     const targetIndex=typeof target==='number'?target:dictionary&&String(target) in dictionary?dictionary[String(target)]:/^\\d+$/.test(String(target))?Number(target):-1;
+     const targetIndex=typeof target==='number'?target:dictionary&&String(target) in dictionary?dictionary[String(target)]:/^\d+$/.test(String(target))?Number(target):-1;
      if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=node.morphTargetInfluences.length)throw new Error(`form-model-animation-morph-name-missing-${label}`);
     }
    }else if(binding.propertyIndex!==undefined&&binding.propertyIndex!==null)throw new Error(`form-model-animation-property-index-invalid-${label}`);
