@@ -70,7 +70,8 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    if(property!=='position'&&property!=='quaternion'&&property!=='scale'&&property!=='morphTargetInfluences')throw new Error(`form-model-animation-property-unsupported-${label}`);
    const storedValueSize=track.getValueSize();
    const expectedSize=property==='quaternion'?4:property==='morphTargetInfluences'?1:3;
-   if(storedValueSize!==expectedSize&&storedValueSize!==expectedSize*3)throw new Error(`form-model-animation-value-size-${label}`);
+   const isCubicSpline=(track.createInterpolant as typeof track.createInterpolant & {isInterpolantFactoryMethodGLTFCubicSpline?:boolean}).isInterpolantFactoryMethodGLTFCubicSpline===true;
+   if(storedValueSize!==expectedSize*(isCubicSpline?3:1))throw new Error(`form-model-animation-value-size-${label}`);
    const valueSize=expectedSize;
    if(property==='morphTargetInfluences'){
     if(!(node instanceof THREE.Mesh)||!node.morphTargetInfluences)throw new Error(`form-model-animation-morph-target-missing-${label}`);
