@@ -75,7 +75,11 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    if(property==='morphTargetInfluences'){
     if(!(node instanceof THREE.Mesh)||!node.morphTargetInfluences)throw new Error(`form-model-animation-morph-target-missing-${label}`);
     const target=binding.propertyIndex;
-    if(target!==undefined&&target!==null&&node.morphTargetDictionary&&!(String(target) in node.morphTargetDictionary))throw new Error(`form-model-animation-morph-name-missing-${label}`);
+    if(target!==undefined&&target!==null){
+     const dictionary=node.morphTargetDictionary;
+     const targetIndex=typeof target==='number'?target:dictionary&&String(target) in dictionary?dictionary[String(target)]:/^\\d+$/.test(String(target))?Number(target):-1;
+     if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=node.morphTargetInfluences.length)throw new Error(`form-model-animation-morph-name-missing-${label}`);
+    }
    }else if(binding.propertyIndex!==undefined&&binding.propertyIndex!==null)throw new Error(`form-model-animation-property-index-invalid-${label}`);
    const times=track.times,values=track.values;
    if(times.length===0||values.length===0||values.length%(times.length*valueSize)!==0)throw new Error(`form-model-animation-keyframe-shape-${label}`);
@@ -89,6 +93,14 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
     previous=time;
    }
    for(let i=0;i<values.length;i++)if(!Number.isFinite(values[i]))throw new Error(`form-model-animation-non-finite-value-${label}`);
+   if(property==='quaternion'){
+    for(let i=0;i<times.length;i++){
+     const offset=(i*valueMultiplier+(valueMultiplier===3?1:0))*4;
+     const x=values[offset],y=values[offset+1],z=values[offset+2],w=values[offset+3];
+     const length=Math.hypot(x,y,z,w);
+     if(!Number.isFinite(length)||Math.abs(length-1)>1e-2)throw new Error(`form-model-animation-invalid-quaternion-${label}`);
+    }
+   }
    tracks++;keyframes+=times.length;
   }
  }
