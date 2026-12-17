@@ -69,6 +69,12 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    if(typeof track.name!=='string'||!track.name.trim())throw new Error(`form-model-invalid-animation-track-name-${label}`);
    let binding:ReturnType<typeof THREE.PropertyBinding.parseTrackName>;
    try{binding=THREE.PropertyBinding.parseTrackName(track.name);}catch{throw new Error(`form-model-invalid-animation-track-binding-${label}`);}
+   // PropertyBinding.findNode resolves names by first match. Reject ambiguous names
+   // before accepting a track, otherwise a valid-looking animation can bind the wrong bone.
+   let namedMatches=0;
+   if(binding.nodeName===root.name||binding.nodeName===root.uuid)namedMatches=1;
+   else root.traverse(candidate=>{if(candidate.name===binding.nodeName)namedMatches++;});
+   if(namedMatches>1)throw new Error(`form-model-animation-target-ambiguous-${label}`);
    const resolvedNode=THREE.PropertyBinding.findNode(root,binding.nodeName);
    if(!resolvedNode)throw new Error(`form-model-animation-target-missing-${label}`);
    const node=resolvedNode as THREE.Object3D;
