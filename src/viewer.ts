@@ -55,9 +55,12 @@ export async function parseModel(buffer: ArrayBuffer): Promise<GLTF> {
 /** Reject malformed animation clips and tracks before they can enter a project. */
 export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.AnimationClip[]):{clips:number;tracks:number;keyframes:number}{
  let tracks=0,keyframes=0;
+ const clipNames=new Set<string>();
  for(let clipIndex=0;clipIndex<clips.length;clipIndex++){
   const clip=clips[clipIndex];
-  if(!clip||!Number.isFinite(clip.duration)||clip.duration<0)throw new Error(`form-model-invalid-animation-duration-${clipIndex}`);
+  if(!clip||typeof clip.name!=='string'||!clip.name.trim()||clipNames.has(clip.name))throw new Error(`form-model-invalid-animation-name-${clipIndex}`);
+  clipNames.add(clip.name);
+  if(!Number.isFinite(clip.duration)||clip.duration<0)throw new Error(`form-model-invalid-animation-duration-${clipIndex}`);
   if(!Array.isArray(clip.tracks)||clip.tracks.length===0)throw new Error(`form-model-empty-animation-${clipIndex}`);
   const boundProperties=new Set<string>();
   const boundMorphTargets=new Map<string,Set<number>|null>();
