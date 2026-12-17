@@ -153,6 +153,16 @@ test('animation validation resolves morph target names and numeric indices',()=>
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('missing-morph',1,[missing])]),/form-model-animation-morph-name-missing/);
 });
 
+test('animation validation rejects ambiguous duplicate node names',()=>{
+ const root=new THREE.Group(),first=new THREE.Bone(),second=new THREE.Bone();
+ first.name='Arm';second.name='Arm';root.add(first,second);
+ const track=new THREE.VectorKeyframeTrack('Arm.position',[0,1],[0,0,0,1,0,0]);
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('ambiguous-target',1,[track])]),/form-model-animation-target-ambiguous/);
+ const uniqueRoot=new THREE.Group(),unique=new THREE.Bone();unique.name='Arm';uniqueRoot.add(unique);
+ const valid=new THREE.VectorKeyframeTrack('Arm.position',[0,1],[0,0,0,1,0,0]);
+ assert.equal(validateRenderableAnimations(uniqueRoot,[new THREE.AnimationClip('unique-target',1,[valid])]).tracks,1);
+});
+ 
 test('animation validation rejects duplicate bindings to the same animated property',()=>{
  const {root}=animationRoot();
  const first=new THREE.VectorKeyframeTrack('RootBone.position',[0,1],[0,0,0,1,0,0]);
