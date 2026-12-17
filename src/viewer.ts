@@ -66,8 +66,9 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    if(typeof track.name!=='string'||!track.name.trim())throw new Error(`form-model-invalid-animation-track-name-${label}`);
    let binding:ReturnType<typeof THREE.PropertyBinding.parseTrackName>;
    try{binding=THREE.PropertyBinding.parseTrackName(track.name);}catch{throw new Error(`form-model-invalid-animation-track-binding-${label}`);}
-   const node=THREE.PropertyBinding.findNode(root,binding.nodeName);
-   if(!node)throw new Error(`form-model-animation-target-missing-${label}`);
+   const resolvedNode=THREE.PropertyBinding.findNode(root,binding.nodeName);
+   if(!resolvedNode)throw new Error(`form-model-animation-target-missing-${label}`);
+   const node=resolvedNode as THREE.Object3D;
    const property=binding.propertyName;
    if(property!=='position'&&property!=='quaternion'&&property!=='scale'&&property!=='morphTargetInfluences')throw new Error(`form-model-animation-property-unsupported-${label}`);
    let propertyTarget:number|null=null;
