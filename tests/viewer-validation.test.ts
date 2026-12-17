@@ -110,3 +110,25 @@ test('animation validation rejects non-finite keyframe values and invalid value 
  const wrongSize=new THREE.NumberKeyframeTrack('RootBone.position',[0,1],[0,1]);
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('wrong-size',1,[wrongSize])]),/form-model-animation-value-size/);
 });
+
+test('animation validation checks normalized quaternion keys including cubic spline value slots',()=>{
+ const {root}=animationRoot();
+ const valid=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],[0,0,0,1,0,0.7071068,0,0.7071068]);
+ assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('rotation',1,[valid])]),{clips:1,tracks:1,keyframes:2});
+ const invalid=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],[0,0,0,0,0,0,0,0]);
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('bad-rotation',1,[invalid])]),/form-model-animation-invalid-quaternion/);
+});
+test('animation validation resolves morph target names and numeric indices',()=>{
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ geometry.morphAttributes.position=[new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3)];
+ const face=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial());face.name='Face';
+ face.morphTargetDictionary={Smile:0};face.morphTargetInfluences=[0];
+ const root=new THREE.Group();root.add(face);
+ const named=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Smile]',[0,1],[0,1]);
+ assert.equal(validateRenderableAnimations(root,[new THREE.AnimationClip('named-morph',1,[named])]).tracks,1);
+ const indexed=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[0]',[0,1],[0,1]);
+ assert.equal(validateRenderableAnimations(root,[new THREE.AnimationClip('indexed-morph',1,[indexed])]).tracks,1);
+ const missing=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Missing]',[0,1],[0,1]);
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('missing-morph',1,[missing])]),/form-model-animation-morph-name-missing/);
+});
