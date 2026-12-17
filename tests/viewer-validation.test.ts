@@ -183,3 +183,22 @@ test('animation validation accepts full-array glTF morph tracks and rejects over
  const indexed=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Smile]',[0,1],[0,1]);
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('overlap',1,[fullArray,indexed])]),/form-model-animation-duplicate-binding/);
 });
+
+test('animation validation allows independent properties on separate nodes and morph targets',()=>{
+ const root=new THREE.Group();
+ const left=new THREE.Bone();left.name='Left';root.add(left);
+ const right=new THREE.Bone();right.name='Right';root.add(right);
+ const leftTrack=new THREE.VectorKeyframeTrack('Left.position',[0,1],[0,0,0,1,0,0]);
+ const rightTrack=new THREE.VectorKeyframeTrack('Right.position',[0,1],[0,0,0,0,1,0]);
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ geometry.morphAttributes.position=[
+  new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3),
+  new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3)
+ ];
+ const face=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial());face.name='Face';
+ face.morphTargetDictionary={Smile:0,Frown:1};face.morphTargetInfluences=[0,0];root.add(face);
+ const smile=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Smile]',[0,1],[0,1]);
+ const frown=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Frown]',[0,1],[0,1]);
+ assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('independent-bindings',1,[leftTrack,rightTrack,smile,frown])]),{clips:1,tracks:4,keyframes:8});
+});
