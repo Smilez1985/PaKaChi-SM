@@ -59,6 +59,7 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
   const clip=clips[clipIndex];
   if(!clip||!Number.isFinite(clip.duration)||clip.duration<0)throw new Error(`form-model-invalid-animation-duration-${clipIndex}`);
   if(!Array.isArray(clip.tracks)||clip.tracks.length===0)throw new Error(`form-model-empty-animation-${clipIndex}`);
+  const boundProperties=new Set<string>();
   for(let trackIndex=0;trackIndex<clip.tracks.length;trackIndex++){
    const track=clip.tracks[trackIndex],label=`${clipIndex}-${trackIndex}`;
    if(typeof track.name!=='string'||!track.name.trim())throw new Error(`form-model-invalid-animation-track-name-${label}`);
@@ -73,6 +74,7 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    const isCubicSpline=(track as unknown as {createInterpolant?:{isInterpolantFactoryMethodGLTFCubicSpline?:boolean}}).createInterpolant?.isInterpolantFactoryMethodGLTFCubicSpline===true;
    if(storedValueSize!==expectedSize*(isCubicSpline?3:1))throw new Error(`form-model-animation-value-size-${label}`);
    const valueSize=expectedSize;
+   let propertyTarget:string|number|null=null;
    if(property==='morphTargetInfluences'){
     if(!(node instanceof THREE.Mesh)||!node.morphTargetInfluences)throw new Error(`form-model-animation-morph-target-missing-${label}`);
     const target=binding.propertyIndex;
@@ -80,8 +82,12 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
      const dictionary=node.morphTargetDictionary;
      const targetIndex=typeof target==='number'?target:dictionary&&String(target) in dictionary?dictionary[String(target)]:/^\d+$/.test(String(target))?Number(target):-1;
      if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=node.morphTargetInfluences.length)throw new Error(`form-model-animation-morph-name-missing-${label}`);
+     propertyTarget=targetIndex;
     }
    }else if(binding.propertyIndex!==undefined&&binding.propertyIndex!==null)throw new Error(`form-model-animation-property-index-invalid-${label}`);
+   const bindingKey=JSON.stringify([node.uuid,property,propertyTarget]);
+   if(boundProperties.has(bindingKey))throw new Error(`form-model-animation-duplicate-binding-${label}`);
+   boundProperties.add(bindingKey);
    const times=track.times,values=track.values;
    if(times.length===0||values.length===0||values.length%(times.length*valueSize)!==0)throw new Error(`form-model-animation-keyframe-shape-${label}`);
    const valueMultiplier=values.length/(times.length*valueSize);
