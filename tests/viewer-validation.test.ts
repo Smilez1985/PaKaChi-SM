@@ -84,7 +84,8 @@ test('animation validation accepts valid transform tracks and glTF cubic-spline 
  const {root}=animationRoot();
  const linear=new THREE.VectorKeyframeTrack('RootBone.position',[0,1],[0,0,0,1,0,0]);
  const cubic=new THREE.VectorKeyframeTrack('RootBone.scale',[0,1],[0,0,0,1,1,1,1,1,1,2,2,2,2,2,2,0,0,0]);
- // CUBICSPLINE stores three value vectors per timestamp.
+ cubic.createInterpolant=Object.assign(cubic.createInterpolant,{isInterpolantFactoryMethodGLTFCubicSpline:true});
+ // GLTFLoader marks its custom CUBICSPLINE interpolant explicitly.
  assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('valid',1,[linear,cubic])]),{clips:1,tracks:2,keyframes:4});
 });
 test('animation validation rejects invalid durations, empty clips and missing targets',()=>{
@@ -117,6 +118,14 @@ test('animation validation checks normalized quaternion keys including cubic spl
  assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('rotation',1,[valid])]),{clips:1,tracks:1,keyframes:2});
  const invalid=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],[0,0,0,0,0,0,0,0]);
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('bad-rotation',1,[invalid])]),/form-model-animation-invalid-quaternion/);
+ const cubic=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],[
+  0,0,0,0, 0,0,0,1, 0,0,0,0,
+  0,0,0,0, 0,0.7071068,0,0.7071068, 0,0,0,0
+ ]);
+ cubic.createInterpolant=Object.assign(cubic.createInterpolant,{isInterpolantFactoryMethodGLTFCubicSpline:true});
+ assert.equal(validateRenderableAnimations(root,[new THREE.AnimationClip('cubic-rotation',1,[cubic])]).keyframes,2);
+ const malformed=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],new Array(24).fill(0));
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('unmarked-cubic',1,[malformed])]),/form-model-animation-value-size/);
 });
 test('animation validation resolves morph target names and numeric indices',()=>{
  const geometry=new THREE.BufferGeometry();
