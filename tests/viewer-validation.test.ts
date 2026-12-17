@@ -152,3 +152,18 @@ test('animation validation resolves morph target names and numeric indices',()=>
  const missing=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Missing]',[0,1],[0,1]);
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('missing-morph',1,[missing])]),/form-model-animation-morph-name-missing/);
 });
+
+test('animation validation rejects duplicate bindings to the same animated property',()=>{
+ const {root}=animationRoot();
+ const first=new THREE.VectorKeyframeTrack('RootBone.position',[0,1],[0,0,0,1,0,0]);
+ const duplicate=new THREE.VectorKeyframeTrack('RootBone.position',[0,1],[0,0,0,2,0,0]);
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('duplicate-position',1,[first,duplicate])]),/form-model-animation-duplicate-binding/);
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+ geometry.morphAttributes.position=[new THREE.Float32BufferAttribute([0,0,0,0,0,0,0,0,0],3)];
+ const face=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial());face.name='Face';
+ face.morphTargetDictionary={Smile:0};face.morphTargetInfluences=[0];root.add(face);
+ const named=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Smile]',[0,1],[0,1]);
+ const indexed=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[0]',[0,1],[0,1]);
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('duplicate-morph',1,[named,indexed])]),/form-model-animation-duplicate-binding/);
+});
