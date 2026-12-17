@@ -77,6 +77,11 @@ test('unskinned meshes cannot carry orphan skin attributes',()=>{
  assert.throws(()=>validateRenderableModel(item),/form-model-skin-attributes-without-skinned-mesh/);
 });
 
+function markCubicSpline(track:THREE.KeyframeTrack){
+ const target=track as unknown as {createInterpolant:((...args:unknown[])=>unknown)&{isInterpolantFactoryMethodGLTFCubicSpline?:boolean}};
+ target.createInterpolant=Object.assign((..._args:unknown[])=>null,{isInterpolantFactoryMethodGLTFCubicSpline:true});
+}
+
 function animationRoot(){
  const root=new THREE.Group(),bone=new THREE.Bone();bone.name='RootBone';root.add(bone);return {root,bone};
 }
@@ -84,7 +89,7 @@ test('animation validation accepts valid transform tracks and glTF cubic-spline 
  const {root}=animationRoot();
  const linear=new THREE.VectorKeyframeTrack('RootBone.position',[0,1],[0,0,0,1,0,0]);
  const cubic=new THREE.VectorKeyframeTrack('RootBone.scale',[0,1],[0,0,0,1,1,1,1,1,1,2,2,2,2,2,2,0,0,0]);
- cubic.createInterpolant=Object.assign(cubic.createInterpolant,{isInterpolantFactoryMethodGLTFCubicSpline:true});
+ markCubicSpline(cubic);
  // GLTFLoader marks its custom CUBICSPLINE interpolant explicitly.
  assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('valid',1,[linear,cubic])]),{clips:1,tracks:2,keyframes:4});
 });
@@ -122,7 +127,7 @@ test('animation validation checks normalized quaternion keys including cubic spl
   0,0,0,0, 0,0,0,1, 0,0,0,0,
   0,0,0,0, 0,0.7071068,0,0.7071068, 0,0,0,0
  ]);
- cubic.createInterpolant=Object.assign(cubic.createInterpolant,{isInterpolantFactoryMethodGLTFCubicSpline:true});
+ markCubicSpline(cubic);
  assert.equal(validateRenderableAnimations(root,[new THREE.AnimationClip('cubic-rotation',1,[cubic])]).keyframes,2);
  const malformed=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],new Array(24).fill(0));
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('unmarked-cubic',1,[malformed])]),/form-model-animation-value-size/);
