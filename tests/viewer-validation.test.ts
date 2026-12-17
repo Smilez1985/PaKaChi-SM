@@ -161,6 +161,12 @@ test('animation validation rejects ambiguous duplicate node names',()=>{
  const uniqueRoot=new THREE.Group(),unique=new THREE.Bone();unique.name='Arm';uniqueRoot.add(unique);
  const valid=new THREE.VectorKeyframeTrack('Arm.position',[0,1],[0,0,0,1,0,0]);
  assert.equal(validateRenderableAnimations(uniqueRoot,[new THREE.AnimationClip('unique-target',1,[valid])]).tracks,1);
+ const uuidRoot=new THREE.Group(),shadow=new THREE.Bone();shadow.name=uuidRoot.uuid;uuidRoot.add(shadow);
+ const shadowedUuid=new THREE.VectorKeyframeTrack(`${uuidRoot.uuid}.position`,[0,1],[0,0,0,1,0,0]);
+ assert.throws(()=>validateRenderableAnimations(uuidRoot,[new THREE.AnimationClip('shadowed-root-uuid',1,[shadowedUuid])]),/form-model-animation-target-ambiguous/);
+ const plainUuidRoot=new THREE.Group();
+ const rootUuidTrack=new THREE.VectorKeyframeTrack(`${plainUuidRoot.uuid}.position`,[0,1],[0,0,0,1,0,0]);
+ assert.equal(validateRenderableAnimations(plainUuidRoot,[new THREE.AnimationClip('root-uuid-target',1,[rootUuidTrack])]).tracks,1);
 });
  
 test('animation validation rejects duplicate bindings to the same animated property',()=>{
