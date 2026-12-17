@@ -129,6 +129,12 @@ test('animation validation checks normalized quaternion keys including cubic spl
  ]);
  markCubicSpline(cubic);
  assert.equal(validateRenderableAnimations(root,[new THREE.AnimationClip('cubic-rotation',1,[cubic])]).keyframes,2);
+ const invalidCubic=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],[
+  0,0,0,0, 0,0,0,0, 0,0,0,0,
+  0,0,0,0, 0,0.7071068,0,0.7071068, 0,0,0,0
+ ]);
+ markCubicSpline(invalidCubic);
+ assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('bad-cubic-rotation',1,[invalidCubic])]),/form-model-animation-invalid-quaternion/);
  const malformed=new THREE.QuaternionKeyframeTrack('RootBone.quaternion',[0,1],new Array(24).fill(0));
  assert.throws(()=>validateRenderableAnimations(root,[new THREE.AnimationClip('unmarked-cubic',1,[malformed])]),/form-model-animation-value-size/);
 });
