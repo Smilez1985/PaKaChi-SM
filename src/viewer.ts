@@ -72,8 +72,16 @@ export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.Ani
    // PropertyBinding.findNode resolves names by first match. Reject ambiguous names
    // before accepting a track, otherwise a valid-looking animation can bind the wrong bone.
    let namedMatches=0;
-   if(binding.nodeName===root.name||binding.nodeName===root.uuid)namedMatches=1;
-   else root.traverse(candidate=>{if(candidate.name===binding.nodeName)namedMatches++;});
+   if(binding.nodeName===root.name)namedMatches=1;
+   else{
+    root.traverse(candidate=>{if(candidate.name===binding.nodeName)namedMatches++;});
+    // findNode checks names before UUIDs. A child named like the root UUID would
+    // therefore shadow the UUID lookup and silently redirect the animation.
+    if(binding.nodeName===root.uuid){
+     if(namedMatches>0)throw new Error(`form-model-animation-target-ambiguous-${label}`);
+     namedMatches=1;
+    }
+   }
    if(namedMatches>1)throw new Error(`form-model-animation-target-ambiguous-${label}`);
    const resolvedNode=THREE.PropertyBinding.findNode(root,binding.nodeName);
    if(!resolvedNode)throw new Error(`form-model-animation-target-missing-${label}`);
