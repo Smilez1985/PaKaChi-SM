@@ -213,3 +213,14 @@ test('animation validation scopes duplicate bindings to each clip',()=>{
   new THREE.AnimationClip('reach',1,[second])
  ]),{clips:2,tracks:2,keyframes:4});
 });
+
+test('animation validation rejects empty and duplicate clip names',()=>{
+ const root=new THREE.Group();
+ const bone=new THREE.Bone();bone.name='Animated';root.add(bone);
+ const makeClip=(name:string)=>new THREE.AnimationClip(name,1,[
+  new THREE.VectorKeyframeTrack('Animated.position',[0,1],[0,0,0,1,0,0])
+ ]);
+ assert.throws(()=>validateRenderableAnimations(root,[makeClip(''),makeClip('walk')]),/form-model-invalid-animation-name/);
+ assert.throws(()=>validateRenderableAnimations(root,[makeClip('walk'),makeClip('walk')]),/form-model-invalid-animation-name/);
+ assert.deepEqual(validateRenderableAnimations(root,[makeClip('walk'),makeClip('reach')]),{clips:2,tracks:2,keyframes:4});
+});
