@@ -202,3 +202,14 @@ test('animation validation allows independent properties on separate nodes and m
  const frown=new THREE.NumberKeyframeTrack('Face.morphTargetInfluences[Frown]',[0,1],[0,1]);
  assert.deepEqual(validateRenderableAnimations(root,[new THREE.AnimationClip('independent-bindings',1,[leftTrack,rightTrack,smile,frown])]),{clips:1,tracks:4,keyframes:8});
 });
+
+test('animation validation scopes duplicate bindings to each clip',()=>{
+ const root=new THREE.Group();
+ const bone=new THREE.Bone();bone.name='Animated';root.add(bone);
+ const first=new THREE.VectorKeyframeTrack('Animated.position',[0,1],[0,0,0,1,0,0]);
+ const second=new THREE.VectorKeyframeTrack('Animated.position',[0,1],[0,0,0,0,1,0]);
+ assert.deepEqual(validateRenderableAnimations(root,[
+  new THREE.AnimationClip('walk',1,[first]),
+  new THREE.AnimationClip('reach',1,[second])
+ ]),{clips:2,tracks:2,keyframes:4});
+});
