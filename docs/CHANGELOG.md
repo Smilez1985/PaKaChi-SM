@@ -5,6 +5,8 @@
 
 ### Added
 
+- Der gemeinsame Tier-/Arbeitsform-Silhouettenvergleich ist jetzt in der Roadmap als abgeschlossen dokumentiert. Die korrigierte Browser-Regression prüft den tatsächlich gerenderten Alpha-Wert der Überlagerung (132 statt opak 255); Cluster-Landmark-CI [#50302338148](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50302338148) vollständig erfolgreich. Stand: 2026-12-18.
+
 - Der paarweise Silhouettenvergleich zeigt je Tier- und Arbeitsform zusätzlich eine direkte 2D/3D-Überlagerung: Die bestätigte Originalregion bleibt als Bildgrundlage sichtbar, projizierte Modellpixel werden halbtransparent orange darübergelegt. Die Abweichungskarte und numerischen IoU-/Präzisions-/Trefferquoten bleiben unverändert; Browser-Regression prüft beide neuen Overlays und gerenderte Pixel.
 
 - Mehrdeutige Animationszielnamen werden vor `PropertyBinding.findNode()` erkannt und beim GLB-Import zurückgewiesen. Dadurch kann ein Track nicht mehr stillschweigend an den ersten gleichnamigen Bone gebunden werden. Regression prüft doppelte und eindeutige Knotennamen. Image-Reference-CI [#50179299309](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50179299309) vollständig erfolgreich.
