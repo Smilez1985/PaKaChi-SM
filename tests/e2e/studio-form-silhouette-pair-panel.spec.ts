@@ -65,7 +65,7 @@ test('paired Studio panel binds each canonical form to its own saved reference a
   const context=(canvas as HTMLCanvasElement).getContext('2d')!;
   return [...context.getImageData(0,0,1,1).data];
  });
- expect(overlayPixel[3]).toBe(255);
+ expect(overlayPixel[3]).toBe(132);
  expect(overlayPixel[0]).toBeGreaterThan(80);
  await expect(page.locator('#invalid-panel')).toContainText('Modellslot-ID und Originalreferenz-Identität stimmen nicht überein');
  const selections=await page.evaluate(()=> (window as any).__pairSelections);
