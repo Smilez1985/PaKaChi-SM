@@ -58,7 +58,15 @@ test('paired Studio panel binds each canonical form to its own saved reference a
  await page.getByRole('button',{name:'Tierform + Arbeitsform gemeinsam vergleichen'}).click();
  await expect(page.locator('#panel')).toContainText('Mittlere IoU: 75.00 %');
  await expect(page.locator('#panel')).toContainText('schwächste Form: 70.00 %');
- await expect(page.locator('#panel canvas')).toHaveCount(6);
+ await expect(page.locator('#panel canvas')).toHaveCount(8);
+ await expect(page.locator('#panel canvas[aria-label="Tierform · 2D/3D-Überlagerung"]')).toHaveCount(1);
+ await expect(page.locator('#panel canvas[aria-label="Arbeitsform · 2D/3D-Überlagerung"]')).toHaveCount(1);
+ const overlayPixel=await page.locator('#panel canvas[aria-label="Tierform · 2D/3D-Überlagerung"]').evaluate(canvas=>{
+  const context=(canvas as HTMLCanvasElement).getContext('2d')!;
+  return [...context.getImageData(0,0,1,1).data];
+ });
+ expect(overlayPixel[3]).toBe(255);
+ expect(overlayPixel[0]).toBeGreaterThan(80);
  await expect(page.locator('#invalid-panel')).toContainText('Modellslot-ID und Originalreferenz-Identität stimmen nicht überein');
  const selections=await page.evaluate(()=> (window as any).__pairSelections);
  expect(selections.animal).toMatchObject({avatarId:'pakachi',formId:'animal-form',viewId:'animal-view',regionId:'animal-region',poseId:'animal-front',targetForm:'animal',meshCoordinateFrameId:'pakachi-root'});

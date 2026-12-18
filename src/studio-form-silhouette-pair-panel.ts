@@ -100,6 +100,23 @@ function paintPairSide(section: HTMLElement, label: string, documentRef: ImageRe
   const source = visual(label + ' · bestätigte 2D-Region', report.imageWidth, report.imageHeight);
   const model = visual(label + ' · projizierte 3D-Silhouette', report.imageWidth, report.imageHeight);
   const deviation = visual(label + ' · Abweichungskarte', report.imageWidth, report.imageHeight);
+  const overlay = visual(label + ' · 2D/3D-Überlagerung', report.imageWidth, report.imageHeight);
+  const overlayContext = overlay.canvas.getContext('2d');
+  const paintOverlay = () => {
+    if (!overlayContext) return;
+    overlayContext.clearRect(0, 0, report.imageWidth, report.imageHeight);
+    overlayContext.drawImage(source.canvas, 0, 0);
+    const pixels = overlayContext.createImageData(report.imageWidth, report.imageHeight);
+    for (let i = 0; i < report.modelMask.length; i++) {
+      if (report.modelMask[i] !== 1) continue;
+      const offset = i * 4;
+      pixels.data[offset] = 255;
+      pixels.data[offset + 1] = 170;
+      pixels.data[offset + 2] = 35;
+      pixels.data[offset + 3] = 132;
+    }
+    overlayContext.putImageData(pixels, 0, 0);
+  };
   const sourceContext = source.canvas.getContext('2d');
   if (sourceContext) {
     sourceContext.fillStyle = '#12181e';
@@ -121,6 +138,7 @@ function paintPairSide(section: HTMLElement, label: string, documentRef: ImageRe
         sourceContext.globalCompositeOperation = 'destination-in';
         sourceContext.drawImage(maskCanvas, 0, 0);
         sourceContext.globalCompositeOperation = 'source-over';
+        paintOverlay();
       };
       image.src = 'data:' + asset.mediaType + ';base64,' + asset.data;
     } else {
@@ -131,6 +149,7 @@ function paintPairSide(section: HTMLElement, label: string, documentRef: ImageRe
         pixels.data[offset + 3] = 255;
       }
       sourceContext.putImageData(pixels, 0, 0);
+      paintOverlay();
     }
   }
   const modelContext = model.canvas.getContext('2d');
@@ -144,6 +163,7 @@ function paintPairSide(section: HTMLElement, label: string, documentRef: ImageRe
       pixels.data[offset + 3] = 255;
     }
     modelContext.putImageData(pixels, 0, 0);
+    paintOverlay();
   }
   const deviationContext = deviation.canvas.getContext('2d');
   if (deviationContext) {
@@ -158,7 +178,7 @@ function paintPairSide(section: HTMLElement, label: string, documentRef: ImageRe
     }
     deviationContext.putImageData(pixels, 0, 0);
   }
-  grid.append(source.wrap, model.wrap, deviation.wrap);
+  grid.append(source.wrap, model.wrap, overlay.wrap, deviation.wrap);
   section.append(grid);
 }
 
