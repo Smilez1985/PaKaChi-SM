@@ -69,6 +69,7 @@ test('Studio shows atomic calibration quality for both saved PaKaChi forms',asyn
  await expect(page.locator('#panel select').nth(0)).toHaveValue('neutral');
  await expect(page.locator('#panel select').nth(1)).toHaveValue('neutral');
  await expect(page.locator('#panel')).toContainText('Kalibrierte Landmarken-Ansichten: 2 / 2');
+ await expect(page.locator('#panel')).toContainText('Kalibrierte Landmarken-Ansichten: 1 / 2 (50 %) · fehlende Kalibrierung: work-side');
  await page.getByRole('button',{name:'Kalibrierungsqualität beider Formen prüfen'}).click();
  await expect(page.locator('#panel')).toContainText('Landmarken gesamt: 2 · bereit: 1 · abgelehnt: 1 · Beobachtungen fehlen: 0');
  await expect(page.locator('#panel')).toContainText('Tierform · bereit: 1 · abgelehnt: 0 · Beobachtungen fehlen: 0');

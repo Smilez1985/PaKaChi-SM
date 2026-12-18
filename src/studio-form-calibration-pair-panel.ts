@@ -99,8 +99,16 @@ function selectionFields(
       .filter(camera => camera.poseId === selectedPose)
       .map(camera => camera.viewId));
     const calibratedCount = [...landmarkViews].filter(viewId => calibratedViews.has(viewId)).length;
+    const missingViews = [...landmarkViews]
+      .filter(viewId => !calibratedViews.has(viewId))
+      .sort();
+    const coveragePercent = landmarkViews.size === 0
+      ? 'nicht bewertbar'
+      : Math.round(calibratedCount / landmarkViews.size * 100) + ' %';
     coverage.textContent = 'Kalibrierte Landmarken-Ansichten: ' + calibratedCount + ' / ' +
-      landmarkViews.size + ' · ausgewertet werden alle bestätigten Ansichten dieser Form.';
+      landmarkViews.size + ' (' + coveragePercent + ') · fehlende Kalibrierung: ' +
+      (missingViews.join(', ') || 'keine') +
+      ' · ausgewertet werden alle bestätigten Ansichten dieser Form.';
   };
 
   pose.addEventListener('change', updateCoverage);
