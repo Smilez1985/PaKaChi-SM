@@ -167,6 +167,26 @@ test('changing the deformation proposal file invalidates pending imports and res
 });
 
 
+test('switching the active form restores a deformation preview before the other form is shown',()=>{
+ const window=new Window();Object.assign(globalThis,{document:window.document,Option:function(text="",value=""){const option=window.document.createElement("option");option.textContent=text;option.value=value;return option;}});
+ const host=window.document.createElement('div'),form=window.document.createElement('select');
+ form.id='cluster-current-form';for(const value of ['animal','humanoid']){const option=window.document.createElement('option');option.value=value;option.textContent=value;form.append(option);}form.value='animal';host.append(form);
+ const root=new T.Group();root.add(new T.Mesh(new T.SphereGeometry(.5,8,8)));
+ const project={format:'pakachi-studio' as const,version:1 as const,model:'AAAA',avatar:{id:'x',name:'X',description:'',moves:[]}};
+ const editor=new StudioEditor(new StudioRig(root),editorView() as unknown as StudioView,host as unknown as HTMLElement,project,{suspend(){},resume(){},changed(){},feedback(){}});
+ const panel=window.document.createElement('section');host.append(panel);
+ (editor as unknown as {renderLandmarkDeformationPreview(panel:HTMLElement):void}).renderLandmarkDeformationPreview(panel as unknown as HTMLElement);
+ const internal=editor as unknown as {landmarkDeformationPreview:{restore():void;vertexCount:number}|null;landmarkDeformationPreviewForm:'animal'|'humanoid'|null};
+ let restored=0;internal.landmarkDeformationPreview={restore(){restored++;},vertexCount:12};internal.landmarkDeformationPreviewForm='animal';
+ form.value='humanoid';form.dispatchEvent(new window.Event('change') as unknown as Event);
+ assert.equal(restored,1);
+ assert.equal(internal.landmarkDeformationPreview,null);
+ assert.equal(internal.landmarkDeformationPreviewForm,null);
+ assert.match(panel.querySelector('[data-landmark-deformation-preview-status]')?.textContent??'',/Form gewechselt/);
+ editor.dispose();window.happyDOM.abort();
+});
+
+
 test('deformation imports are invalidated by reference replacement, leaving and disposal',()=>{
  const window=new Window();Object.assign(globalThis,{document:window.document,Option:function(text="",value=""){const o=window.document.createElement("option");o.textContent=text;o.value=value;return o;}});
  const host=window.document.createElement('div'),root=new T.Group();root.add(new T.Mesh(new T.SphereGeometry(.5,8,8)));
