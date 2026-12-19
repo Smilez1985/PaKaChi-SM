@@ -636,7 +636,7 @@ export class StudioEditor {
         this.dirty=true;this.hooks.changed();
         status.textContent=(decision==='accepted'?'Sichtprüfung akzeptiert':'Sichtprüfung abgelehnt')+' und im Projekt dokumentiert. Geometrie unverändert · weiterhin nicht exportierbar.';
         this.hooks.feedback('Deformations-Review dokumentiert. Keine Mesh-Geometrie übernommen und keine Exportfreigabe erteilt.');
-      }catch(error){status.textContent=error instanceof Error?error.message:String(error);accept.disabled=false;reject.disabled=false;}
+      }catch(error){status.textContent=error instanceof Error?error.message:String(error);const stillCurrent=this.pendingLandmarkDeformationReview===pending&&pending.preview===this.landmarkDeformationPreview&&pending.revision===this.revision&&pending.form===this.host.querySelector<HTMLSelectElement>('#cluster-current-form')?.value&&!this.disposed;accept.disabled=!stillCurrent;reject.disabled=!stillCurrent;}
     };
     accept.addEventListener('click',()=>{void recordDecision('accepted');});
     reject.addEventListener('click',()=>{void recordDecision('rejected');});
