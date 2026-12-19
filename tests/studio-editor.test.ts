@@ -174,11 +174,12 @@ test('switching the active form restores a deformation preview before the other 
  const root=new T.Group();root.add(new T.Mesh(new T.SphereGeometry(.5,8,8)));
  const project={format:'pakachi-studio' as const,version:1 as const,model:'AAAA',avatar:{id:'x',name:'X',description:'',moves:[]}};
  const editor=new StudioEditor(new StudioRig(root),editorView() as unknown as StudioView,host as unknown as HTMLElement,project,{suspend(){},resume(){},changed(){},feedback(){}});
+ editor.enter();host.append(form);
  const panel=window.document.createElement('section');host.append(panel);
  (editor as unknown as {renderLandmarkDeformationPreview(panel:HTMLElement):void}).renderLandmarkDeformationPreview(panel as unknown as HTMLElement);
  const internal=editor as unknown as {landmarkDeformationPreview:{restore():void;vertexCount:number}|null;landmarkDeformationPreviewForm:'animal'|'humanoid'|null};
  let restored=0;internal.landmarkDeformationPreview={restore(){restored++;},vertexCount:12};internal.landmarkDeformationPreviewForm='animal';
- form.value='humanoid';form.dispatchEvent(new window.Event('change') as unknown as Event);
+ form.value='humanoid';form.dispatchEvent(new window.Event('change') as never);
  assert.equal(restored,1);
  assert.equal(internal.landmarkDeformationPreview,null);
  assert.equal(internal.landmarkDeformationPreviewForm,null);
