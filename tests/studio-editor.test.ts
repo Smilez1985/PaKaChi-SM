@@ -174,8 +174,8 @@ test('switching the active form restores a deformation preview before the other 
  const project={format:'pakachi-studio' as const,version:1 as const,model:'AAAA',avatar:{id:'x',name:'X',description:'',moves:[]}};
  const editor=new StudioEditor(new StudioRig(root),editorView() as unknown as StudioView,host as unknown as HTMLElement,project,{suspend(){},resume(){},changed(){},feedback(){}});
  editor.enter();
- const form=host.querySelector<HTMLSelectElement>('#cluster-current-form');
- assert.ok(form,'Studio muss den echten Formumschalter rendern');
+ const form=host.querySelector('#cluster-current-form') as unknown as {value:string;dispatchEvent(event:never):boolean}|null;
+ if(!form)throw new Error('Studio muss den echten Formumschalter rendern');
  const panel=window.document.createElement('section');host.append(panel);
  (editor as unknown as {renderLandmarkDeformationPreview(panel:HTMLElement):void}).renderLandmarkDeformationPreview(panel as unknown as HTMLElement);
  const internal=editor as unknown as {landmarkDeformationPreview:{restore():void;vertexCount:number}|null;landmarkDeformationPreviewForm:'animal'|'humanoid'|null};
