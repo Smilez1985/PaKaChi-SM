@@ -39,7 +39,7 @@ jobs:
         run: npm run prepare:pakachi -- --if-needed
       - name: Record exact rigged asset fingerprints
         run: |
-          mkdir -p test-results
+          mkdir -p visual-evidence
           node --input-type=module -e '
             import {readFileSync,writeFileSync} from "node:fs";
             import {createHash} from "node:crypto";
@@ -49,7 +49,7 @@ jobs:
               const bytes=readFileSync(path);
               return {form,path,bytes:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")};
             });
-            writeFileSync("test-results/pakachi-rig-assets.json",JSON.stringify({sourceCommit:process.env.GITHUB_SHA,assets},null,2)+"\n");
+            writeFileSync("visual-evidence/pakachi-rig-assets.json",JSON.stringify({sourceCommit:process.env.GITHUB_SHA,assets},null,2)+"\n");
             console.log(JSON.stringify(assets));
           '
       - name: Install Chromium
@@ -63,7 +63,7 @@ jobs:
           name: pakachi-rigged-visual-evidence
           path: |
             test-results/pakachi-*.png
-            test-results/pakachi-rig-assets.json
+            visual-evidence/pakachi-rig-assets.json
             playwright-report/
           retention-days: 14
           if-no-files-found: warn
