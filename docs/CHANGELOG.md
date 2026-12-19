@@ -5,6 +5,8 @@
 
 ### Added
 
+- Die Landmarken-Deformationsvorschau deaktiviert nach explizitem Zurücksetzen sowie Datei- oder Formwechsel zuverlässig alle veralteten Review-Aktionen. Auch verspätete Fehler einer asynchronen Review-Speicherung können diese Schaltflächen nicht erneut freischalten. Regressionen prüfen das Zurücksetzen der Originalgeometrie, das Verwerfen des Review-Kontexts und deaktivierte Akzeptieren-/Ablehnen-Aktionen. Cluster-Landmark-CI [#50498903395](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50498903395) und Image-Reference-CI [#50498903402](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50498903402) vollständig erfolgreich. Commits `be8ef50`, `82a5691`, `977e27c`; zusätzlicher Reset-Test `3c646b9`. Stand: 2026-12-19.
+
 - Der gemeinsame Tier-/Arbeitsform-Silhouettenvergleich ist jetzt in der Roadmap als abgeschlossen dokumentiert. Die korrigierte Browser-Regression prüft den tatsächlich gerenderten Alpha-Wert der Überlagerung (132 statt opak 255); Cluster-Landmark-CI [#50302338148](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50302338148) vollständig erfolgreich. Stand: 2026-12-18.
 
 - Der paarweise Silhouettenvergleich zeigt je Tier- und Arbeitsform zusätzlich eine direkte 2D/3D-Überlagerung: Die bestätigte Originalregion bleibt als Bildgrundlage sichtbar, projizierte Modellpixel werden halbtransparent orange darübergelegt. Die Abweichungskarte und numerischen IoU-/Präzisions-/Trefferquoten bleiben unverändert; Browser-Regression prüft beide neuen Overlays und gerenderte Pixel.
