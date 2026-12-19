@@ -511,6 +511,8 @@ export class StudioEditor {
     const clear=document.createElement('button');clear.type='button';clear.textContent='Vorschau zurücksetzen';clear.disabled=!this.landmarkDeformationPreview;
     const status=document.createElement('p');status.className='subtle';status.dataset.landmarkDeformationPreviewStatus='';status.setAttribute('role','status');status.textContent=this.landmarkDeformationPreview?'Vorschau aktiv · '+this.landmarkDeformationPreview.vertexCount+' Vertices · nicht exportierbar':'Noch keine Deformationsvorschau aktiv.';
     const accept=document.createElement('button');accept.type='button';accept.textContent='Sichtprüfung akzeptieren · nur dokumentieren';accept.disabled=!this.pendingLandmarkDeformationReview;
+    const reject=document.createElement('button');reject.type='button';reject.textContent='Sichtprüfung ablehnen · dokumentieren';reject.disabled=!this.pendingLandmarkDeformationReview;
+    const disableReviewActions=()=>{accept.disabled=true;reject.disabled=true;clear.disabled=true;};
     const recheck=document.createElement('button');recheck.type='button';recheck.textContent='Gespeicherte Sichtprüfungen erneut prüfen';
     const savedStatus=document.createElement('p');savedStatus.className='subtle';savedStatus.dataset.landmarkDeformationSavedReviews='';savedStatus.setAttribute('role','status');
     const history=document.createElement('div');history.dataset.landmarkDeformationReviewHistory='';
@@ -612,7 +614,6 @@ export class StudioEditor {
       finally{for(const parsed of parsedInactive)disposeModel(parsed.scene);if(!this.disposed)recheck.disabled=false;}
     };
     recheck.addEventListener('click',()=>{void recheckSavedReviews();});
-    const reject=document.createElement('button');reject.type='button';reject.textContent='Sichtprüfung ablehnen · dokumentieren';reject.disabled=!this.pendingLandmarkDeformationReview;
     const recordDecision=async(decision:'accepted'|'rejected')=>{
       const pending=this.pendingLandmarkDeformationReview;
       if(!pending||pending.preview!==this.landmarkDeformationPreview||pending.revision!==this.revision||
@@ -639,7 +640,7 @@ export class StudioEditor {
     };
     accept.addEventListener('click',()=>{void recordDecision('accepted');});
     reject.addEventListener('click',()=>{void recordDecision('rejected');});
-    clear.addEventListener('click',()=>{this.restoreLandmarkDeformationPreview();status.textContent='Vorschau zurückgesetzt. Originalgeometrie wieder aktiv.';clear.disabled=true;this.hooks.feedback('Landmarken-Deformationsvorschau zurückgesetzt.');});
+    clear.addEventListener('click',()=>{this.restoreLandmarkDeformationPreview();disableReviewActions();status.textContent='Vorschau zurückgesetzt. Originalgeometrie wieder aktiv.';this.hooks.feedback('Landmarken-Deformationsvorschau zurückgesetzt.');});
     load.addEventListener('click',()=>{void(async()=>{
       if(load.disabled)return;load.disabled=true;status.textContent='Vorschlag und aktuelle Meshbindung prüfen …';
       try{
@@ -689,10 +690,10 @@ export class StudioEditor {
     section.append(file,load,clear,accept,reject,recheck,savedStatus,history,status);panel.append(section);
     file.addEventListener('change',()=>{
       this.landmarkDeformationImportEpoch.invalidate();
-      if(this.landmarkDeformationPreview){this.restoreLandmarkDeformationPreview();status.textContent='Datei geändert; vorherige Deformationsvorschau zurückgesetzt.';clear.disabled=true;}
+      if(this.landmarkDeformationPreview){this.restoreLandmarkDeformationPreview();disableReviewActions();status.textContent='Datei geändert; vorherige Deformationsvorschau zurückgesetzt.';}
     });
     const formSelect=this.host.querySelector<HTMLSelectElement>('#cluster-current-form');
-    formSelect?.addEventListener('change',()=>{this.landmarkDeformationImportEpoch.invalidate();if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';clear.disabled=true;}},{signal:uiAbort.signal});
+    formSelect?.addEventListener('change',()=>{this.landmarkDeformationImportEpoch.invalidate();if(this.landmarkDeformationPreview&&formSelect.value!==this.landmarkDeformationPreviewForm){this.restoreLandmarkDeformationPreview();disableReviewActions();status.textContent='Form gewechselt; Deformationsvorschau automatisch zurückgesetzt.';}},{signal:uiAbort.signal});
   }
 
   private renderLandmarkReview(){
