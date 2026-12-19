@@ -25,11 +25,11 @@ Die vier Ansichten unter `references/pakachi-3d/` zeigen ausdrücklich die **unr
 - **Mechanische Details:** Die klaren dunklen Gelenkgehäuse mit grünen Leuchtringen aus dem Stilanker sind in den Entwurfsansichten nicht entsprechend ausgeprägt.
 - **Pfoten/Hände:** Finger-/Zehenabgrenzung und Pfotenform sind in den Entwurfsansichten noch nicht überzeugend.
 
-**Wichtige Abgrenzung:** Diese Feststellungen betreffen die dokumentierten Draft-Ansichten. Sie sind keine Sichtprüfung der daraus erzeugten Rig-GLBs. Für die Rig-GLBs werden die Ansichten erst nach reproduzierbarem Rendern mit exaktem Asset-SHA-256 neu erstellt. Bis dahin bleiben alle Kriterien in der folgenden Abnahmematrix für die tatsächlichen Rig-Modelle offen; es wird kein `pass` vergeben.
+**Wichtige Abgrenzung:** Diese Feststellungen betreffen ausschließlich die dokumentierten Draft-Ansichten. Sie sind keine Sichtprüfung der daraus erzeugten Rig-GLBs. Für die Rig-GLBs existiert inzwischen ein separater, hashgebundener Rendernachweis (siehe nächster Abschnitt); die Draft-Befunde dürfen nicht auf die Rig-Modelle übertragen werden.
 
 ## Erste Sichtprüfung der geriggten Modelle · 2026-12-19
 
-Der Workflow [PaKaChi rigged visual evidence #50509813867](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50509813867) hat beide Original-PaKaChi-Rig-GLBs erzeugt und die tatsächlichen GLBs in Chromium gerendert. Die Rigging-E2E-Prüfungen waren 2/2 erfolgreich; das Artefakt enthält je Form sechs Ansichten (Charakter, Pose, Finger/Hände bzw. Pfoten sowie Front, Seite und Rückseite). Die gerenderten Bilder zeigen beide Formslots und die Skin-Deformation unter Gelenkbewegung.
+Der Workflow [PaKaChi rigged visual evidence #50521517444](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50521517444) hat beide Original-PaKaChi-Rig-GLBs erzeugt und die tatsächlichen GLBs in Chromium gerendert. Die Rigging-E2E-Prüfungen waren 2/2 erfolgreich. Das heruntergeladene Artefakt `pakachi-rigged-visual-evidence` (4,15 MB) enthält zwölf PNG-Ansichten (je Form Charakter, Pose, Finger/Hände bzw. Pfoten sowie Front, Seite und Rückseite), den Playwright-Report und `visual-evidence/pakachi-rig-assets.json` mit Commit-ID, Dateigröße und SHA-256 beider GLBs.
 
 Die erste Sichtung bestätigt, dass die beiden generierten Rig-Modelle visuell darstellbar sind und die grün-schwarze PaKaChi-Farbgebung tragen. Sie bestätigt **keine** vollständige Referenztreue: Gesicht, Proportionen, Pfoten/Hände, Gelenkgehäuse, Fellverteilung und Materialübergänge müssen weiterhin systematisch gegen die jeweiligen Originalansichten geprüft werden. Deshalb bleibt die gesamte Abnahmematrix unten offen; es wird kein pass vergeben.
 
@@ -39,7 +39,10 @@ Die erste Sichtung bestätigt, dass die beiden generierten Rig-Modelle visuell d
 - **Arbeitsform:** Die grünen und hellen Flächen wirken stellenweise wolkig/fleckig statt als kontrollierte, saubere technische Akzente. Die Hände sind in der Frontalansicht nicht gleich gut lesbar; die sichtbare Hand rechts im Bild wirkt sehr schmal und mechanisch-skelettartig. Die Gelenksegmente sind zwar getrennt, aber die gewünschte klare Konstruktion aus dunklem Gehäuse und definiertem grünem Leuchtring ist noch nicht deutlich genug.
 - **Beide Formen:** Das Fell wirkt an Silhouetten und Übergängen teilweise körnig/ausgefranst. Diese Bereiche müssen in vergrößerten Detailansichten geprüft und gegen die Referenz korrigiert werden, bevor ein Kriterium freigegeben werden kann.
 
-Beim ersten Artefaktlauf fehlte die SHA-256-Manifestdatei, weil Playwright sein test-results-Verzeichnis vor dem Rendern leert. Der Speicherort wurde in Commit [22f0879](https://github.com/Smilez1985/PaKaChi-SM/commit/22f08795d992835b75c3732aaaac3569b47e765e) in ein separates Verzeichnis verlegt. Die erneute CI-Ausführung muss den gemeinsamen Upload von Ansichten und Manifest noch bestätigen.
+Der erste Artefaktlauf enthielt das Manifest noch nicht, weil Playwright sein `test-results`-Verzeichnis vor dem Rendern leert. Commit [22f0879](https://github.com/Smilez1985/PaKaChi-SM/commit/22f08795d992835b75c3732aaaac3569b47e765e) verlegte es nach `visual-evidence/`. Der erfolgreiche zweite Lauf #50521517444 bestätigt den gemeinsamen Upload; die Dateiliste und die beiden Asset-Hashes wurden direkt aus dem ZIP geprüft.
+
+
+**Einschränkung der aktuellen Renderings:** Die Screenshots zeigen Rig-/Studio-Hilfen (Gelenklinien, Marker und/oder Transform-Gizmo). Sie eignen sich zum Nachweis der geriggten Form und der Pose-Deformation, aber nicht als saubere Produktbilder für eine belastbare Bewertung von Oberflächen, Silhouette und Detailtreue. Daher bleiben alle acht Kriterien der Matrix für beide Formen weiterhin offen. Die Roadmap führt die sauberen Produktansichten als nächsten separaten Schritt.
 
 ## Prüfumfang je Form
 
