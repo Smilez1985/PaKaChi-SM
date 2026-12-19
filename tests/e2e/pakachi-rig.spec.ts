@@ -10,7 +10,12 @@ for(const [id,label] of [['pakachi-work','PaKaChi · Arbeitsform · Rig'],['paka
   await canvas.screenshot({path:`test-results/${id}-character.png`});
   await page.locator('#studio-tab').click();
   // Capture an explicit product view with rig helpers disabled before testing the skeleton overlay.
-  await page.locator('#skeleton').uncheck();await canvas.screenshot({path:`test-results/${id}-clean.png`});
+  await page.locator('#skeleton').uncheck();
+  // Studio selection handles and transform controls are a separate overlay from the skeleton.
+  // Leave Studio mode so the product screenshot contains neither overlay.
+  await page.locator('#player-tab').click();
+  await canvas.screenshot({path:`test-results/${id}-clean.png`});
+  await page.locator('#studio-tab').click();
   await page.locator('#skeleton').check();
   const points=()=>page.evaluate(()=>window.PaKaChiSM.call('get_studio',{section:'points'}) as any);
   const initial=await points();expect(initial.counts.points).toBe(59);expect(initial.counts.moves).toBe(0);
