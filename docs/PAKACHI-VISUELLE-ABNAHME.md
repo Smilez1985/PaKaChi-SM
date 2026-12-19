@@ -16,6 +16,17 @@ Diese Abnahme bewertet die tatsächlichen Tier- und Arbeitsform-3D-Modelle gegen
 
 Die 72 Bilder unter `public/legacy/pakachi/frames/` sind die originale Transformationssequenz. Sie sind kein Ersatz für kalibrierte Mehransichten und dürfen nicht als 72 unabhängige 3D-Kameraansichten interpretiert werden.
 
+## Vorprüfung der vorhandenen Entwurfsansichten · 2026-12-19
+
+Die vier Ansichten unter `references/pakachi-3d/` zeigen ausdrücklich die **unriggten Entwurfsmodelle** aus `public/model-zoo/pakachi-drafts/`, nicht die später erzeugten Rig-GLBs. Die Generierungsdokumentation benennt bereits folgende sichtbare Abweichungen; der direkte Vergleich mit den Stilankern bestätigt sie:
+
+- **Gesicht/Augen:** Augen- und Gesichtsproportionen weichen vom großen, ausdrucksstarken grünen PaKaChi-Gesicht ab.
+- **Fell/Farbwirkung:** Das Entwurfsrendering wirkt grau-braun und deutlich weniger kontrastreich; das charakteristische dunkle Fell mit klaren, leuchtend grünen Flächen kommt nicht ausreichend heraus.
+- **Mechanische Details:** Die klaren dunklen Gelenkgehäuse mit grünen Leuchtringen aus dem Stilanker sind in den Entwurfsansichten nicht entsprechend ausgeprägt.
+- **Pfoten/Hände:** Finger-/Zehenabgrenzung und Pfotenform sind in den Entwurfsansichten noch nicht überzeugend.
+
+**Wichtige Abgrenzung:** Diese Feststellungen betreffen die dokumentierten Draft-Ansichten. Sie sind keine Sichtprüfung der daraus erzeugten Rig-GLBs. Für die Rig-GLBs werden die Ansichten erst nach reproduzierbarem Rendern mit exaktem Asset-SHA-256 neu erstellt. Bis dahin bleiben alle Kriterien in der folgenden Abnahmematrix für die tatsächlichen Rig-Modelle offen; es wird kein `pass` vergeben.
+
 ## Prüfumfang je Form
 
 Jede Zeile wird separat für Tierform und Arbeitsform ausgefüllt. Statuswerte:
