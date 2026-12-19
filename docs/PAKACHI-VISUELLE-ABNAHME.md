@@ -33,6 +33,12 @@ Der Workflow [PaKaChi rigged visual evidence #50509813867](https://github.com/Sm
 
 Die erste Sichtung bestätigt, dass die beiden generierten Rig-Modelle visuell darstellbar sind und die grün-schwarze PaKaChi-Farbgebung tragen. Sie bestätigt **keine** vollständige Referenztreue: Gesicht, Proportionen, Pfoten/Hände, Gelenkgehäuse, Fellverteilung und Materialübergänge müssen weiterhin systematisch gegen die jeweiligen Originalansichten geprüft werden. Deshalb bleibt die gesamte Abnahmematrix unten offen; es wird kein pass vergeben.
 
+**Konkrete Auffälligkeiten in den ersten Charakter-Renderings (Vorbefund, noch nicht als vollständiger Kriterienstatus gewertet):**
+
+- **Tierform:** Die Pfoten-/Zehenkappen sind erkennbar, aber die dunklen Gelenkgehäuse und mechanischen Übergänge treten gegenüber dem Fellkörper kaum hervor. An den Fellkonturen und einzelnen grünen Flächen sind unruhige bzw. fleckige Übergänge sichtbar.
+- **Arbeitsform:** Die grünen und hellen Flächen wirken stellenweise wolkig/fleckig statt als kontrollierte, saubere technische Akzente. Die Hände sind in der Frontalansicht nicht gleich gut lesbar; die sichtbare Hand rechts im Bild wirkt sehr schmal und mechanisch-skelettartig. Die Gelenksegmente sind zwar getrennt, aber die gewünschte klare Konstruktion aus dunklem Gehäuse und definiertem grünem Leuchtring ist noch nicht deutlich genug.
+- **Beide Formen:** Das Fell wirkt an Silhouetten und Übergängen teilweise körnig/ausgefranst. Diese Bereiche müssen in vergrößerten Detailansichten geprüft und gegen die Referenz korrigiert werden, bevor ein Kriterium freigegeben werden kann.
+
 Beim ersten Artefaktlauf fehlte die SHA-256-Manifestdatei, weil Playwright sein test-results-Verzeichnis vor dem Rendern leert. Der Speicherort wurde in Commit [22f0879](https://github.com/Smilez1985/PaKaChi-SM/commit/22f08795d992835b75c3732aaaac3569b47e765e) in ein separates Verzeichnis verlegt. Die erneute CI-Ausführung muss den gemeinsamen Upload von Ansichten und Manifest noch bestätigen.
 
 ## Prüfumfang je Form
