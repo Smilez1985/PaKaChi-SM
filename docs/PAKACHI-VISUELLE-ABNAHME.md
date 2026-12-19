@@ -27,6 +27,14 @@ Die vier Ansichten unter `references/pakachi-3d/` zeigen ausdrücklich die **unr
 
 **Wichtige Abgrenzung:** Diese Feststellungen betreffen die dokumentierten Draft-Ansichten. Sie sind keine Sichtprüfung der daraus erzeugten Rig-GLBs. Für die Rig-GLBs werden die Ansichten erst nach reproduzierbarem Rendern mit exaktem Asset-SHA-256 neu erstellt. Bis dahin bleiben alle Kriterien in der folgenden Abnahmematrix für die tatsächlichen Rig-Modelle offen; es wird kein `pass` vergeben.
 
+## Erste Sichtprüfung der geriggten Modelle · 2026-12-19
+
+Der Workflow [PaKaChi rigged visual evidence #50509813867](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50509813867) hat beide Original-PaKaChi-Rig-GLBs erzeugt und die tatsächlichen GLBs in Chromium gerendert. Die Rigging-E2E-Prüfungen waren 2/2 erfolgreich; das Artefakt enthält je Form sechs Ansichten (Charakter, Pose, Finger/Hände bzw. Pfoten sowie Front, Seite und Rückseite). Die gerenderten Bilder zeigen beide Formslots und die Skin-Deformation unter Gelenkbewegung.
+
+Die erste Sichtung bestätigt, dass die beiden generierten Rig-Modelle visuell darstellbar sind und die grün-schwarze PaKaChi-Farbgebung tragen. Sie bestätigt **keine** vollständige Referenztreue: Gesicht, Proportionen, Pfoten/Hände, Gelenkgehäuse, Fellverteilung und Materialübergänge müssen weiterhin systematisch gegen die jeweiligen Originalansichten geprüft werden. Deshalb bleibt die gesamte Abnahmematrix unten offen; es wird kein pass vergeben.
+
+Beim ersten Artefaktlauf fehlte die SHA-256-Manifestdatei, weil Playwright sein test-results-Verzeichnis vor dem Rendern leert. Der Speicherort wurde in Commit [22f0879](https://github.com/Smilez1985/PaKaChi-SM/commit/22f08795d992835b75c3732aaaac3569b47e765e) in ein separates Verzeichnis verlegt. Die erneute CI-Ausführung muss den gemeinsamen Upload von Ansichten und Manifest noch bestätigen.
+
 ## Prüfumfang je Form
 
 Jede Zeile wird separat für Tierform und Arbeitsform ausgefüllt. Statuswerte:
