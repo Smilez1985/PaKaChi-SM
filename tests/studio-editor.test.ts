@@ -178,7 +178,7 @@ test('switching the active form restores a deformation preview before the other 
  (editor as unknown as {renderLandmarkDeformationPreview(panel:HTMLElement):void}).renderLandmarkDeformationPreview(panel as unknown as HTMLElement);
  const internal=editor as unknown as {landmarkDeformationPreview:{restore():void;vertexCount:number}|null;landmarkDeformationPreviewForm:'animal'|'humanoid'|null};
  let restored=0;internal.landmarkDeformationPreview={restore(){restored++;},vertexCount:12};internal.landmarkDeformationPreviewForm='animal';
- form.value='humanoid';form.dispatchEvent({type:'change'} as never);
+ form.value='humanoid';form.dispatchEvent(new window.Event('change') as unknown as Event);
  assert.equal(restored,1);
  assert.equal(internal.landmarkDeformationPreview,null);
  assert.equal(internal.landmarkDeformationPreviewForm,null);
