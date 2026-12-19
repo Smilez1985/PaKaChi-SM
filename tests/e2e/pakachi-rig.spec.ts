@@ -37,6 +37,8 @@ for(const [id,label] of [['pakachi-work','PaKaChi · Arbeitsform · Rig'],['paka
   await page.locator('#studio-tab').click();const reloaded=(await points()).items.find((p:any)=>p.name==='LeftWrist');reloaded.position.forEach((n:number,i:number)=>expect(n).toBeCloseTo(moved.position[i],6));
   const loadedFinger=(await points()).items.find((p:any)=>p.name==='LeftIndex2');loadedFinger.rotation.forEach((n:number,i:number)=>expect(n).toBeCloseTo(finger.rotation[i],6));
   await page.locator('#skeleton').uncheck();
+  // Product angles must also be captured outside Studio: disabling the skeleton alone leaves editor handles visible.
+  await page.locator('#player-tab').click();
   for(const side of ['front','back','left']){await page.locator('#view-side').selectOption(side);await canvas.screenshot({path:`test-results/${id}-${side}.png`});}
   expect(errors).toEqual([]);
  });
