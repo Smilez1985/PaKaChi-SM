@@ -195,6 +195,9 @@ test('switching the active form restores a deformation preview before the other 
  assert.equal(internal.pendingLandmarkDeformationReview,null);
  assert.equal(accept.disabled,true);assert.equal(reject.disabled,true);
  assert.match(panel.querySelector('[data-landmark-deformation-preview-status]')?.textContent??'',/Form gewechselt/);
+ const clear=panel.querySelector('button:nth-of-type(2)') as unknown as HTMLButtonElement;
+ internal.pendingLandmarkDeformationReview={form:'humanoid'};internal.landmarkDeformationPreview={restore(){restored++;},vertexCount:12};internal.landmarkDeformationPreviewForm='humanoid';accept.disabled=false;reject.disabled=false;clear.disabled=false;
+ clear.click();assert.equal(restored,2);assert.equal(internal.landmarkDeformationPreview,null);assert.equal(internal.pendingLandmarkDeformationReview,null);assert.equal(accept.disabled,true);assert.equal(reject.disabled,true);assert.equal(clear.disabled,true);
  editor.dispose();window.happyDOM.abort();
 });
 
