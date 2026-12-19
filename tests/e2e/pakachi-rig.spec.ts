@@ -8,7 +8,10 @@ for(const [id,label] of [['pakachi-work','PaKaChi · Arbeitsform · Rig'],['paka
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');await page.locator('#avatar-select').selectOption(id);await expect(page.locator('#message')).toContainText(`${label} bereit`,{timeout:15_000});
   const canvas=page.locator('#viewport canvas');await expect(canvas).toBeVisible();
   await canvas.screenshot({path:`test-results/${id}-character.png`});
-  await page.locator('#studio-tab').click();await page.locator('#skeleton').check();
+  await page.locator('#studio-tab').click();
+  // Capture an explicit product view with rig helpers disabled before testing the skeleton overlay.
+  await page.locator('#skeleton').uncheck();await canvas.screenshot({path:`test-results/${id}-clean.png`});
+  await page.locator('#skeleton').check();
   const points=()=>page.evaluate(()=>window.PaKaChiSM.call('get_studio',{section:'points'}) as any);
   const initial=await points();expect(initial.counts.points).toBe(59);expect(initial.counts.moves).toBe(0);
   const wrist=initial.items.find((p:any)=>p.name==='LeftWrist'),elbow=initial.items.find((p:any)=>p.name==='LeftElbow'),shoulder=initial.items.find((p:any)=>p.name==='LeftShoulder');
