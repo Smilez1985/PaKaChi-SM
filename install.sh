@@ -116,7 +116,16 @@ else
  echo 'API-Backend gewählt. TripoSR wird nicht installiert, verändert oder entfernt; vorhandene lokale Dateien bleiben erhalten.'
 fi
 
-(cd "$app"&&npm ci&&npm run build)
+dependency_script="$app/scripts/installer-node-dependencies.mjs"
+dependency_action="$(node "$dependency_script" --root "$app" --check)"
+if [[ $dependency_action == install ]];then
+ echo 'Node-Abhängigkeiten fehlen oder package-lock.json/Node-Version hat sich geändert; npm ci wird ausgeführt.'
+ (cd "$app"&&npm ci)
+ node "$dependency_script" --root "$app" --record
+elif [[ $dependency_action == skip ]];then
+ echo 'Node-Abhängigkeiten sind unverändert; npm ci wird übersprungen.'
+else fail 'Unbekannter Status der Node-Abhängigkeiten.';fi
+(cd "$app"&&npm run build)
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
 launcher="$HOME/.local/bin/pakachi-sm"
 printf '#!/usr/bin/env bash\ncd %q\nexec npm run local -- --open\n' "$app" > "$launcher";chmod +x "$launcher"

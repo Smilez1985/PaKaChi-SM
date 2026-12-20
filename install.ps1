@@ -152,7 +152,15 @@ if ($selected -eq 'local') {
     Write-Host 'API-Backend gewählt. TripoSR wird nicht installiert, verändert oder entfernt; vorhandene lokale Dateien bleiben erhalten.' -ForegroundColor Yellow
 }
 
-Run npm @('ci') $app
+$dependencyScript = Join-Path $app 'scripts\\installer-node-dependencies.mjs'
+$dependencyAction = (& node $dependencyScript --root $app --check).Trim()
+if ($dependencyAction -eq 'install') {
+    Write-Host 'Node-Abhängigkeiten fehlen oder package-lock.json/Node-Version hat sich geändert; npm ci wird ausgeführt.'
+    Run npm @('ci') $app
+    Run node @($dependencyScript,'--root',$app,'--record')
+} elseif ($dependencyAction -eq 'skip') {
+    Write-Host 'Node-Abhängigkeiten sind unverändert; npm ci wird übersprungen.'
+} else { throw 'Unbekannter Status der Node-Abhängigkeiten.' }
 Run npm @('run','build') $app
 $launcher = Join-Path $app 'start-pakachi.cmd'
 Set-Content -Encoding ASCII $launcher ('@echo off' + [Environment]::NewLine + 'cd /d "' + $app + '"' + [Environment]::NewLine + 'call npm run local -- --open' + [Environment]::NewLine)
