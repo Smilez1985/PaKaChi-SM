@@ -11,6 +11,6 @@ test('browser discovery uses only the authenticated local Gateway',async()=>{
 });
 test('browser discovery fails closed without the local runtime and on Gateway policy denial',async()=>{
  const w=new Window();Object.assign(globalThis,{window:w,document:w.document});const original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({csrf:'b'.repeat(64)});};
- try{await assert.rejects(discoverModelsViaGateway({adapter:'ollama',endpoint:'http://localhost:11434'}),{message:'gateway-unavailable'});assert.equal(calls,0);const meta=document.createElement('meta');meta.name='pakachi-local-runtime';document.head.append(meta);globalThis.fetch=async()=>{calls++;return Response.json({error:'gateway-private-address'},{status:400});};await assert.rejects(discoverModelsViaGateway({adapter:'ollama',endpoint:'http://192.168.1.1'}),{message:'gateway-blocked'});}
+ try{await assert.rejects(discoverModelsViaGateway({adapter:'ollama',endpoint:'http://localhost:11434'}),{message:'gateway-unavailable'});assert.equal(calls,0);const meta=document.createElement('meta');meta.name='pakachi-local-runtime';document.head.append(meta);globalThis.fetch=async()=>{calls++;return calls===1?Response.json({csrf:'b'.repeat(64)}):Response.json({error:'gateway-blocked'},{status:400});};await assert.rejects(discoverModelsViaGateway({adapter:'ollama',endpoint:'http://192.168.1.1'}),{message:'gateway-blocked'});}
  finally{globalThis.fetch=original;w.happyDOM.abort();}
 });
