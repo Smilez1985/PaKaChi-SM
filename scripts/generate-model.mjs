@@ -42,12 +42,12 @@ export async function checkEnvironment({python,repo,device='cuda:0',signal,env}=
  if(!repo){const detected=await discoverLocalTripoSR();if(detected){repo=detected.repo;python=python??detected.python;}}
  python=python??'python';
  const blockers=[],result={python,device,backend:'TripoSR',ready:false,blockers};
- if(!['cpu','cuda:0'].includes(device))throw new Error('Gerät muss cpu oder cuda:0 sein.');
+ if(!['auto','cpu','cuda:0'].includes(device))throw new Error('Gerät muss auto, cpu oder cuda:0 sein.');
  let cwd;
  if(repo){cwd=resolve(repo);try{const source=await readFile(join(cwd,'run.py'));result.backendSourceSha256=sha(source);if(!source.includes('--model-save-format'))blockers.push('TripoSR run.py unterstützt den erwarteten GLB-Aufruf nicht.');}catch{blockers.push('TripoSR run.py fehlt.');cwd=undefined;}}
  else blockers.push('Lokalen TripoSR-Ordner mit --repo angeben.');
  const code=`import importlib.util,json\nr={'missing':[m for m in ['torch','tsr','rembg','xatlas','torchmcubes','PIL'] if importlib.util.find_spec(m) is None]}\nif 'torch' not in r['missing']:\n import torch\n r.update(torch=torch.__version__,cuda=torch.cuda.is_available())\n if r['cuda']: r.update(gpu=torch.cuda.get_device_name(0),vramBytes=torch.cuda.get_device_properties(0).total_memory)\nprint(json.dumps(r))`;
- try{const p=await processRun(python,['-c',code],{cwd,signal,env});if(p.code!==0)throw new Error('Python/PyTorch-Prüfung fehlgeschlagen.');result.runtime=JSON.parse(p.stdout.trim().split('\n').at(-1));if(result.runtime.missing.length)blockers.push('Fehlende Python-Module: '+result.runtime.missing.join(', '));if(device!=='cpu'&&!result.runtime.cuda)blockers.push('CUDA über diesen Python-Interpreter nicht verfügbar. CPU nur ausdrücklich mit --device cpu testen.');}
+ try{const p=await processRun(python,['-c',code],{cwd,signal,env});if(p.code!==0)throw new Error('Python/PyTorch-Prüfung fehlgeschlagen.');result.runtime=JSON.parse(p.stdout.trim().split('\n').at(-1));if(result.runtime.missing.length)blockers.push('Fehlende Python-Module: '+result.runtime.missing.join(', '));if(device==='auto')result.device=result.runtime.cuda?'cuda:0':'cpu';else if(device==='cuda:0'&&!result.runtime.cuda)blockers.push('CUDA über diesen Python-Interpreter nicht verfügbar. CPU mit --device cpu verwenden.');}
  catch(error){blockers.push(error.message);}
  signal?.throwIfAborted();result.ready=blockers.length===0;return result;
 }
@@ -71,7 +71,7 @@ export async function inspectGenerated(file) {
 }
 
 export async function generate(options,{check=checkEnvironment,launch=processRun}={}) {
- const {python,repo,image,output='generated',device='cuda:0',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
+ const {python,repo,image,output='generated',device='auto',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
  const detected=repo?null:await discoverLocalTripoSR();repo=repo??detected?.repo;const runtimePython=python??detected?.python??'python';
  if(!repo||!image)throw new Error('Lokales TripoSR fehlt. Installiere es mit install.ps1/install.sh oder gib --repo an; --image ist erforderlich.');
  if(!Number.isInteger(resolution)||resolution<64||resolution>512)throw new Error('Auflösung muss ganzzahlig zwischen 64 und 512 sein.');
@@ -79,7 +79,7 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
  const input=resolve(image);if(!['.png','.jpg','.jpeg','.webp'].includes(extname(input).toLowerCase()))throw new Error('PNG, JPEG oder WebP erforderlich.');
  const size=(await stat(input)).size;if(!size||size>20*1024*1024)throw new Error('Bild muss zwischen 1 Byte und 20 MiB groß sein.');
  const inputBytes=await readFile(input),environment=await check({python:runtimePython,repo,device,signal,env});signal?.throwIfAborted();if(!environment.ready)throw new Error(environment.blockers.join('\n'));
- const job=join(resolve(output),new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8));await mkdir(job,{recursive:true});
+ device=environment.device;const job=join(resolve(output),new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8));await mkdir(job,{recursive:true});
  const copy=join(job,'source'+extname(input).toLowerCase());await writeFile(copy,inputBytes,{flag:'wx'});
  const args=[join(resolve(repo),'run.py'),copy,'--device',device,'--output-dir',join(job,'result'),'--model-save-format','glb','--mc-resolution',String(resolution)];
  const report={format:'pakachi-generation-report',version:1,backend:'TripoSR',weights:{source:'stabilityai/TripoSR',revision:'not-pinned'},started:new Date().toISOString(),status:'running',input:{name:input.split(/[\\/]/).at(-1),sha256:sha(inputBytes)},environment,command:{python:runtimePython,args},visualReview:'pending',rigReview:'pending',transformationReview:'pending'};
@@ -99,7 +99,7 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
 }
 
 async function main(){
- const {values:v}=parseArgs({options:{check:{type:'boolean'},run:{type:'boolean'},help:{type:'boolean'},python:{type:'string'},repo:{type:'string'},image:{type:'string'},output:{type:'string',default:'generated'},device:{type:'string',default:'cuda:0'},resolution:{type:'string',default:'256'},timeout:{type:'string',default:'1800'}}});
+ const {values:v}=parseArgs({options:{check:{type:'boolean'},run:{type:'boolean'},help:{type:'boolean'},python:{type:'string'},repo:{type:'string'},image:{type:'string'},output:{type:'string',default:'generated'},device:{type:'string',default:'auto'},resolution:{type:'string',default:'256'},timeout:{type:'string',default:'1800'}}});
  if(v.help){console.log('npm run generate:model -- --check --repo TRIPOSR --python PYTHON\nnpm run generate:model -- --run --repo TRIPOSR --python PYTHON --image BILD.png [--output generated] [--device cpu]');return;}
  if(v.check&&v.run)throw new Error('--check oder --run verwenden.');
  if(!v.run){const report=await checkEnvironment(v);console.log(JSON.stringify(report,null,2));process.exitCode=report.ready?0:2;return;}
