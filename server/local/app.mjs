@@ -78,7 +78,8 @@ export async function createLocalApplication({directory=join(root,'.pakachi-loca
     const body=await jsonBody(req);
     if(route==='provider-discovery'){
      const input=z.object({adapter:z.enum(['openai-compatible','ollama','lmstudio','anthropic']),endpoint:z.string().trim().min(1).max(2048),token:z.string().max(8192).optional()}).strict().parse(body);
-     const models=await providerGateway.discover(input);return reply(res,200,{models});
+     const controller=new AbortController();req.once('aborted',()=>controller.abort());
+     const models=await providerGateway.discover(input,{signal:controller.signal});return reply(res,200,{models});
     }
     if(route==='settings'){
      const old=settings.value,next=await settings.update(body);
