@@ -162,8 +162,38 @@ Die Provider-Discovery-Tests belegen bereits Redirect-Sperre, Token-Schutz für 
 5. Tests ergänzen: unbekannte Operation ohne DNS/Socket, Host-Lookalikes, private/reservierte IPs, DNS-Rebinding, Redirect-Hostwechsel, Gateway-Ausfall ohne Fallback und Secret-/Payload-Redaktion.
 6. Erst danach OS-seitige Egress-Regeln für Python-Worker und Child-Prozesse auf Windows/Linux implementieren und in einer echten Prozess-Abnahme prüfen.
 
-**Sicherheitsstatus:** Der aktuelle Code erfüllt die Anforderung „Gateway als einziger externer Netzwerkpunkt“ noch nicht. Insbesondere Provider-Discovery im Renderer und der direkte GitHub-Download im Tunnel sind offene Egress-Pfade. Diese werden nicht als bereits abgesichert bezeichnet.
+**Historischer Auditstatus:** Die damals offenen Provider-Discovery- und Tunnel-Download-Pfade wurden inzwischen teilweise umgestellt. Der aktuelle Implementierungsstand und die weiterhin offenen Egress-Pfade stehen in Abschnitt 9.
 
+## 9. Gateway-Implementierung – Stand 2026-12-20
+
+Der lokale PaKaChi-Server (`server/local/app.mjs`) hostet jetzt das erste serverseitige Gateway-Modul (`server/local/gateway.mjs`). Es ist ein Bestandteil des lokalen Orchestrators, noch kein separat isolierter Prozess und noch keine vollständige Betriebssystem-Sicherheitsgrenze.
+
+### Bereits über das Gateway geführt
+
+- **Provider-Modelllisten:** Die Provider-Oberfläche verwendet `src/local-gateway-client.ts` und ruft ausschließlich `/api/local/provider-discovery` auf. Die lokale Laufzeitkennung ist Voraussetzung; ohne lokale PaKaChi-Laufzeit schlägt die Abfrage geschlossen fehl. Es gibt keinen Browser-Direkt-Fallback. Der API-Aufruf verlangt die lokale HttpOnly-Sitzung und CSRF-Token. Die UI sendet nur Adaptertyp, gespeicherte Basisadresse und den nur sitzungsweise gehaltenen Token; der Gateway leitet daraus ausschließlich die festgelegte GET-Modelllistenroute ab. Prompts und Bilder werden bei dieser Abfrage nicht übertragen.
+- **Tunnel-Client-Release:** `server/local/tunnel.mjs` lädt Release-Metadaten und ZIP-Dateien nicht mehr selbst. Es verwendet die typisierten Gateway-Funktionen `fetchTunnelReleaseMetadata()` und `downloadTunnelRelease()`. Zielhost und Pfad sind fest im Gateway definiert (`api.github.com` bzw. `github.com` für `openai/tunnel-client`); Tag, Plattform und Architektur werden validiert. Größenlimits: 2 MiB Metadaten und 80 MiB Release-Archiv. Der Installer prüft weiterhin den vom Release-Metadatum gelieferten SHA-256-Digest vor der Installation. Ohne Gateway-Funktion gibt es keinen direkten Netzwerk-Fallback.
+
+### Aktuelle Transport- und SSRF-Grenzen
+
+- Externe Providerziele benötigen HTTPS; HTTP ist auf Loopback beschränkt.
+- IPv4- und IPv6-Adressen werden gegen private, reservierte, Dokumentations-, Link-Local-, Multicast- und weitere nicht öffentliche Bereiche geprüft. IPv6 wird nur für erkannte globale Unicast-Adressen zugelassen.
+- Bei DNS-Namen werden alle aufgelösten Adressen geprüft. Sobald eine Antwort nicht öffentlich ist, wird das Ziel abgewiesen. Die Verbindung verwendet die geprüfte IP über eine feste `lookup`-Antwort, behält aber den ursprünglichen Hostnamen für Host-Header und TLS-Zertifikatsprüfung bei.
+- Es gibt keine automatische Redirect-Verfolgung. Antworten und Laufzeiten sind begrenzt; Modelllistenantworten maximal 1 MiB, höchstens zehn Seiten und 5.000 Modell-IDs.
+- Provider-Tokens bleiben im UI-Sitzungsspeicher und werden nur bei einer ausdrücklich ausgelösten Modelllistenabfrage an den Gateway übergeben. Die Gateway-Antwort enthält keine Zugangsdaten.
+
+### Tests und verbleibende Lücken
+
+Regressionen decken private/reservierte IPv4- und IPv6-Ziele, gemischte DNS-Antworten, DNS-Auflösung, Loopback, feste Tunnel-Release-URLs, Größenlimits, CSRF-/Sitzungsschutz, fehlenden Gateway ohne Fallback und die Browser-Anbindung ab. Der Image-Reference-Workflow wurde um `tests/provider-gateway.test.mjs`, `tests/local-gateway.test.mjs`, `tests/local-gateway-client.test.ts` und `tests/local-tunnel.test.mjs` erweitert.
+
+**Noch nicht erfüllt ist „Gateway als einziger Netzwerkpunkt“ für die gesamte Anwendung:**
+
+- `scripts/setup-ollama.mjs` fragt die externe Ollama-Registry direkt ab. Der lokale Ollama-Dienst führt den eigentlichen Modell-Pull selbst aus; dieser Pfad ist noch nicht durch das Gateway kontrolliert.
+- Die TripoSR-Generation kommuniziert derzeit direkt mit ihrem lokalen Loopback-Dienst. Das ist kein externer Provider-Egress, aber noch keine einheitliche lokale Gateway-Capability.
+- Modell-/Paketdownloads, weitere Provider-Ausführungen, Updates und spätere Plugins müssen noch in die Route-/Capability-Registry überführt werden.
+- OS-seitige Egress-Sperren für Worker und Kindprozesse unter Windows/Linux fehlen. Der Node-/Python-Code allein kann nicht garantieren, dass fehlerhafte Abhängigkeiten keine eigenen Sockets öffnen.
+- Eine vollständige Audit-Policy mit Benutzerfreigabe pro externer Route, zentraler Secret-Verwaltung und redigierten Entscheidungsprotokollen ist noch offen.
+
+**Sicherheitsstatus:** Provider-Modelllisten und Tunnel-Client-Release laufen über den lokalen Gateway. Die globale Egress-Isolation ist ausdrücklich noch nicht abgeschlossen. Kein stiller Cloud- oder Direktzugriffs-Fallback ist vorgesehen.
 ## Quellen
 
 - [TripoSR README](https://github.com/VAST-AI-Research/TripoSR)
