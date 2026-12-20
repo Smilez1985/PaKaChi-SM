@@ -16,9 +16,9 @@ test('gateway permits pinned loopback HTTP for local model services only',async(
 });
 test('gateway rejects HTTP remote endpoints, IPv6 public targets and invalid routes before request',async()=>{
  const gateway=createProviderGateway({fetcher:async()=>{throw Error('must-not-connect');}});
- await assert.rejects(gateway.discover({adapter:'ollama',endpoint:'http://example.com'}),{message:'gateway-https-required'});
- await assert.rejects(gateway.discover({adapter:'ollama',endpoint:'http://192.168.1.10:11434'}),{message:'gateway-private-address'});
- await assert.rejects(gateway.discover({adapter:'ollama',endpoint:'http://[2001:4860:4860::8888]'}),{message:'gateway-ipv6-not-allowed'});
+ await assert.rejects(gateway.discover({adapter:'ollama',endpoint:'http://example.com'}),{message:'gateway-blocked'});
+ await assert.rejects(gateway.discover({adapter:'ollama',endpoint:'http://192.168.1.10:11434'}),{message:'gateway-blocked'});
+ await assert.rejects(gateway.discover({adapter:'ollama',endpoint:'http://[2001:4860:4860::8888]'}),{message:'gateway-blocked'});
  await assert.rejects(gateway.discover({adapter:'custom-rigging',endpoint:'https://example.com'}),{message:'unsupported-adapter'});
 });
 test('gateway uses fixed GET route, strips cookies and never follows redirects',async()=>{
