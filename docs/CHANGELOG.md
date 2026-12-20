@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- PaKaChi erhält mit `scripts/hardware-probe-adapter.mjs` einen ersten Adapter für die Schema-2-Hardwareprobe aus `Smilez1985/LLM_Cross-Compiler_Framework`. Er liest CPU-/RAM-/GPU-/VRAM-Merkmale ohne Shell, Netzwerk oder Installationsschritte ein und bewertet den TripoSR-GPU-Richtwert von 6 GiB ausdrücklich als dedizierten VRAM, nicht als System-RAM. Regressionen für Discovery, Schema-Parsing, CPU-Fallback und VRAM-Schwelle ergänzt; CI-Ausführung des neuen Tests ist noch ausstehend. Die Installer rufen den Adapter noch nicht auf. Stand: 2026-12-20.
 - Installer-Roadmap präzisiert: TripoSR-Backendwahl lokal/API ist dauerhaft zu speichern und durch erneutes Ausführen des idempotenten Installers reversibel (API → lokal), ohne vorhandene Projekte, Modelle oder Zugangsdaten zu überschreiben. Lokale TripoSR-Erkennung muss auch fremd bzw. vor PaKaChi installierte Umgebungen finden und validieren. Hardwareprüfung trennt System-RAM von GPU-VRAM (ca. 6 GB als TripoSR-GPU-Richtwert), sieht CPU-Fallback vor und soll das bestehende `hardware_probe`-/Builder-System aus `llm_conversion_framework` wiederverwenden. Ein Llama.cpp-Server wird nur bei tatsächlichem Bedarf einer ausgewählten Komponente eingerichtet. Stand: 2026-12-20.
 
 ### Added
