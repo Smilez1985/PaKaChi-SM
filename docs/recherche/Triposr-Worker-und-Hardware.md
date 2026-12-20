@@ -208,3 +208,11 @@ Regressionen decken private/reservierte IPv4- und IPv6-Ziele, gemischte DNS-Antw
 - [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
 - [Node.js HTTP API – Proxy security considerations](https://nodejs.org/api/http.html)
 - [Node.js Enterprise Network Configuration](https://nodejs.org/learn/http/enterprise-network-configuration)
+
+## 10. Pinned TripoSR-Assets und Gateway-Download
+
+Die TripoSR-Gewichte werden nicht mehr als frei auflösbare Modell-ID behandelt. Für den Asset-Manager ist die Modellrevision `2ba2f5591f8eb0821784764ab9ab99a12e1abb08` festgelegt. Erlaubt sind ausschließlich `config.yaml`, `model.ckpt` und `facebook/dino-vitb16/config.json`; die Gewichte werden mit SHA-256, die kleinen Konfigurationsdateien mit Git-Blob-SHA-1 geprüft. Downloads werden größenbegrenzt in temporäre Dateien geschrieben und erst nach vollständiger Prüfung atomar aktiviert. Vorhandene Dateien werden vor Wiederverwendung erneut geprüft.
+
+Die HTTPS-Weiterleitung darf nur auf explizit dokumentierte Hugging-Face-Downloadhosts erfolgen. Die aktuelle offizielle Hub-Dokumentation nennt unter anderem `huggingface.co`, `cas-server.xethub.hf.co`, `transfer.xethub.hf.co`, regionale CDN-Hosts und LFS-CDNs; sie warnt vor wechselnden Download-Endpunkten. Deshalb gibt es keine pauschale `*.hf.co`-Freigabe. Ein unbekannter Redirect-Host blockiert den Download und muss anhand einer dokumentierten Upstream-Änderung geprüft und gezielt ergänzt werden. [Hugging Face: Download hinter Proxy/Firewall](https://huggingface.co/docs/hub/models-downloading).
+
+**Integrationsstatus:** Der neue Asset-Manager ist eine isolierte Gateway-Komponente mit injizierbarem Transport für Tests. Er ist in diesem Commit noch nicht an den lokalen Installations-/Generierungsablauf angeschlossen; insbesondere darf daraus noch keine Behauptung abgeleitet werden, dass TripoSR bereits offline läuft oder seine direkten Downloads unterbunden sind. Als nächster Integrationsschritt folgen lokaler Gateway-Endpunkt, Offline-Worker-Aufruf und OS-seitige Egress-Sperre.
