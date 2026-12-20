@@ -17,6 +17,13 @@ test('generation keeps input unchanged, separates runs and records a technically
   assert.deepEqual(await readFile(join(result.job,result.report.model.file)),orientTripoSRGlb(glb()));
  }
 });
+test('persistent worker is reused by generation and supplies its GLB without spawning one-shot TripoSR',async t=>{
+ const f=await fixture(t);let calls=0,workerRuns=0;
+ const worker={run:async({image,outputDir,resolution})=>{workerRuns++;assert.ok(image.startsWith(f.root));assert.equal(resolution,256);const destination=join(outputDir,'0');await mkdir(destination,{recursive:true});await writeFile(join(destination,'mesh.glb'),glb());return {type:'completed'};}};
+ const launch=async()=>{calls++;throw Error('one-shot launcher must not be used when worker is supplied');};
+ const result=await generate({...f.options,worker},{check:f.check,launch,verifyAssets:async()=>({revision:'fixture-revision',files:[]})});
+ assert.equal(workerRuns,1);assert.equal(calls,0);assert.equal(result.report.status,'generated-unreviewed');assert.deepEqual(await readFile(join(result.job,result.report.orientation.nativeFile)),glb());
+});
 test('backend errors and invalid outputs produce failed reports, never success',async t=>{const f=await fixture(t);for(const launch of [async()=>({code:7}),async()=>({code:0}),async()=>{throw new Error('timeout');}]){const r=await generate(f.options,{check:f.check,launch,verifyAssets:async()=>({revision:'fixture-revision',files:[]})});assert.equal(r.report.status,'failed');assert.ok(r.report.error);assert.equal(JSON.parse(await readFile(join(r.job,'report.json'),'utf8')).status,'failed');}});
 test('blocked preflight and invalid input cannot start generation',async t=>{const f=await fixture(t);let calls=0;const launch=async()=>{calls++;return {code:0};};await assert.rejects(()=>generate(f.options,{check:async()=>({ready:false,blockers:['no GPU']}),launch,verifyAssets:async()=>({revision:'fixture-revision',files:[]})}),/no GPU/);await assert.rejects(()=>generate({...f.options,resolution:Infinity},{check:f.check,launch,verifyAssets:async()=>({revision:'fixture-revision',files:[]})}));assert.equal(calls,0);const environment=await checkEnvironment({python:join(f.root,'no-python'),repo:f.root});assert.equal(environment.ready,false);assert.ok(environment.blockers.length>=2);});
 test('TripoSR orientation maps native front to player front without changing geometry bytes or rotating twice',async t=>{

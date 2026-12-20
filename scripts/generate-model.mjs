@@ -80,7 +80,7 @@ export async function inspectGenerated(file) {
 }
 
 export async function generate(options,{check=checkEnvironment,launch=processRun,verifyAssets=verifyTripoSRAssets}={}) {
- let {python,repo,image,modelAssetsDir,output='generated',device='auto',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
+ let {python,repo,image,modelAssetsDir,output='generated',device='auto',resolution=256,timeout=1800,signal,env,worker}=options;signal?.throwIfAborted();
  const detected=repo?null:await discoverLocalTripoSR();repo=repo??detected?.repo;const runtimePython=python??detected?.python??'python';
  if(!repo||!image)throw new Error('Lokales TripoSR fehlt. Installiere es mit install.ps1/install.sh oder gib --repo an; --image ist erforderlich.');
  if(!modelAssetsDir)throw new Error('TripoSR-Gewichte fehlen. Zuerst über das lokale PaKaChi-Gateway vorbereiten.');
@@ -98,8 +98,12 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
  const report={format:'pakachi-generation-report',version:1,backend:'TripoSR',weights:{source:'stabilityai/TripoSR',revision:TRIPOSR_REVISION,assets:assets.files},started:new Date().toISOString(),status:'running',input:{name:input.split(/[\\/]/).at(-1),sha256:sha(inputBytes)},environment,command:{python:runtimePython,args},visualReview:'pending',rigReview:'pending',transformationReview:'pending'};
  const manifest=join(job,'report.json'),save=()=>writeFile(manifest,JSON.stringify(report,null,2)+'\n');await save();const start=performance.now();let log='';
  try{
-  const p=await launch(runtimePython,args,{cwd:resolve(repo),env:workerEnv,timeout:timeout*1000,signal,onData:data=>{log=(log+data).slice(-2000000);}});
-  signal?.throwIfAborted();if(p.code!==0)throw new Error(`Generator fehlgeschlagen (Exit ${p.code}); siehe generator.log.`);
+  if(worker){
+   await worker.run({image:copy,outputDir:join(job,'result'),resolution,signal,timeout:timeout*1000});
+  }else{
+   const p=await launch(runtimePython,args,{cwd:resolve(repo),env:workerEnv,timeout:timeout*1000,signal,onData:data=>{log=(log+data).slice(-2000000);}});
+   signal?.throwIfAborted();if(p.code!==0)throw new Error(`Generator fehlgeschlagen (Exit ${p.code}); siehe generator.log.`);
+  }
   const glb=join(job,'result','0','mesh.glb'),native=await readFile(glb);
   if(native.length>MAX_BYTES)throw new Error('GLB überschreitet 50 MiB.');
   await writeFile(join(job,'result','0','mesh-native.glb'),native,{flag:'wx'});

@@ -26,6 +26,8 @@ on:
       - 'server/local/app.mjs'
       - 'server/local/jobs.mjs'
       - 'scripts/triposr-offline-runner.py'
+      - 'scripts/triposr-jsonl-worker.py'
+      - 'server/local/triposr-worker.mjs'
       - 'src/local-gateway-client.ts'
       - 'src/options.ts'
       - 'src/provider-panel.ts'
