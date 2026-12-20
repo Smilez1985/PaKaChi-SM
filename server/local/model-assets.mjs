@@ -17,6 +17,7 @@ const FILES=Object.freeze([
 ]);
 const ALLOWED_HOSTS=new Set(['huggingface.co','cas-server.xethub.hf.co','cas-server.xethub-eu.hf.co','transfer.xethub.hf.co','transfer.xethub-eu.hf.co','us.aws.cdn.hf.co','us.gcp.cdn.hf.co','cdn-lfs-us-1.hf.co','cdn-lfs-eu-1.hf.co']);
 const gitBlobHash=bytes=>createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+async function hashFile(path,algorithm){const hash=createHash(algorithm);let size=0;for await(const chunk of createReadStream(path)){size+=chunk.length;hash.update(chunk);}return {size,digest:hash.digest('hex')};}
 
 function requestHttps(url,{resolver=lookup,signal,pinned}={}){
  return new Promise(async(resolve,reject)=>{
@@ -69,7 +70,20 @@ async function fetchFile(url,{resolver=lookup,requestImpl,signal,maxBytes,destin
  }catch(error){response.body.destroy?.();await rm(temporary,{force:true}).catch(()=>{});throw error;}
 }
 
-/** Verifies the pinned assets without loading the multi-gigabyte checkpoint into memory. */\nexport async function verifyTripoSRAssets(directory){\n const result={revision:TRIPOSR_REVISION,files:[]};\n for(const item of FILES){const path=join(directory,item.path);const measured=await hashFile(path,item.sha256?'sha256':'sha1');if(!measured.size||measured.size>item.maxBytes)throw new Error('triposr-assets-missing-or-invalid');if(item.sha256){if(measured.digest!==item.sha256)throw new Error('triposr-assets-checksum-mismatch');}else{const bytes=await readFile(path);if(gitBlobHash(bytes)!==item.gitBlobSha1)throw new Error('triposr-assets-checksum-mismatch');}result.files.push({path:item.path,status:'verified',bytes:measured.size});}\n return result;\n}\n\n/** Fetches only the pinned public TripoSR assets; never accepts URLs or filenames from callers. */
+/** Verifies the pinned assets without loading the multi-gigabyte checkpoint into memory. */
+export async function verifyTripoSRAssets(directory){
+ const result={revision:TRIPOSR_REVISION,files:[]};
+ for(const item of FILES){
+  const path=join(directory,item.path),measured=await hashFile(path,item.sha256?'sha256':'sha1');
+  if(!measured.size||measured.size>item.maxBytes)throw new Error('triposr-assets-missing-or-invalid');
+  if(item.sha256){if(measured.digest!==item.sha256)throw new Error('triposr-assets-checksum-mismatch');}
+  else if(gitBlobHash(await readFile(path))!==item.gitBlobSha1)throw new Error('triposr-assets-checksum-mismatch');
+  result.files.push({path:item.path,status:'verified',bytes:measured.size});
+ }
+ return result;
+}
+
+/** Fetches only the pinned public TripoSR assets; never accepts URLs or filenames from callers. */
 export async function ensureTripoSRAssets(directory,{resolver=lookup,requestImpl,signal}={}){
  await mkdir(directory,{recursive:true});
  const result={revision:TRIPOSR_REVISION,files:[]};
@@ -77,10 +91,9 @@ export async function ensureTripoSRAssets(directory,{resolver=lookup,requestImpl
   signal?.throwIfAborted();
   const destination=join(directory,item.path);let valid=false;
   try{
-   const info=await stat(destination);
-   if(info.size>0&&info.size<=item.maxBytes){
-    const bytes=await readFile(destination);
-    valid=item.sha256?createHash('sha256').update(bytes).digest('hex')===item.sha256:gitBlobHash(bytes)===item.gitBlobSha1;
+   const measured=await hashFile(destination,item.sha256?'sha256':'sha1');
+   if(measured.size>0&&measured.size<=item.maxBytes){
+    valid=item.sha256?measured.digest===item.sha256:gitBlobHash(await readFile(destination))===item.gitBlobSha1;
    }
   }catch{}
   if(!valid){

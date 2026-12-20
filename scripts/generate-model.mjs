@@ -82,7 +82,8 @@ export async function inspectGenerated(file) {
 export async function generate(options,{check=checkEnvironment,launch=processRun,verifyAssets=verifyTripoSRAssets}={}) {
  let {python,repo,image,modelAssetsDir,output='generated',device='auto',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
  const detected=repo?null:await discoverLocalTripoSR();repo=repo??detected?.repo;const runtimePython=python??detected?.python??'python';
- if(!repo||!image)throw new Error('Lokales TripoSR fehlt. Installiere es mit install.ps1/install.sh oder gib --repo an; --image ist erforderlich.');\n if(!modelAssetsDir)throw new Error('TripoSR-Gewichte fehlen. Zuerst über das lokale PaKaChi-Gateway vorbereiten.');\n const assets=await verifyAssets(resolve(modelAssetsDir));signal?.throwIfAborted();
+ if(!repo||!image)throw new Error('Lokales TripoSR fehlt. Installiere es mit install.ps1/install.sh oder gib --repo an; --image ist erforderlich.');
+ if(!modelAssetsDir)throw new Error('TripoSR-Gewichte fehlen. Zuerst über das lokale PaKaChi-Gateway vorbereiten.');\n const assets=await verifyAssets(resolve(modelAssetsDir));signal?.throwIfAborted();
  if(!Number.isInteger(resolution)||resolution<64||resolution>512)throw new Error('Auflösung muss ganzzahlig zwischen 64 und 512 sein.');
  if(!Number.isInteger(timeout)||timeout<1||timeout>86400)throw new Error('Zeitlimit muss zwischen 1 und 86400 Sekunden liegen.');
  const input=resolve(image);if(!['.png','.jpg','.jpeg','.webp'].includes(extname(input).toLowerCase()))throw new Error('PNG, JPEG oder WebP erforderlich.');
@@ -90,7 +91,9 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
  const inputBytes=await readFile(input),environment=await check({python:runtimePython,repo,device,signal,env});signal?.throwIfAborted();if(!environment.ready)throw new Error(environment.blockers.join('\n'));
  device=environment.device??device;const job=join(resolve(output),new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8));await mkdir(job,{recursive:true});
  const copy=join(job,'source'+extname(input).toLowerCase());await writeFile(copy,inputBytes,{flag:'wx'});
- const runner=fileURLToPath(new URL('./triposr-offline-runner.py',import.meta.url));\n const args=[runner,join(resolve(repo),'run.py'),copy,'--pretrained-model-name-or-path',resolve(modelAssetsDir),'--device',device,'--output-dir',join(job,'result'),'--model-save-format','glb','--mc-resolution',String(resolution)];\n const workerEnv={...env,HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',PAKACHI_DINO_CONFIG:join(resolve(modelAssetsDir),'facebook','dino-vitb16','config.json')};
+ const runner=fileURLToPath(new URL('./triposr-offline-runner.py',import.meta.url));
+ const args=[runner,join(resolve(repo),'run.py'),copy,'--pretrained-model-name-or-path',resolve(modelAssetsDir),'--device',device,'--output-dir',join(job,'result'),'--model-save-format','glb','--mc-resolution',String(resolution)];
+ const workerEnv={...env,HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',PAKACHI_DINO_CONFIG:join(resolve(modelAssetsDir),'facebook','dino-vitb16','config.json')};
  const report={format:'pakachi-generation-report',version:1,backend:'TripoSR',weights:{source:'stabilityai/TripoSR',revision:TRIPOSR_REVISION,assets:assets.files},started:new Date().toISOString(),status:'running',input:{name:input.split(/[\\/]/).at(-1),sha256:sha(inputBytes)},environment,command:{python:runtimePython,args},visualReview:'pending',rigReview:'pending',transformationReview:'pending'};
  const manifest=join(job,'report.json'),save=()=>writeFile(manifest,JSON.stringify(report,null,2)+'\n');await save();const start=performance.now();let log='';
  try{
