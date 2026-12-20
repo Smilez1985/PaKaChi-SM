@@ -138,6 +138,32 @@ Node.js unterstützt Proxy-Konfiguration für Unternehmensnetzwerke; die offizie
 
 Die Gateway-Architektur ist eine Sicherheitsgrenze mit expliziten OS-seitigen Abnahmekriterien. Ohne OS-Egress-Sperre ist „ein einziger Netzwerkpunkt“ nur eine Architekturkonvention und keine harte Prozessisolation.
 
+## 8. Tatsächlicher Netzwerk-Egress im aktuellen Code (Audit 2026-12-20)
+
+Der Code-Audit auf develop (97fd24f) bestätigt, dass die Gateway-Sicherheitsgrenze noch nicht durchgängig umgesetzt ist:
+
+| Fundstelle | Tatsächliches Verhalten | Konsequenz |
+|---|---|---|
+| server/generation.mjs | Lokaler HTTP-Dienst auf 127.0.0.1 mit Bearer-Token, Origin-/Host-Prüfung und Einzelauftragslimit. | Gute lokale Transportgrenze, aber kein zentraler externer Egress-Gateway. |
+| server/local/tunnel.mjs | fetch() lädt Release-Metadaten von api.github.com und das ZIP über eine GitHub-Release-URL. Die Prüfsumme wird danach gegen das Release-Metadatum verglichen. | Direkter externer Egress aus dem lokalen Anwendungsprozess; muss auf typisierte Gateway-Operationen umgestellt werden. |
+| src/provider-discovery.ts | Browserseitiges fetch() fragt /models bzw. Ollama /api/tags an. Profil-Endpunkte sind frei konfigurierbar; Redirects sind deaktiviert und Antworten begrenzt. | Renderer kommuniziert direkt mit konfigurierten Zielen. Die vorhandenen URL-/Token-Prüfungen ersetzen weder Gateway-Freigabe noch DNS-/IP-Prüfung. |
+| src/generation-adapter.ts | Browserseitiges fetch() spricht ausschließlich den lokal validierten TripoSR-Endpunkt auf 127.0.0.1 an. | Lokale Gateway-Kommunikation; künftig über den zentralen Loopback-Gateway-Vertrag vereinheitlichen. |
+| src/main.ts | fetch() lädt lokale, unter BASE_URL bereitgestellte Avatar-/Model-Zoo-Dateien. | Kein externer Provider-Egress, bleibt aber eine lokale HTTP-Ressource. |
+| server/local/tunnel.mjs Statusprüfung | fetcher() fragt die aus einer lokalen Health-Datei gelesene Loopback-Adresse ab. | Lokale Prozessdiagnose, keine externe Route; Ziel trotzdem strikt auf Loopback begrenzt. |
+
+Die Provider-Discovery-Tests belegen bereits Redirect-Sperre, Token-Schutz für Remote-HTTP, Größenlimit, Timeout und Abbruch. Sie testen jedoch keine Gateway-Route, DNS-Auflösung, IP-Klassifikation oder OS-Egress-Sperre. Der Tunnel-Test injiziert aktuell einen generischen Fetcher und prüft Release-Digest/Installation; auch hier fehlt eine Gateway-Policy.
+
+### Umsetzungsreihenfolge aus dem Audit
+
+1. Einen serverseitigen Gateway-Prozess/Modulvertrag mit typisierten Operationen einführen. Keine generische URL-Proxyfunktion und keine vom Renderer gelieferten freien Ziel-URLs.
+2. Tunnel-Metadaten und Release-Download auf explizite Gateway-Operationen umstellen; Redirect-Ziele einzeln validieren, DNS-Ergebnisse gegen nicht-öffentliche/reservierte IPv4-/IPv6-Bereiche prüfen und die Verbindung an die validierte IP binden.
+3. Provider-Discovery aus dem Renderer entfernen. Die UI sendet nur Profil-ID/Operation an das Gateway; Endpunkt, Credential und Route werden serverseitig aus einer registrierten/freigegebenen Capability aufgelöst.
+4. Provider-Ausführung und spätere Modell-/Paketdownloads in dieselbe Route-Registry überführen. Lokale Loopback-Dienste getrennt als lokale Capability markieren.
+5. Tests ergänzen: unbekannte Operation ohne DNS/Socket, Host-Lookalikes, private/reservierte IPs, DNS-Rebinding, Redirect-Hostwechsel, Gateway-Ausfall ohne Fallback und Secret-/Payload-Redaktion.
+6. Erst danach OS-seitige Egress-Regeln für Python-Worker und Child-Prozesse auf Windows/Linux implementieren und in einer echten Prozess-Abnahme prüfen.
+
+**Sicherheitsstatus:** Der aktuelle Code erfüllt die Anforderung „Gateway als einziger externer Netzwerkpunkt“ noch nicht. Insbesondere Provider-Discovery im Renderer und der direkte GitHub-Download im Tunnel sind offene Egress-Pfade. Diese werden nicht als bereits abgesichert bezeichnet.
+
 ## Quellen
 
 - [TripoSR README](https://github.com/VAST-AI-Research/TripoSR)

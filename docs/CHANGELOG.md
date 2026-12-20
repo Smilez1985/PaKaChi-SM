@@ -1,7 +1,8 @@
 ## [Unreleased]
 
 ### Changed
-- Worker-Bedienung auf eine zustandsabhängige Umschalt-Schaltfläche vereinheitlicht. Gateway als alleiniger Netzwerk-Orchestrator mit deny-by-default Route-/Capability-Policy, SSRF-/DNS-Schutz, Secret-Isolation, kontrollierten Downloads und OS-seitiger Egress-Sperre als verbindliches Design ergänzt.
+- Worker-Bedienung auf eine zustandsabhängige Umschalt-Schaltfläche vereinheitlicht. Gateway als alleiniger Netzwerk-Orchestrator mit deny-by-default Route-/Capability-Policy, SSRF-/DNS-Schutz, Secret-Isolation, kontrollierten Downloads und OS-seitiger Egress-Sperre als verbindliches Ziel-Design dokumentiert; die Durchsetzung im Code ist noch offen.
+- Netzwerk-Egress-Audit auf develop durchgeführt: src/provider-discovery.ts führt Modelllistenabfragen direkt im Renderer aus; server/local/tunnel.mjs lädt GitHub-Release-Metadaten und -Binärdateien direkt. server/generation.mjs ist ein lokaler TripoSR-Transport, nicht der zentrale externe Gateway. Befunde und Umsetzungsreihenfolge in [Triposr-Worker-und-Hardware.md](recherche/Triposr-Worker-und-Hardware.md) dokumentiert. Keine CI ausgelöst (Dokumentationsänderung). Stand: 2026-12-20.
 
 
 ### Changed
