@@ -38,4 +38,4 @@ async function main(){
  if(!Object.keys(patch).length)throw new Error('Mindestens --backend, --repo, --python oder --api-profile angeben.');
  console.log(JSON.stringify(await writeInstallerState(values.file,patch)));
 }
-if(process.argv[1]&&import.meta.url===new URL(`file://${resolve(process.argv[1]).replace(/\\/g,'/')}`).href)main().catch(error=>{console.error(error.message);process.exitCode=1;});
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)main().catch(error=>{console.error(error.message);process.exitCode=1;});
