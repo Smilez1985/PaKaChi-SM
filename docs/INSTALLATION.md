@@ -28,7 +28,7 @@ TripoSR wird aus dem öffentlichen Open-Source-Repository `https://github.com/VA
 
 ## Hardware und Grenzen des ersten Installer-Stands
 
-Der erste Bootstrap installiert absichtlich den PyTorch-CPU-Build, damit die Einrichtung nicht von einer bestimmten NVIDIA-/CUDA-Kombination abhängt. Das ist kompatibel, aber bei der Inferenz deutlich langsamer. Eine automatische GPU-Erkennung und passende CUDA-/MPS-Auswahl, eine Studio-geführte Erkennung vorhandener TripoSR-Installationen sowie automatisierte Windows-/Linux-Installer-Regressionen sind noch offen und stehen in `docs/ROADMAP.md`. Auf Windows setzt die automatische Installation fehlender Basiswerkzeuge `winget` voraus. Linux benötigt eine unterstützte Distribution und Berechtigungen zur Installation der fehlenden Systempakete.
+Der erste Bootstrap installiert absichtlich den PyTorch-CPU-Build, damit die Einrichtung nicht von einer bestimmten NVIDIA-/CUDA-Kombination abhängt. Das ist kompatibel, aber bei der Inferenz deutlich langsamer. Die Generierungs-CLI erkennt inzwischen die PaKaChi-verwaltete TripoSR-Installation unter `tools/TripoSR` samt virtueller Umgebung und wählt bei `--device auto` CUDA, falls im installierten PyTorch verfügbar, andernfalls CPU. Eine Studio-geführte Erkennung/Setup-Anleitung sowie automatisierte Windows-/Linux-Installer-Regressionen sind noch offen und stehen in `docs/ROADMAP.md`. Auf Windows setzt die automatische Installation fehlender Basiswerkzeuge `winget` voraus. Linux benötigt eine unterstützte Distribution und Berechtigungen zur Installation der fehlenden Systempakete.
 
 ## Wiederholte Ausführung
 
