@@ -109,6 +109,13 @@ if ($selected -eq 'local') {
         Run $pyCmd (@($pyArgs) + @('-m','venv',$venv))
     }
     if (-not (Test-Path $tp)) { throw 'Isolierte TripoSR-Python-Umgebung konnte nicht erstellt werden.' }
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Get-Command cl -ErrorAction SilentlyContinue) -and -not (Test-Path $vswhere)) {
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'Für native TripoSR-Abhängigkeiten fehlen C++-Buildwerkzeuge; winget ist nicht verfügbar.' }
+        if (Ask 'Visual Studio Build Tools 2022 (C++-Buildwerkzeuge) für fehlende TripoSR-Pakete installieren?') {
+            Run winget @('install','--id','Microsoft.VisualStudio.2022.BuildTools','-e','--silent','--override','--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended','--accept-package-agreements','--accept-source-agreements')
+        }
+    }
     & $tp -c 'import torch,tsr,rembg,xatlas,torchmcubes,PIL' 2>$null
     if ($LASTEXITCODE -ne 0) {
         & $tp -c 'import torch' 2>$null
