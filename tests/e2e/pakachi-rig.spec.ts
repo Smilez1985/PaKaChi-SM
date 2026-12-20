@@ -39,7 +39,7 @@ for(const [id,label] of [['pakachi-work','PaKaChi · Arbeitsform · Rig'],['paka
   await page.locator('#skeleton').uncheck();
   // Product angles must also be captured outside Studio: disabling the skeleton alone leaves editor handles visible.
   await page.locator('#player-tab').click();
-  for(const side of ['front','back','left']){await page.locator('#view-side').selectOption(side);await canvas.screenshot({path:`test-results/${id}-${side}.png`});}
+  for(const side of ['front','back','left']){await page.locator('#reset-camera').click();await page.locator('#view-side').selectOption(side);await canvas.screenshot({path:`test-results/${id}-${side}.png`});}
   expect(errors).toEqual([]);
  });
 }
