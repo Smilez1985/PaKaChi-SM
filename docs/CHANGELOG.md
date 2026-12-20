@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Added
+
+- Windows- und Linux-Bootstrap-Installer ergänzt: `install.ps1` bzw. `install.sh` fragen den Installationsort ab, prüfen vorhandene Werkzeuge, richten PaKaChi und eine lokale TripoSR-venv ein, installieren PyTorch zunächst als CPU-Build, bauen PaKaChi und erstellen Startverknüpfungen. Die Installationsanleitung hält die noch offenen Punkte ausdrücklich fest: GPU-spezifische PyTorch-Auswahl, Studio-Erkennung/Setup-Angebot und automatisierte Installer-Regressionen. Details: [INSTALLATION.md](INSTALLATION.md). Stand: 2026-12-20.
+
+
 ### Security
 - Vite von 8.3.4 auf den gepatchten Stand 8.3.7 aktualisiert; Rolldown und alle optionalen Plattform-Bindings auf 1.2.18 synchronisiert. Damit wird GHSA-p4f5-76q4-ffq7 (kritische RCE bei netzwerkexponiertem Dev-Server) adressiert. Lockfile-Integrities und Auflösungen aktualisiert; Dependency-Audit im Image-Reference-CI #49999023316 erfolgreich.
 
