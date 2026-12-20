@@ -19,6 +19,12 @@ if ! command -v git >/dev/null;then
 fi
 node_ok=false
 if command -v node >/dev/null;then major="$(node -p 'Number(process.versions.node.split(".")[0])')";[[ $major -ge 24 ]]&&node_ok=true;fi
+if [[ $node_ok != true ]] && ! command -v curl >/dev/null;then
+ if [[ -f /etc/debian_version ]] && command -v apt-get >/dev/null;then ask 'curl zum verifizierten Node.js-Download mit apt installieren?'||fail 'curl fehlt';install_pkgs apt-get -y install curl
+ elif [[ -f /etc/fedora-release ]] && command -v dnf >/dev/null;then ask 'curl zum verifizierten Node.js-Download mit dnf installieren?'||fail 'curl fehlt';install_pkgs dnf -y install curl
+ elif [[ -f /etc/arch-release ]] && command -v pacman >/dev/null;then ask 'curl zum verifizierten Node.js-Download mit pacman installieren?'||fail 'curl fehlt';install_pkgs pacman -S --needed --noconfirm curl
+ else fail 'curl fehlt; bitte manuell installieren.';fi
+fi
 if [[ $node_ok != true ]];then
  arch="$(uname -m)";case "$arch" in x86_64) na=x64;;aarch64|arm64) na=arm64;;*) fail "Node.js-Architektur nicht unterstützt: $arch";;esac
  nd="$HOME/.local/opt/node-v24";tmp="$(mktemp -d)";trap 'rm -rf "$tmp"' EXIT;base='https://nodejs.org/dist/latest-v24.x'
@@ -80,6 +86,12 @@ if [[ $backend == local ]];then
    elif [[ -f /etc/fedora-release ]] && command -v dnf >/dev/null;then ask 'Python 3, Header und C++-Buildwerkzeuge mit dnf installieren?'||fail 'Python/Buildwerkzeuge fehlen';install_pkgs dnf -y install python3 python3-pip python3-devel gcc gcc-c++ make
    elif [[ -f /etc/arch-release ]] && command -v pacman >/dev/null;then ask 'Python und Buildwerkzeuge mit pacman installieren?'||fail 'Python/Buildwerkzeuge fehlen';install_pkgs pacman -S --needed --noconfirm python python-pip base-devel
    else fail 'Python >=3.10 mit venv und C++-Buildwerkzeuge fehlen.';fi
+  fi
+  if ! command -v g++ >/dev/null || ! command -v make >/dev/null;then
+   if [[ -f /etc/debian_version ]] && command -v apt-get >/dev/null;then ask 'C++-Buildwerkzeuge für native TripoSR-Abhängigkeiten mit apt installieren?'||fail 'C++-Buildwerkzeuge fehlen';install_pkgs apt-get -y install build-essential
+   elif [[ -f /etc/fedora-release ]] && command -v dnf >/dev/null;then ask 'C++-Buildwerkzeuge für native TripoSR-Abhängigkeiten mit dnf installieren?'||fail 'C++-Buildwerkzeuge fehlen';install_pkgs dnf -y install gcc gcc-c++ make
+   elif [[ -f /etc/arch-release ]] && command -v pacman >/dev/null;then ask 'C++-Buildwerkzeuge für native TripoSR-Abhängigkeiten mit pacman installieren?'||fail 'C++-Buildwerkzeuge fehlen';install_pkgs pacman -S --needed --noconfirm base-devel
+   else fail 'C++-Buildwerkzeuge fehlen.';fi
   fi
   venv="$app/.pakachi/venvs/triposr";mkdir -p "$(dirname "$venv")"
   [[ -x "$venv/bin/python" ]]||python3 -m venv "$venv"
