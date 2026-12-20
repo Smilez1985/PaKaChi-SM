@@ -18,7 +18,7 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
   if(child&&ready)return ready;
   if(!python||!repo||!assets)throw Error('TripoSR worker configuration is incomplete.');
   ready=new Promise((accept,reject)=>{readyResolve=accept;readyReject=reject;});
-  const env={...process.env,HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1'};
+  const env={};\n  for(const key of ['PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','HOME','USERPROFILE','LOCALAPPDATA','APPDATA','TEMP','TMP','VIRTUAL_ENV','CONDA_PREFIX','CUDA_PATH','CUDA_HOME','CUDA_VISIBLE_DEVICES','LD_LIBRARY_PATH','DYLD_LIBRARY_PATH'])if(process.env[key])env[key]=process.env[key];\n  Object.assign(env,{HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',PYTHONNOUSERSITE:'1'});
   child=spawn(python,[workerScript,'--repo',resolve(repo),'--assets',resolve(assets),'--workspace',root,'--device',device],{cwd:resolve(repo),env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
   const current=child,lines=createInterface({input:current.stdout,crlfDelay:Infinity});
   lines.on('line',line=>{
