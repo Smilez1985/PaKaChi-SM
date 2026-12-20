@@ -71,7 +71,7 @@ Run node @($stateScript,'--file',$stateFile,'--backend',$selected)
 $trip = $null
 $externalProvided = $false
 if ($selected -eq 'local') {
-    $probeScript = Join-Path $app 'scripts\\hardware-probe-adapter.mjs'
+    $probeScript = Join-Path $app 'scripts\hardware-probe-adapter.mjs'
     if (Test-Path $probeScript) {
         $probeOutput = (& node $probeScript) -join [Environment]::NewLine
         try {
