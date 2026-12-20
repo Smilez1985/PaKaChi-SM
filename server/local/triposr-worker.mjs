@@ -10,7 +10,7 @@ function within(root,path){
  return target;
 }
 export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',onData=()=>{},startupTimeout=180000}={}){
- const root=resolve(workspace);let child=null,ready=null,readyResolve=null,readyReject=null,pending=null,closed=false,stderr='';
+ const root=resolve(workspace);let child=null,ready=null,readyResolve=null,readyReject=null,pending=null,accepting=false,closed=false,stderr='';
  function fail(error){if(readyReject){readyReject(error);readyReject=null;}if(pending){pending.reject(error);pending=null;}}
  function stopProcess(signal='SIGTERM'){const current=child;if(!current)return;child=null;current.kill(signal);if(process.platform==='win32'&&current.pid)spawn('taskkill',['/PID',String(current.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).on('error',()=>{});}
  async function start(){
@@ -36,18 +36,21 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
   try{return await ready;}finally{clearTimeout(timer);}
  }
  async function run({image,outputDir,resolution=256,signal,timeout=1800000}={}){
-  if(pending)throw Error('TripoSR worker is busy; jobs are serialized.');
-  await start();if(signal?.aborted)throw Error('TripoSR job aborted.');
-  const input=within(root,image),output=within(root,outputDir),id=randomUUID();
-  return await new Promise((accept,reject)=>{
-   const cleanup=()=>{clearTimeout(timer);signal?.removeEventListener('abort',onAbort);};
-   const abort=error=>{if(pending?.id!==id)return;pending=null;cleanup();reject(error);stopProcess('SIGKILL');ready=null;};
-   const onAbort=()=>abort(Error('TripoSR job aborted.'));
-   const timer=setTimeout(()=>abort(Error('TripoSR job timed out.')),timeout);timer.unref?.();
-   pending={id,resolve:value=>{cleanup();accept(value);},reject:error=>{cleanup();reject(error);}};
-   signal?.addEventListener('abort',onAbort,{once:true});if(signal?.aborted){onAbort();return;}
-   child.stdin.write(JSON.stringify({type:'generate',id,image:input,outputDir:output,resolution})+'\n',error=>{if(error)abort(error);});
-  });
+  if(accepting||pending)throw Error('TripoSR worker is busy; jobs are serialized.');
+  accepting=true;
+  try{
+   await start();if(signal?.aborted)throw Error('TripoSR job aborted.');
+   const input=within(root,image),output=within(root,outputDir),id=randomUUID();
+   return await new Promise((accept,reject)=>{
+    const cleanup=()=>{clearTimeout(timer);signal?.removeEventListener('abort',onAbort);};
+    const abort=error=>{if(pending?.id!==id)return;pending=null;cleanup();reject(error);stopProcess('SIGKILL');ready=null;};
+    const onAbort=()=>abort(Error('TripoSR job aborted.'));
+    const timer=setTimeout(()=>abort(Error('TripoSR job timed out.')),timeout);timer.unref?.();
+    pending={id,resolve:value=>{cleanup();accept(value);},reject:error=>{cleanup();reject(error);}};
+    signal?.addEventListener('abort',onAbort,{once:true});if(signal?.aborted){onAbort();return;}
+    child.stdin.write(JSON.stringify({type:'generate',id,image:input,outputDir:output,resolution})+'\\n',error=>{if(error)abort(error);});
+   });
+  }finally{accepting=false;}
  }
  return {start,run,get running(){return Boolean(child);},get busy(){return Boolean(pending);},async stop(){closed=true;if(pending){pending.reject(Error('TripoSR worker stopped.'));pending=null;}if(child){try{child.stdin.write('{"type":"stop"}\n');}catch{}stopProcess('SIGTERM');}ready=null;}};
 }
