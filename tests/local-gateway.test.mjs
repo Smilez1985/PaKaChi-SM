@@ -12,7 +12,7 @@ test('local provider-discovery capability requires the authenticated loopback se
  const app=await createLocalApplication({directory,dist,seed:false}),url=await app.listen(0);
  t.after(async()=>{await app.close();await rm(directory,{recursive:true,force:true});});
  const unauthorized=await fetch(url+'/api/local/provider-discovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adapter:'ollama',endpoint:'http://127.0.0.1:11434'})});
- assert.equal(unauthorized.status,403);
+ assert.equal(unauthorized.status,401);
  const home=await fetch(url),cookie=home.headers.get('set-cookie').split(';')[0],bootstrap=await(await fetch(url+'/api/local/bootstrap',{headers:{Cookie:cookie}})).json();
  const missingCsrf=await fetch(url+'/api/local/provider-discovery',{method:'POST',headers:{Cookie:cookie,Origin:url,'Content-Type':'application/json'},body:JSON.stringify({adapter:'ollama',endpoint:'http://127.0.0.1:11434'})});
  assert.equal(missingCsrf.status,403);

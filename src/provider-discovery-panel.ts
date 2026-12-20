@@ -15,6 +15,8 @@ const errors:Record<DiscoveryErrorCode,[string,string]>={
  'network':['Verbindung fehlgeschlagen. Server, Adresse und Browserfreigabe (CORS/HTTPS) prüfen.','Connection failed. Check the server, URL and browser access (CORS/HTTPS).'],
  'timeout':['Zeitlimit nach 10 Sekunden.','Request timed out after 10 seconds.'],
  'cancelled':['Abgebrochen.','Cancelled.'],
+ 'gateway-unavailable':['Der lokale PaKaChi-Gateway ist nicht verfügbar. Direkte Provider-Verbindungen bleiben gesperrt.','The local PaKaChi Gateway is unavailable. Direct provider connections remain blocked.'],
+ 'gateway-blocked':['Das Gateway hat das Ziel aus Sicherheitsgründen blockiert.','The Gateway blocked this destination for security reasons.'],
 };
 export function mountDiscoveryPanel(host:HTMLElement,connection:()=>ProviderConnection,language:()=> 'de'|'en',choose:(id:string)=>void,discover:typeof discoverModels=discoverModels){
  const t=(de:string,en:string)=>language()==='de'?de:en;

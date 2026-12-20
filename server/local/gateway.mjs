@@ -2,7 +2,7 @@ import {lookup} from 'node:dns/promises';
 import {isIP} from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
-import {modelListURL,discoverModels} from '../../src/provider-discovery.ts';
+import {modelListURL,discoverModels,DiscoveryError} from '../../src/provider-discovery.ts';
 
 const MAX_BYTES=1024*1024;
 const LOCAL_NAMES=new Set(['localhost','localhost.localdomain']);
@@ -22,11 +22,11 @@ function normalizeHost(value){return value.replace(/^\[|\]$/g,'').toLowerCase();
 function isLocalAddress(address){return address==='127.0.0.1'||address==='::1'||address.startsWith('127.');}
 function validateTarget(value){
  const target=new URL(value),host=normalizeHost(target.hostname),family=isIP(host);
- if(!['http:','https:'].includes(target.protocol)||target.username||target.password||target.hash)throw Error('gateway-invalid-url');
- if(family===4&&!isLocalAddress(host)&&!isPublicIPv4(host))throw Error('gateway-private-address');
- if(family===6&&host!=='::1')throw Error('gateway-ipv6-not-allowed');
+ if(!['http:','https:'].includes(target.protocol)||target.username||target.password||target.hash)throw new DiscoveryError('gateway-blocked');
+ if(family===4&&!isLocalAddress(host)&&!isPublicIPv4(host))throw new DiscoveryError('gateway-blocked');
+ if(family===6&&host!=='::1')throw new DiscoveryError('gateway-blocked');
  const local=family?isLocalAddress(host):LOCAL_NAMES.has(host);
- if(!local&&target.protocol!=='https:')throw Error('gateway-https-required');
+ if(!local&&target.protocol!=='https:')throw new DiscoveryError('gateway-blocked');
  return {target,host,local,family};
 }
 async function resolvePinned(hostname){
@@ -35,19 +35,19 @@ async function resolvePinned(hostname){
  if(family===6){if(host==='::1')return {address:'::1',family:6,local:true};throw Error('gateway-ipv6-not-allowed');}
  if(LOCAL_NAMES.has(host)){
   const records=await lookup(host,{all:true,verbatim:true});
-  if(!records.length||records.some(record=>!isLocalAddress(record.address)))throw Error('gateway-invalid-loopback-resolution');
+  if(!records.length||records.some(record=>!isLocalAddress(record.address)))throw new DiscoveryError('gateway-blocked');
   const chosen=records.find(record=>record.family===4)??records[0];return {...chosen,local:true};
  }
  const records=await lookup(host,{all:true,verbatim:true});
- if(!records.length||records.some(record=>record.family!==4||!isPublicIPv4(record.address)))throw Error('gateway-non-public-dns-result');
+ if(!records.length||records.some(record=>record.family!==4||!isPublicIPv4(record.address)))throw new DiscoveryError('gateway-blocked');
  return {...records[0],local:false};
 }
 function pinnedFetch(url,init={}){
  const {target,host,local}=validateTarget(url);
  return (async()=>{
   const pinned=await resolvePinned(host);
-  if(pinned.local!==local)throw Error('gateway-resolution-policy-mismatch');
-  if(local&&init.headers?.Authorization&&target.protocol!=='https:'&&!['localhost','127.0.0.1','::1'].includes(host)&&!host.startsWith('127.'))throw Error('gateway-insecure-local-token');
+  if(pinned.local!==local)throw new DiscoveryError('gateway-blocked');
+  if(local&&init.headers?.Authorization&&target.protocol!=='https:'&&!['localhost','127.0.0.1','::1'].includes(host)&&!host.startsWith('127.'))throw new DiscoveryError('gateway-blocked');
   const transport=target.protocol==='https:'?https:http;
   return await new Promise((resolve,reject)=>{
    let settled=false;const finish=(fn,value)=>{if(settled)return;settled=true;init.signal?.removeEventListener('abort',abort);fn(value);};
