@@ -78,7 +78,7 @@ export function createProviderGateway({fetcher=pinnedFetch,releaseFetcher=(url,i
   },
   async fetchTunnelReleaseMetadata(){return releaseFetcher('https://api.github.com/repos/openai/tunnel-client/releases/latest',{headers:{Accept:'application/vnd.github+json','User-Agent':'PaKaChi-SM'},signal:AbortSignal.timeout(30000)},2*1024*1024);},
   async downloadTunnelRelease({tag,platform,arch}){
-   if(!/^v[0-9]+\\.[0-9]+\\.[0-9]+$/.test(tag)||!['windows','linux','darwin'].includes(platform)||!['amd64','arm64'].includes(arch))throw new DiscoveryError('gateway-blocked');
+   if(!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag)||!['windows','linux','darwin'].includes(platform)||!['amd64','arm64'].includes(arch))throw new DiscoveryError('gateway-blocked');
    const name=`tunnel-client-${tag}-${platform}-${arch}.zip`,url=`https://github.com/openai/tunnel-client/releases/download/${tag}/${name}`;
    return releaseFetcher(url,{headers:{'User-Agent':'PaKaChi-SM'},signal:AbortSignal.timeout(120000)},80*1024*1024);
   }
