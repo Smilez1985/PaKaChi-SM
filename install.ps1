@@ -28,7 +28,7 @@ Run $tp @('-m','pip','install','--upgrade','pip','setuptools','wheel')
 & $tp -c 'import torch' 2>$null;if($LASTEXITCODE -ne 0){Run $tp @('-m','pip','install','torch','torchvision','--index-url','https://download.pytorch.org/whl/cpu')}
 Run $tp @('-m','pip','install','-r',(Join-Path $trip 'requirements.txt'))
 Run npm @('ci') $app;Run npm @('run','build') $app
-$launcher=Join-Path $app 'start-pakachi.cmd';Set-Content -Encoding ASCII $launcher ('@echo off`r`ncd /d "'+$app+'"`r`ncall npm run local -- --open`r`n')
+$launcher=Join-Path $app 'start-pakachi.cmd';Set-Content -Encoding ASCII $launcher ('@echo off'+[Environment]::NewLine+'cd /d "'+$app+'"'+[Environment]::NewLine+'call npm run local -- --open'+[Environment]::NewLine)
 try{$desk=[Environment]::GetFolderPath('Desktop');$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desk 'PaKaChi-SM.lnk'));$lnk.TargetPath=$env:ComSpec;$lnk.Arguments='/c "'+$launcher+'"';$lnk.WorkingDirectory=$app;$lnk.Save()}catch{Write-Warning ('Verknüpfung nicht erstellt. Startdatei: '+$launcher)}
 Write-Host ('PaKaChi installiert: '+$app+'; TripoSR: '+$trip) -ForegroundColor Green
 if(Ask 'PaKaChi jetzt starten?'){Start-Process $launcher}
