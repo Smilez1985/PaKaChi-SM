@@ -20,7 +20,8 @@ on:
       - 'src/ai-job-types.ts'
       - 'src/generation-adapter.ts'
       - 'server/generation.mjs'
-      - 'server/local/gateway.mjs'\n      - 'server/local/model-assets.mjs'
+      - 'server/local/gateway.mjs'
+      - 'server/local/model-assets.mjs'
       - 'server/local/tunnel.mjs'
       - 'server/local/app.mjs'
       - 'src/local-gateway-client.ts'
@@ -31,7 +32,8 @@ on:
       - 'tests/local-gateway-client.test.ts'
       - 'tests/local-gateway.test.mjs'
       - 'tests/local-tunnel.test.mjs'
-      - 'tests/provider-gateway.test.mjs'\n      - 'tests/local-model-assets.test.mjs'
+      - 'tests/provider-gateway.test.mjs'
+      - 'tests/local-model-assets.test.mjs'
       - 'scripts/generate-model.mjs'
       - 'scripts/hardware-probe-adapter.mjs'
       - 'scripts/installer-state.mjs'
@@ -112,6 +114,8 @@ jobs:
         run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts tests/local-tunnel.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
         run: node --test tests/generation-service.test.mjs
+      - name: Test pinned streaming TripoSR asset downloads
+        run: node --test tests/local-model-assets.test.mjs
       - name: Test persisted image-reference and paired form-model metadata
         run: node --test tests/image-reference-project.test.ts tests/studio-form-model-pair.test.ts
       - name: Browser test for transparent image-reference masks
