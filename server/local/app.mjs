@@ -12,6 +12,7 @@ import {createSettings,connectionDetails,caddySnippet} from './settings.mjs';
 import {createAssets} from './assets.mjs';
 import {createJobs} from './jobs.mjs';
 import {createTunnel} from './tunnel.mjs';
+import {createProviderGateway} from './gateway.mjs';
 import {createLocalOAuth,equal} from './oauth.mjs';
 import {createAcpHost} from './acp.mjs';
 import {launchProcess} from './process.mjs';
@@ -25,7 +26,7 @@ async function jsonBody(req,limit=1024*1024){
  let size=0;const chunks=[];for await(const b of req){size+=b.length;if(size>limit)throw Error('Anfrage zu groß.');chunks.push(b);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 export async function createLocalApplication({directory=join(root,'.pakachi-local'),dist=join(root,'dist'),seed=true,...dependencies}={}){
- const settings=await createSettings(directory),assets=await createAssets(settings.root),tunnel=createTunnel(settings,dependencies.tunnel),acp=createAcpHost(dependencies.acp);
+ const settings=await createSettings(directory),assets=await createAssets(settings.root),tunnel=createTunnel(settings,dependencies.tunnel),acp=createAcpHost(dependencies.acp),providerGateway=createProviderGateway(dependencies.gateway);
  if(seed){for(const [name,file] of [['PaKaChi-Normalform-Quelle.glb','pakachi-drafts/animal.glb'],['PaKaChi-Arbeitsform-Quelle.glb','pakachi-drafts/humanoid.glb'],['PaKaChi-Normalform-Rig.glb','pakachi-rigged/animal.glb'],['PaKaChi-Arbeitsform-Rig.glb','pakachi-rigged/humanoid.glb']]){try{const bytes=await readFile(join(root,'public/model-zoo',file));const hash=(await import('node:crypto')).createHash('sha256').update(bytes).digest('hex');if(!assets.list().some(a=>a.sha256===hash))await assets.add(name,bytes);}catch(error){if(error.code!=='ENOENT')throw error;}}}
  const bridge=createBridge({token:settings.token,port:0});await once(bridge.server,'listening');
  let origin='',acpEnv={},probe=null,closing=false,boundHost=settings.value.listenHost;const csrf=randomBytes(32).toString('hex'),sessions=new Set(),mcpConnections=new Set();
@@ -75,6 +76,10 @@ export async function createLocalApplication({directory=join(root,'.pakachi-loca
     if(req.method==='GET'&&route.startsWith('asset/')){const id=route.slice(6),path=await assets.file(id),info=assets.list().find(a=>a.id===id),bytes=await readFile(path);res.writeHead(200,{'Content-Type':media[extname(info.name)]??'application/octet-stream','Cache-Control':'no-store','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(info.name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}`});res.end(bytes);return;}
     if(req.method!=='POST')return reply(res,404,{error:'Unbekannte Verwaltungsfunktion.'});
     const body=await jsonBody(req);
+    if(route==='provider-discovery'){
+     const input=z.object({adapter:z.enum(['openai-compatible','ollama','lmstudio','anthropic']),endpoint:z.string().trim().min(1).max(2048),token:z.string().max(8192).optional()}).strict().parse(body);
+     const models=await providerGateway.discover(input);return reply(res,200,{models});
+    }
     if(route==='settings'){
      const old=settings.value,next=await settings.update(body);
      if(old.enabled&&!next.enabled||old.allowScripts&&!next.allowScripts)await jobs.close();if(!next.enabled)await tunnel.stop();if(old.publicUrl!==next.publicUrl||!next.enabled)oauth.clear();
