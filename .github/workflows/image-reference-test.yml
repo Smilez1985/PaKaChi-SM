@@ -78,7 +78,7 @@ permissions:
   contents: read
 concurrency:
   group: image-reference-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   image-reference:
     runs-on: ubuntu-24.04
