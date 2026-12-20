@@ -728,3 +728,43 @@ PaKaChi-SM stellt die lokalen Werkzeuge selbst bereit: Blender/Python, vorhanden
 Externer Zugang verwendet den vorhandenen Caddy/DuckDNS-Reverse-Proxy mit HTTPS und OAuth-PKCE oder den ausgehend betriebenen offiziellen Secure MCP Tunnel. Kein zusätzlicher öffentlich geöffneter Port 443. Lokale Verwaltung wird nicht veröffentlicht. Konto-/Workspace-Verknüpfung im externen Client bleibt eine Handlung des Kontoinhabers; ein gestarteter Tunnel ist noch kein bestätigter ChatGPT-Werkzeugaufruf.
 
 ACP ergänzt einen lokalen Client, der einen konfigurierten ACP-v1-Agenten startet und ihm denselben MCP-Arbeitsplatz gibt. Externer Werkzeugzugriff aus ChatGPT bleibt MCP. Skript-/Agentenausführung erfordert eine eigene lokale Freigabe und läuft mit Benutzerrechten; keine Betriebssystem-Sandbox. [Bedienung, Grenzen und Protokolle](LOKALE-WERKZEUGE.md).
+
+## Persistenter TripoSR-Worker und Ressourcenlebenszyklus
+
+Die lokale TripoSR-Inferenz wird als verwaltete, langlebige Player-Ressource betrieben. Das Modell wird beim Worker-Start genau einmal geladen und bleibt bis zum kontrollierten Stoppen im Arbeitsspeicher bzw. GPU-Speicher. Der bestehende Node-Generierungsdienst bleibt das authentifizierte Gateway; er startet nicht länger für jeden Auftrag einen neuen Python-CLI-Prozess.
+
+### Bedienung und Zustände
+
+Das Studio/der Player erhält getrennte Aktionen **Worker starten** und **Worker stoppen** sowie einen sichtbaren Status mit Zustand, Laufzeit, ausgewähltem Gerät und letzter Aktivität. Zustände sind mindestens `stopped`, `starting`, `ready`, `busy`, `stopping` und `failed`. Die UI darf Bereitschaft erst nach dem Worker-Handshake anzeigen.
+
+Ein manuell gestarteter Worker bleibt nach Abschluss einer Generierung aktiv. Eine neue Generierung startet einen gestoppten Worker automatisch, wartet auf `ready` und reicht erst dann den Auftrag ein. Es gibt höchstens einen aktiven Inferenzauftrag; parallele Anfragen erhalten einen eindeutigen Busy-Status statt unkontrolliert GPU-Speicher zu reservieren.
+
+### Idle- und Schließverhalten
+
+- Die Leerlauffrist beginnt nach erfolgreichem Worker-Start bzw. nach Abschluss des letzten Auftrags neu. Während `busy` läuft keine Idle-Frist.
+- Nach spätestens **45 Minuten Leerlauf** erscheint eine Nachfrage. Voreinstellung: Wird innerhalb von 60 Sekunden nicht reagiert, fährt PaKaChi den Worker kontrolliert herunter. **Anhalten** stoppt sofort; **Weiterlaufen** verlängert die Frist um 15 Minuten und startet die Überwachung neu. Die Frist darf nicht durch einen offenen, aber untätigen Browser-Tab unbegrenzt ausgesetzt werden.
+- Ein expliziter Programm-Beenden-Befehl prüft den Workerstatus. Bei laufendem Worker fragt PaKaChi, ob Worker und Anwendung beendet werden sollen. Bei laufendem Auftrag kann der Nutzer auf dessen Ende warten oder den Auftrag ausdrücklich abbrechen und anschließend stoppen. Wird die Nachfrage abgebrochen, bleibt PaKaChi geöffnet.
+- Ein Browser-Tab-/Fensterschluss ist nicht mit einem verlässlichen asynchronen App-Shutdown gleichzusetzen. Eine Browser-Warnung ist nur ein zusätzlicher Schutz; die serverseitige 45-Minuten-Leerlaufüberwachung bleibt die maßgebliche Absicherung gegen verwaiste Worker.
+- Der Node-Player-/Gateway-Prozess und der Python-Inferenzworker sind getrennte Lebenszyklen. Das Stoppen des Workers gibt Modell-/GPU-Ressourcen frei; ein explizites Beenden der Anwendung beendet zusätzlich den lokalen Gateway-Prozess.
+
+### Technischer Ablauf
+
+Der Node-Gateway-Prozess besitzt den Worker-Lifecycle-Manager und startet den Python-Prozess bei Bedarf ohne Shell. Zwischen Node und Python wird ein versioniertes JSON-Lines-Protokoll über stdin/stdout verwendet: Start-/Readiness-Handshake, Status, Generierungsauftrag, Ergebnis/Fehler, Abbruch und Shutdown. stdout enthält ausschließlich Protokollnachrichten; Diagnoseausgaben gehen nach stderr. Dateipfade werden ausschließlich vom Gateway innerhalb eines verwalteten Job-/Staging-Verzeichnisses erzeugt und validiert, niemals ungeprüft aus Browseranfragen übernommen.
+
+Der Python-Worker lädt `TSR.from_pretrained(...)`, setzt die freigegebenen Inferenzparameter und verschiebt das Modell auf das bestätigte Gerät. Pro Auftrag verarbeitet er das Bild, erzeugt Scene-Codes, extrahiert das Mesh und exportiert die GLB. Das Modell wird nicht pro Auftrag erneut geladen. Hintergrundentfernung und temporäre GPU-Tensoren werden nach jedem Auftrag freigegeben, soweit die Bibliotheken dies erlauben.
+
+Beim Stoppen nimmt das Gateway keine neuen Aufträge mehr an, wartet auf den Abschluss oder einen ausdrücklich bestätigten Abbruch, sendet das Protokollkommando `shutdown` und wartet auf die bestätigte Prozessbeendigung. Der Worker gibt Modellreferenzen frei, führt Garbage Collection und – falls CUDA aktiv ist – `torch.cuda.empty_cache()` aus und beendet den Prozess. Der Prozess-Exit ist die abschließende Freigabe des CUDA-Kontexts. Ein erzwungenes Beenden ist nur ein zeitbegrenzter Fehler-Rückfall; unter Windows muss dabei die gesamte Prozessgruppe/Kindprozesskette beendet werden, unter POSIX die dedizierte Prozessgruppe.
+
+### Sicherheit, Hardware und Grenzen
+
+Der Gateway behält Token-, Origin-, Host-, Größen-, Dateityp- und GLB-Prüfungen. Der Worker lauscht nicht auf einem Netzwerkport und erhält keine Browser-Credentials. Der lokale Gateway bleibt ausschließlich an Loopback gebunden. Die Hardware-Probe läuft vor dem Start; der aktuell freie VRAM wird vor jedem neuen Auftrag erneut geprüft. CUDA wird nur bei nachgewiesen unterstützter Runtime und ausreichendem freien dedizierten VRAM verwendet. Ein Wechsel auf CPU erfolgt nicht stillschweigend.
+
+Runtime-Tuning bleibt standardmäßig deaktiviert. Wenn aktiviert, werden ausschließlich dokumentierte und getestete TripoSR-Parameter wie `device`, `chunk-size` und `mc-resolution` akzeptiert. GGML-/llama.cpp-Flags werden niemals an TripoSR übergeben; ein llama.cpp-Server ist keine TripoSR-Abhängigkeit.
+
+Die Abnahme umfasst gemockte Prozess-/Protokolltests, Modell-einmal-laden-Tests, Einzelauftrags-/Busy-Tests, Idle-Frist und Nachfrage, Schließwarnung, Abbruch, Worker-Absturz, Prozessbaum-Beendigung auf Windows/Linux und Ressourcenfreigabe. CI lädt weder echte Modellgewichte noch führt es echte GPU-Inferenz aus. Echte Hardware-/VRAM-Freigabe und visuelle GLB-Qualität bleiben gesonderte manuelle Abnahmen.
+
+## Installer- und Hardware-Probe – offener Abschluss
+
+Die Hardware-Erkennung muss auch in einer frisch installierten PaKaChi-Instanz verfügbar sein. Der bestehende Adapter findet derzeit das Skript im separaten `LLM_Cross-Compiler_Framework` nur über konfigurierte oder konventionelle Pfade; das ist keine belastbare Installationsvoraussetzung. Der freizugebende Plan ist, die standardbibliotheksbasierte Schema-2-Probe aus dem Framework mit festgehaltener Upstream-Revision und vollständigem Lizenz-/Attributionshinweis in PaKaChi mitzuliefern. Der Adapter bevorzugt diese gebündelte Kopie und kann weiterhin eine explizit konfigurierte externe Kopie verwenden. Schema, Quellhash und Parser-Vertrag werden durch Regressionen abgesichert.
+
+Der aktuelle CI-Lauf #50638087539 auf `4e353e7aac5c583589a3b1d638f83e194aa4d930` scheitert in `tests/hardware-probe-adapter.test.mjs`: Der Test erwartet für einen zweiten Such-Root `null`, obwohl das Testfixture das zuvor angelegte Framework im gemeinsamen Elternverzeichnis weiterhin erreichbar macht. Das ist zunächst ein Fixture-/Erwartungsfehler, kein Nachweis einer fehlerhaften Schema-Auswertung. Der Test wird mit voneinander isolierten Elternverzeichnissen korrigiert und anschließend erneut in CI ausgeführt. Bis zum grünen Lauf bleibt die Hardware-Probe-Integration als technisch begonnen, aber nicht vollständig abgenommen markiert.

@@ -1,0 +1,114 @@
+# Recherche: Lokale TripoSR-Laufzeit, Worker-Lifecycle und Hardware-Erkennung
+
+**Stand:** 2026-12-20  
+**Untersuchte PaKaChi-Revision:** `4e353e7aac5c583589a3b1d638f83e194aa4d930` auf `develop`  
+**Ziel:** Bestehende lokale TripoSR-Integration vervollständigen und den Python-Inferenzprozess so verwalten, dass er keine GPU-/RAM-Ressourcen unnötig belegt.
+
+## 1. Befund im aktuellen PaKaChi-Code
+
+- `server/generation.mjs` ist bereits ein lokales, authentifiziertes HTTP-Gateway. Es bindet an `127.0.0.1`, prüft Host, Origin, Bearer-Token, Bildtyp/-signatur, Eingabegröße und Referenzmanifest und erlaubt nur einen aktiven Auftrag.
+- Der Gateway-Auftrag ruft aktuell `generate()` aus `scripts/generate-model.mjs` auf.
+- `generate()` startet für jeden Auftrag `run.py` als separaten Python-Prozess. Dadurch werden PyTorch/TripoSR und die Modellgewichte bei jedem Auftrag erneut initialisiert und danach wieder beendet. Es existiert noch kein eigenständiger Worker-Start-/Stop-Vertrag.
+- `server/generation.mjs` hat keinen Status-/Start-/Stop-Endpunkt für einen persistenten Worker. Die aktuelle Studio-Bedienung startet/stoppt daher keinen dauerhaft verwalteten Worker.
+- Der Installer speichert Backend, TripoSR-Repository und Python-Interpreter atomar. Die Hardware-Probe wird jedoch derzeit nur gefunden, wenn das separate Cross-Compiler-Framework an einem bekannten Pfad vorhanden ist.
+
+## 2. TripoSR-Upstream: was für einen persistenten Worker möglich ist
+
+Die offizielle `run.py` lädt `TSR.from_pretrained(...)`, setzt den Renderer-Chunk, verschiebt das Modell auf das ausgewählte Gerät und führt pro Bild `model([image], device=device)`, `model.extract_mesh(...)` und den Mesh-Export aus. Das Modellladen ist damit klar von der eigentlichen Bildverarbeitung/Inferenz trennbar. Ein eigener Worker kann dieselben offiziellen Python-APIs verwenden und das Modell einmal laden, ohne die CLI für jeden Auftrag neu zu starten. [Offizielle run.py](https://github.com/VAST-AI-Research/TripoSR/blob/main/run.py) · [TSR-Systemklasse](https://github.com/VAST-AI-Research/TripoSR/blob/main/tsr/system.py).
+
+Die offizielle Gradio-Anwendung lädt das Modell bereits beim Import/Start in den Prozess und behält es für mehrere Anfragen. Das belegt das langlebige Modell-Lifecycle-Muster, macht Gradio aber nicht zur geeigneten PaKaChi-Integration: PaKaChi besitzt bereits einen authentifizierten Node-Gateway-Vertrag und sollte keinen zweiten HTTP-Server, keine zusätzliche öffentliche Bindung und keine parallele Weboberfläche benötigen. [Offizielle gradio_app.py](https://github.com/VAST-AI-Research/TripoSR/blob/main/gradio_app.py).
+
+Upstream nennt Python >=3.8, PyTorch passend zur Plattform, aktualisiertes setuptools und die Abhängigkeiten aus `requirements.txt`. Die Standardausführung benötigt laut README ungefähr 6 GB **GPU-VRAM** für ein Einzelbild; das ist kein System-RAM-Wert. CPU-Ausführung ist möglich, aber deutlich langsamer. [TripoSR README / Installation und VRAM-Richtwert](https://github.com/VAST-AI-Research/TripoSR).
+
+### Empfohlener Worker-Aufbau
+
+1. Node bleibt Supervisor, Authentifizierungsgrenze, Upload-/Dateipfadbesitzer, Auftragsmanager und Ergebnisprüfer.
+2. Node startet bei Bedarf einen dedizierten Python-Prozess ohne Shell.
+3. Der Worker lädt TripoSR genau einmal und meldet erst danach `ready`.
+4. Node und Worker kommunizieren über JSON Lines auf stdin/stdout. stdout ist ausschließlich maschinenlesbares Protokoll; stderr ist für Logs.
+5. Node sendet nur Job-IDs und kontrollierte Dateien unter einem Gateway-eigenen Staging-Verzeichnis. Keine beliebigen Browserpfade oder Shellargumente.
+6. Ein Inferenzslot verhindert parallele GPU-Aufträge. Nach Abschluss werden temporäre Bild-/Tensorreferenzen freigegeben; das Modell bleibt geladen.
+7. Shutdown ist ein Protokollkommando. Worker gibt Modellreferenzen frei, führt Garbage Collection und CUDA-Cache-Freigabe aus und beendet den Prozess. Der Prozess-Exit gibt den CUDA-Kontext endgültig frei.
+
+Ein eigener Python-HTTP-Server oder Gradio ist dafür nicht nötig. Das bestehende Node-Gateway bleibt der einzige lokale HTTP-Endpunkt.
+
+## 3. Worker-Bedienung und Ressourcenregeln
+
+### Sichtbare Steuerung
+
+- **Worker starten** lädt Runtime/Modell und zeigt `starting` bis zum Readiness-Handshake.
+- **Worker stoppen** blockiert neue Aufträge, wartet auf den aktiven Auftrag oder fordert eine ausdrückliche Abbruchentscheidung und führt dann Shutdown aus.
+- Statusanzeige: `stopped / starting / ready / busy / stopping / failed`, PID, Laufzeit, Gerät, letzter Auftrag und letzte Aktivität.
+- Eine Generierungsanforderung startet einen gestoppten Worker automatisch und wartet auf `ready`.
+- Manuelles Starten bedeutet, dass der Worker nach einem Auftrag aktiv bleibt; er wird nicht nach jeder Generierung beendet.
+
+### Idle-Regel
+
+- Idle zählt erst nach vollständiger Auftragsbeendigung; während `busy` läuft kein Idle-Timer.
+- Spätestens 45 Minuten nach dem letzten Auftrag wird eine Nachfrage angezeigt.
+- Voreinstellung: 60 Sekunden unbeantwortet führt zum kontrollierten Stop. „Weiterlaufen“ verlängert um 15 Minuten und startet die Idle-Überwachung neu.
+- Die Idle-Aufsicht liegt serverseitig im Node-Supervisor, nicht ausschließlich in einem Browser-Timer. Ein geschlossener/abgestürzter Tab kann die Frist nicht vereiteln.
+
+### Programmende
+
+- Ein expliziter Beenden-Befehl fragt vor dem Schließen, wenn der Worker aktiv ist.
+- Bei aktivem Auftrag kann der Nutzer auf dessen Ende warten oder den Auftrag ausdrücklich abbrechen und dann Worker + Anwendung beenden.
+- Abbruch der Nachfrage bedeutet: PaKaChi bleibt offen und der Worker bleibt unverändert.
+- Browser-`beforeunload` ist nur eine zusätzliche Warnung. Browser schließen, Gateway beenden und Worker beenden sind unterschiedliche Ereignisse; deshalb muss die 45-Minuten-Regel unabhängig davon greifen.
+
+### Stop-/Fehlerpfad
+
+- Keine neuen Aufträge ab dem Zustand `stopping`.
+- Worker erhält `shutdown`; Node wartet auf Bestätigung und Prozessende.
+- Bei Timeout zuerst kontrollierter Abbruch, danach begrenzter harter Rückfall mit Prozessbaum-/Prozessgruppenbeendigung.
+- POSIX: dedizierte Prozessgruppe; Windows: Kindprozessbaum berücksichtigen. Node-Dokumentation weist darauf hin, dass das Beenden eines Elternprozesses nicht automatisch alle Kindprozesse beendet.
+- Absturz, ungültige Protokollnachricht, fehlender Readiness-Handshake und Timeout werden als `failed` angezeigt; es gibt keinen stillen Cloud-Fallback.
+
+## 4. Hardware-Probe und Framework-Wiederverwendung
+
+Die PaKaChi-Adapterdatei `scripts/hardware-probe-adapter.mjs` liest Schema 2 des vorhandenen Framework-Skripts. Die Upstream-Probe `scripts/hardware_probe.py` ist standardbibliotheksbasiert, läuft ohne Netzwerk, Prompts, Paketinstallation oder Elevation und liefert ein JSON-Profil. Der untersuchte Upstream-Stand ist Version 3.4.0; die Datei `scripts/hardware_probe.py` hat SHA-256/Blob-SHA `428827bc0db0070b9d433fe9837e0616a8df3675`. Der Framework-Ordner `orchestrator/runtime/hardware_probe.py` ist laut Upstream-Kommentar byte-identisch zur Skriptdatei. [Framework-Probe](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/scripts/hardware_probe.py) · [Schema 2](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/configs/hardware_probe_schema.yml) · [Framework-Lizenz](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/LICENSE.txt).
+
+Die Framework-Lizenz enthält MIT-Bedingungen plus ausdrückliche Attributionsanforderungen. Eine gebündelte Kopie muss deshalb den Copyright-/Lizenztext und einen klaren Herkunfts-/Versionshinweis mitführen. Die Probe darf nicht eigenständig nachgebaut werden; Änderungen sollen gegen die Upstream-Quelle und das Schema getestet werden.
+
+### Bereits erkannte CI-Regression
+
+Auf `develop` Commit `4e353e7aac5c583589a3b1d638f83e194aa4d930` schlägt Workflow [#50638087539](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50638087539) in `tests/hardware-probe-adapter.test.mjs` fehl. Die Testfixture legt das Framework im gemeinsamen Elternverzeichnis an und erwartet anschließend für einen anderen Root `null`; der Adapter findet das Geschwisterverzeichnis dort weiterhin korrekt. Das Fixture muss isolierte Elternverzeichnisse verwenden. Die anderen Schritte bis zum Probe-Test (Installersyntax, Installer-State, TripoSR-Discovery und TypeScript) sind im selben Lauf erfolgreich.
+
+### Installationsfester Abschluss
+
+- Probe im PaKaChi-Repository mit Upstream-Revision und Lizenz-/Attributionsdatei bündeln.
+- Adapter sucht zuerst die gebündelte Probe; explizit konfigurierte externe Probe bleibt möglich.
+- Schema-2-Feldvalidierung und Quellhash festhalten; RAM und VRAM niemals addieren.
+- CUDA-Empfehlung nur bei unterstützter PyTorch-CUDA-Runtime und ausreichend dediziertem, aktuell freiem VRAM.
+- Probe-Fehler sichtbar machen und CPU-Pfad verfügbar halten; keine falsche GPU-Unterstützungsbehauptung.
+- Die Hardware-Probe muss in einer frisch installierten PaKaChi-Instanz ohne separates Cross-Compiler-Repository funktionieren.
+
+## 5. Runtime-Tuning: klare Trennung von TripoSR und llama.cpp
+
+Die Framework-Komponenten `profile.py`, `hardware.py`, `llama_server.py` und `server_policy.py` sind als Architekturvorbilder für validierte Hardwareprofile, erneute Ressourcenmessung, Prozessverwaltung und strikte Parameter-Allowlisten relevant. Der Framework-Server und dessen Builder-/GGML-Optionen gehören jedoch zu llama.cpp. TripoSR ist ein PyTorch-Modell und benötigt keinen llama.cpp-Server.
+
+Für TripoSR darf eine optionale Runtime-Policy nur bekannte, getestete TripoSR-Parameter freigeben, zum Beispiel `device`, `chunk-size` und `mc-resolution`. Tuning bleibt standardmäßig aus. Unbekannte Argumente und GGML-Flags werden abgewiesen. Vor jedem GPU-Auftrag wird freier VRAM neu geprüft; automatischer Wechsel auf CPU erfolgt nur nach expliziter Konfiguration/Bestätigung.
+
+## 6. Abnahmekriterien
+
+- Frische Installation findet die gebündelte Hardware-Probe ohne separates Framework.
+- Externe Framework-Probe kann weiterhin explizit konfiguriert werden.
+- Worker startet manuell und zeigt erst nach Modell-Readiness `ready`.
+- Generierung startet Worker automatisch und lädt das Modell nur einmal.
+- Ein Worker verarbeitet höchstens einen Auftrag gleichzeitig.
+- Manuell gestarteter Worker bleibt nach dem Auftrag aktiv.
+- Nach 45 Minuten Idle erscheint die Nachfrage; Timeout stoppt sicher, Verlängerung setzt die Frist zurück.
+- Programmende warnt bei aktivem Worker und respektiert Abbruch der Nachfrage.
+- Stoppen gibt Prozess und GPU-Kontext frei; keine verwaisten Python-/Kindprozesse.
+- CI prüft Protokoll, Lifecycle, Idle-/Shutdown-Logik und Prozessbaum-Semantik mit Mock-Worker; keine echte Modell-/GPU-Inferenz.
+
+## Quellen
+
+- [TripoSR README](https://github.com/VAST-AI-Research/TripoSR)
+- [TripoSR CLI run.py](https://github.com/VAST-AI-Research/TripoSR/blob/main/run.py)
+- [TripoSR TSR implementation](https://github.com/VAST-AI-Research/TripoSR/blob/main/tsr/system.py)
+- [TripoSR Gradio app](https://github.com/VAST-AI-Research/TripoSR/blob/main/gradio_app.py)
+- [LLM Cross-Compiler Framework hardware probe](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/scripts/hardware_probe.py)
+- [Framework hardware schema](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/configs/hardware_probe_schema.yml)
+- [Framework LICENSE.txt](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/LICENSE.txt)
+- [Node.js v24 child_process API](https://nodejs.org/download/release/latest-v24.x/docs/api/child_process.html)
