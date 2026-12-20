@@ -4,6 +4,7 @@ import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {discoverLocalTripoSR} from '../scripts/generate-model.mjs';
+import {writeInstallerState} from '../scripts/installer-state.mjs';
 
 test('local TripoSR discovery is scoped to the PaKaChi tools directory',async()=>{
  const root=await mkdtemp(join(tmpdir(),'pakachi-triposr-'));
@@ -49,5 +50,28 @@ test('Windows discovery uses the Windows virtualenv executable',async()=>{
   await writeFile(python,'');
   const found=await discoverLocalTripoSR({root,platform:'win32'});
   assert.equal(found.python,python);
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('configured external TripoSR is discovered without copying it into the PaKaChi repository',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'pakachi-triposr-external-'));
+ try{
+  const repo=join(root,'external','TripoSR'),python=join(root,'python','python');
+  await mkdir(repo,{recursive:true});await mkdir(join(root,'python'),{recursive:true});
+  await writeFile(join(repo,'run.py'),'# fixture');await writeFile(python,'');
+  await writeInstallerState(join(root,'pakachi','.pakachi','installer-state.json'),{backend:'local',tripoRepo:repo,python});
+  const found=await discoverLocalTripoSR({root:join(root,'pakachi'),platform:'linux'});
+  assert.deepEqual(found,{repo,python,source:'configured-local'});
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('API backend suppresses implicit local TripoSR discovery but preserves the local installation',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'pakachi-triposr-api-'));
+ try{
+  const repo=join(root,'tools','TripoSR');await mkdir(repo,{recursive:true});await writeFile(join(repo,'run.py'),'# fixture');
+  await writeInstallerState(join(root,'.pakachi','installer-state.json'),{backend:'api',tripoRepo:repo});
+  assert.equal(await discoverLocalTripoSR({root,platform:'linux'}),null);
+  const state=JSON.parse(await (await import('node:fs/promises')).readFile(join(root,'.pakachi','installer-state.json'),'utf8'));
+  assert.equal(state.tripoRepo,repo);assert.equal(state.backend,'api');
  }finally{await rm(root,{recursive:true,force:true});}
 });
