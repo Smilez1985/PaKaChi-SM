@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Changed
+- Worker-Bedienung auf eine zustandsabhängige Umschalt-Schaltfläche vereinheitlicht. Gateway als alleiniger Netzwerk-Orchestrator mit deny-by-default Route-/Capability-Policy, SSRF-/DNS-Schutz, Secret-Isolation, kontrollierten Downloads und OS-seitiger Egress-Sperre als verbindliches Design ergänzt.
+
+
+### Changed
 - Installer führen `npm ci` nicht mehr bei jedem Start aus: Ein atomarer Installationsmarker vergleicht den SHA-256-Hash von `package-lock.json`, die Node-Hauptversion und den npm-internen Installationsmarker. Nur bei fehlenden/inkonsistenten Abhängigkeiten oder geänderter Lockdatei/Node-Version wird neu installiert. Tests für Erstinstallation, Wiederverwendung, Lockfile-/Node-Wechsel und beschädigten Marker ergänzt.
 
 

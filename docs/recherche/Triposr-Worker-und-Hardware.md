@@ -102,6 +102,42 @@ Für TripoSR darf eine optionale Runtime-Policy nur bekannte, getestete TripoSR-
 - Stoppen gibt Prozess und GPU-Kontext frei; keine verwaisten Python-/Kindprozesse.
 - CI prüft Protokoll, Lifecycle, Idle-/Shutdown-Logik und Prozessbaum-Semantik mit Mock-Worker; keine echte Modell-/GPU-Inferenz.
 
+
+## 7. Zentrale Gateway-Netzwerkpolitik und Sicherheitskontrolle
+
+Die neue Anforderung ist strenger als „alle Provider-Aufrufe gehen über einen gemeinsamen Adapter“: Es soll genau einen kontrollierten Netzwerkpunkt geben, der als Orchestrator entscheidet, was wann wohin darf und welche Antworten zurück in PaKaChi gelangen. Das Gateway ist deshalb als zentraler Policy-Enforcer zu behandeln, nicht als optionaler Proxy.
+
+### Architekturregeln
+
+- Browser-/Studio-Renderer darf ausschließlich mit dem lokalen Gateway kommunizieren. Provider-Endpunkte und API-Schlüssel werden nicht im Frontend konfiguriert oder angesprochen.
+- Das Gateway nimmt typisierte Aktionen entgegen und wählt selbst den passenden Provider-/Downloadadapter. Kein Client darf eine beliebige URL oder einen generischen „fetch diese Adresse“-Befehl übergeben.
+- Jeder Provider/Download ist eine einzeln registrierte Capability mit default-deny, exakten erlaubten Hosts/Ports/Methoden/Pfaden, Datenformaten, Größen-/Zeitlimits und expliziter Benutzerfreigabe.
+- Nur das Gateway darf externe Sockets öffnen. Worker kommuniziert über JSONL-stdin/stdout; keine TCP-/HTTP-Listener, keine API-Keys, keine direkten Download- oder Updatefunktionen.
+- Gateway-Fehler oder verweigerte Policies führen zum Abbruch. Kein automatischer direkter Fallback, kein stiller Wechsel auf Cloud.
+- Installer und Paketmanager sind ebenfalls Teil des Netzwerkmodells: Artefakte werden über den kontrollierten Downloadmanager mit erlaubten Quellen, Hash-/Signaturprüfung und Staging bezogen. Paketmanager dürfen nicht als unkontrollierter zweiter Egress-Pfad laufen.
+- OS-Firewall-/Sandbox-Regeln ergänzen die Architektur: Worker- und Child-Prozesse ausgehend blockieren; nur Gateway erhält die erforderlichen ausgehenden Netzwerkrechte. Eine reine Anwendungsregel kann beliebige Socket-Aufrufe aus bereits laufendem Drittanbietercode nicht zuverlässig verhindern.
+
+### SSRF, DNS und Redirects
+
+OWASP empfiehlt exakte Host-Allowlisten statt Teilstring-/Suffixprüfungen, die Validierung aufgelöster IPv4- und IPv6-Adressen sowie die Bindung der Verbindung an die validierte IP, um DNS-Rebinding/TOCTOU zu verhindern. Vollständige benutzergesteuerte URLs sollen nicht ungeprüft übernommen werden; Scheme, Host, Port und Pfad werden aus einer bekannten Route gebaut. Redirects dürfen nicht ungeprüft auf ein anderes Ziel führen. Quelle: [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+Node.js unterstützt Proxy-Konfiguration für Unternehmensnetzwerke; die offizielle Dokumentation warnt aber, dass ein Proxy selbst keine Sicherheits-/Anonymitätsgrenze ist und dass er nur vertrauenswürdig konfiguriert werden darf. Die Netzwerkpolicy muss daher im Gateway selbst erzwungen und nicht bloß durch beliebige `HTTP_PROXY`/`NO_PROXY`-Umgebungsvariablen behauptet werden. Quellen: [Node.js HTTP API – Proxy security considerations](https://nodejs.org/api/http.html), [Node.js Enterprise Network Configuration](https://nodejs.org/learn/http/enterprise-network-configuration).
+
+### Verbindliche Prüffälle
+
+1. Nicht registrierte Provider-/Downloadoperation wird vor DNS-/Socket-Aufbau abgewiesen.
+2. Exakter erlaubter Host funktioniert; lookalike-/Suffix-/IDN-/userinfo-/Backslash-URL wird abgewiesen.
+3. DNS-Auflösung auf Loopback, RFC1918, Link-Local, IPv6 ULA, Multicast oder reservierte Ziele wird abgewiesen.
+4. DNS-Rebinding zwischen Policyprüfung und Connect kann die Verbindung nicht auf ein ungeprüftes Ziel umlenken.
+5. Redirect zu einem nicht freigegebenen Host wird abgewiesen; Redirects sind standardmäßig deaktiviert.
+6. Renderer, Python-Worker und Child-Prozesse können keine direkte externe Verbindung aufbauen (Test plus OS-Firewall-Abnahme).
+7. Provider-Adapter können keine eigene URL, beliebige Header oder Credentials aus dem UI übernehmen.
+8. Logs zeigen erlaubte/verweigerte Operationen, Ziel, Zeit, Bytes und Fehlercode, enthalten aber weder Token noch Bild-/Prompt-Nutzdaten.
+9. Gateway-Ausfall führt zu einem kontrollierten Fehler und niemals zu einem direkten Netzwerk-Fallback.
+10. Downloads und Paketinstallationen funktionieren nur über den freigegebenen Downloadmanager; Hash-/Signaturfehler verhindern atomare Übernahme.
+
+Die Gateway-Architektur ist eine Sicherheitsgrenze mit expliziten OS-seitigen Abnahmekriterien. Ohne OS-Egress-Sperre ist „ein einziger Netzwerkpunkt“ nur eine Architekturkonvention und keine harte Prozessisolation.
+
 ## Quellen
 
 - [TripoSR README](https://github.com/VAST-AI-Research/TripoSR)
@@ -112,3 +148,6 @@ Für TripoSR darf eine optionale Runtime-Policy nur bekannte, getestete TripoSR-
 - [Framework hardware schema](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/configs/hardware_probe_schema.yml)
 - [Framework LICENSE.txt](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/LICENSE.txt)
 - [Node.js v24 child_process API](https://nodejs.org/download/release/latest-v24.x/docs/api/child_process.html)
+- [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
+- [Node.js HTTP API – Proxy security considerations](https://nodejs.org/api/http.html)
+- [Node.js Enterprise Network Configuration](https://nodejs.org/learn/http/enterprise-network-configuration)
