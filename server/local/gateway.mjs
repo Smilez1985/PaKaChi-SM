@@ -40,7 +40,7 @@ async function resolvePinned(hostname,resolver=lookup){
   if(!records.length||records.some(record=>!isLocalAddress(record.address)))throw new DiscoveryError('gateway-blocked');
   const chosen=records.find(record=>record.family===4)??records[0];return {...chosen,local:true};
  }
- const records=await lookup(host,{all:true,verbatim:true});
+ const records=await resolver(host,{all:true,verbatim:true});
  if(!records.length||records.some(record=>!(record.family===4?isPublicIPv4(record.address):record.family===6&&isPublicIPv6(record.address))))throw new DiscoveryError('gateway-blocked');
  const chosen=records.find(record=>record.family===4)??records[0];return {...chosen,local:false};
 }
