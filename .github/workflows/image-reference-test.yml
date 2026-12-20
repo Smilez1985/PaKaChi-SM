@@ -23,7 +23,7 @@ on:
       - 'server/local/gateway.mjs'
       - 'server/local/model-assets.mjs'
       - 'server/local/tunnel.mjs'
-      - 'server/local/app.mjs'
+      - 'server/local/app.mjs'\n      - 'server/local/jobs.mjs'\n      - 'scripts/triposr-offline-runner.py'
       - 'src/local-gateway-client.ts'
       - 'src/options.ts'
       - 'src/provider-panel.ts'

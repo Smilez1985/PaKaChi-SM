@@ -69,7 +69,7 @@ async function fetchFile(url,{resolver=lookup,requestImpl,signal,maxBytes,destin
  }catch(error){response.body.destroy?.();await rm(temporary,{force:true}).catch(()=>{});throw error;}
 }
 
-/** Fetches only the pinned public TripoSR assets; never accepts URLs or filenames from callers. */
+/** Verifies the pinned assets without loading the multi-gigabyte checkpoint into memory. */\nexport async function verifyTripoSRAssets(directory){\n const result={revision:TRIPOSR_REVISION,files:[]};\n for(const item of FILES){const path=join(directory,item.path);const measured=await hashFile(path,item.sha256?'sha256':'sha1');if(!measured.size||measured.size>item.maxBytes)throw new Error('triposr-assets-missing-or-invalid');if(item.sha256){if(measured.digest!==item.sha256)throw new Error('triposr-assets-checksum-mismatch');}else{const bytes=await readFile(path);if(gitBlobHash(bytes)!==item.gitBlobSha1)throw new Error('triposr-assets-checksum-mismatch');}result.files.push({path:item.path,status:'verified',bytes:measured.size});}\n return result;\n}\n\n/** Fetches only the pinned public TripoSR assets; never accepts URLs or filenames from callers. */
 export async function ensureTripoSRAssets(directory,{resolver=lookup,requestImpl,signal}={}){
  await mkdir(directory,{recursive:true});
  const result={revision:TRIPOSR_REVISION,files:[]};
@@ -91,4 +91,4 @@ export async function ensureTripoSRAssets(directory,{resolver=lookup,requestImpl
  }
  return result;
 }
-export const tripoSRAssetInternals=Object.freeze({ALLOWED_HOSTS,FILES,gitBlobHash,fetchFile});
+export const tripoSRAssetInternals=Object.freeze({ALLOWED_HOSTS,FILES,gitBlobHash,fetchFile,hashFile});

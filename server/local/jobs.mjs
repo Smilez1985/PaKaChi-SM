@@ -6,7 +6,7 @@ import {launchProcess,workerEnvironment} from './process.mjs';
 import {generate,inspectGenerated} from '../../scripts/generate-model.mjs';
 
 export const jobSchema=z.object({kind:z.enum(['blender','python','image-to-3d','inspect-model','acp']),prompt:z.string().min(1).max(20000).optional(),script:z.string().uuid().optional(),inputs:z.array(z.string().uuid()).max(16).default([]),image:z.string().uuid().optional(),resolution:z.number().int().min(64).max(512).default(256),requestId:z.string().uuid().optional()}).strict();
-export async function createJobs(settings,assets,{launch=launchProcess,generator=generate,acp,acpConfig=()=>({})}={}){
+export async function createJobs(settings,assets,{launch=launchProcess,generator=generate,gateway,acp,acpConfig=()=>({})}={}){
  const root=join(settings.root,'jobs');await mkdir(root,{recursive:true,mode:0o700});const records=new Map(),active=new Map(),requests=new Map();let startQueue=Promise.resolve();
  for(const name of (await readdir(root)).filter(n=>/^[a-f0-9-]{36}$/.test(n)).slice(-100)){
   try{const r=JSON.parse(await readFile(join(root,name,'job.json'),'utf8'));if(['running','queued'].includes(r.status)){r.status='interrupted';r.error='Anwendung wurde beendet.';}records.set(name,r);}catch{/* Incomplete staging is not advertised as a result. */}
@@ -46,7 +46,7 @@ export async function createJobs(settings,assets,{launch=launchProcess,generator
      record.inspection=await inspectGenerated(inputs[args.image]);log(JSON.stringify(record.inspection)+'\n');
     }else{
      if(!cfg.triposrRepo)throw Error('Lokaler TripoSR-Ordner ist nicht eingerichtet.');
-     const result=await generator({python:cfg.python,repo:cfg.triposrRepo,image:inputs[args.image],output,device:cfg.device,resolution:args.resolution,timeout:cfg.jobTimeout,signal:controller.signal,env:workerEnvironment()});
+     if(!gateway?.ensureTripoSRAssets)throw Error('TripoSR-Asset-Gateway nicht verfügbar; Generierung bleibt gesperrt.');\n     const modelAssetsDir=join(settings.root,'models','triposr');\n     const prepared=await gateway.ensureTripoSRAssets(modelAssetsDir,{signal:controller.signal});\n     log('TripoSR-Gewichte geprüft: '+prepared.revision+'\\n');\n     const result=await generator({python:cfg.python,repo:cfg.triposrRepo,image:inputs[args.image],modelAssetsDir,output,device:cfg.device,resolution:args.resolution,timeout:cfg.jobTimeout,signal:controller.signal,env:workerEnvironment()});
      record.generation=result.report;try{log(await readFile(join(result.job,'generator.log'),'utf8'));}catch{/* Environment checks can fail before a log exists. */}
      if(result.report.status!=='generated-unreviewed')throw Error('3D-Generierung fehlgeschlagen; lokales Generatorprotokoll prüfen.');
      record.outputs=await assets.collect(join(result.job,'result'));

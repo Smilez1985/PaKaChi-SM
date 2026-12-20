@@ -31,7 +31,7 @@ export async function createLocalApplication({directory=join(root,'.pakachi-loca
  const bridge=createBridge({token:settings.token,port:0});await once(bridge.server,'listening');
  let origin='',acpEnv={},probe=null,closing=false,boundHost=settings.value.listenHost;const csrf=randomBytes(32).toString('hex'),sessions=new Set(),mcpConnections=new Set();
  const oauth=createLocalOAuth(settings,()=>origin);
- const jobs=await createJobs(settings,assets,{...dependencies.jobs,acp,acpConfig:id=>{
+ const jobs=await createJobs(settings,assets,{...dependencies.jobs,gateway:providerGateway,acp,acpConfig:id=>{
   const token=oauth.localToken('acp:'+id,settings.value.jobTimeout+60);
   return {env:acpEnv,secrets:[token,...Object.values(acpEnv)],mcp:{name:'pakachi-local',command:process.execPath,args:[join(root,'server/runtime-stdio.mjs'),'--url',origin+'/mcp'],env:[{name:'PAKACHI_MCP_TOKEN',value:token}]}};
  }});
