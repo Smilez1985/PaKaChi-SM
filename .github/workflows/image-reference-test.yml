@@ -79,6 +79,8 @@ jobs:
         run: node --test tests/cluster-form-silhouette.test.ts tests/cluster-form-silhouette-session.test.ts
       - name: Test generation panel gating
         run: node --test tests/generation-panel.test.ts
+      - name: Test local TripoSR discovery
+        run: node --test tests/local-triposr-discovery.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
         run: node --test tests/generation-service.test.mjs
       - name: Test persisted image-reference and paired form-model metadata
