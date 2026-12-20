@@ -21,6 +21,8 @@ on:
       - 'src/generation-adapter.ts'
       - 'server/generation.mjs'
       - 'scripts/generate-model.mjs'
+      - 'scripts/hardware-probe-adapter.mjs'
+      - 'tests/hardware-probe-adapter.test.mjs'
       - 'tests/local-triposr-discovery.test.mjs'
       - 'install.ps1'
       - 'install.sh'
@@ -81,6 +83,8 @@ jobs:
         run: node --test tests/generation-panel.test.ts
       - name: Test local TripoSR discovery
         run: node --test tests/local-triposr-discovery.test.mjs
+      - name: Test shared cross-compiler hardware probe adapter
+        run: node --test tests/hardware-probe-adapter.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
         run: node --test tests/generation-service.test.mjs
       - name: Test persisted image-reference and paired form-model metadata
