@@ -71,7 +71,7 @@ export async function inspectGenerated(file) {
 }
 
 export async function generate(options,{check=checkEnvironment,launch=processRun}={}) {
- const {python,repo,image,output='generated',device='auto',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
+ let {python,repo,image,output='generated',device='auto',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
  const detected=repo?null:await discoverLocalTripoSR();repo=repo??detected?.repo;const runtimePython=python??detected?.python??'python';
  if(!repo||!image)throw new Error('Lokales TripoSR fehlt. Installiere es mit install.ps1/install.sh oder gib --repo an; --image ist erforderlich.');
  if(!Number.isInteger(resolution)||resolution<64||resolution>512)throw new Error('Auflösung muss ganzzahlig zwischen 64 und 512 sein.');
@@ -79,7 +79,7 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
  const input=resolve(image);if(!['.png','.jpg','.jpeg','.webp'].includes(extname(input).toLowerCase()))throw new Error('PNG, JPEG oder WebP erforderlich.');
  const size=(await stat(input)).size;if(!size||size>20*1024*1024)throw new Error('Bild muss zwischen 1 Byte und 20 MiB groß sein.');
  const inputBytes=await readFile(input),environment=await check({python:runtimePython,repo,device,signal,env});signal?.throwIfAborted();if(!environment.ready)throw new Error(environment.blockers.join('\n'));
- device=environment.device;const job=join(resolve(output),new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8));await mkdir(job,{recursive:true});
+ device=environment.device??device;const job=join(resolve(output),new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8));await mkdir(job,{recursive:true});
  const copy=join(job,'source'+extname(input).toLowerCase());await writeFile(copy,inputBytes,{flag:'wx'});
  const args=[join(resolve(repo),'run.py'),copy,'--device',device,'--output-dir',join(job,'result'),'--model-save-format','glb','--mc-resolution',String(resolution)];
  const report={format:'pakachi-generation-report',version:1,backend:'TripoSR',weights:{source:'stabilityai/TripoSR',revision:'not-pinned'},started:new Date().toISOString(),status:'running',input:{name:input.split(/[\\/]/).at(-1),sha256:sha(inputBytes)},environment,command:{python:runtimePython,args},visualReview:'pending',rigReview:'pending',transformationReview:'pending'};
