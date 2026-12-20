@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+- Hardware-Probe-Discovery isoliert: Der Test für einen nicht auffindbaren Framework-Pfad verwendet jetzt ein getrenntes Elternverzeichnis. Die Schema-2-Probe aus dem LLM Cross-Compiler Framework ist mit vollständigem Lizenz-/Attributionshinweis gebündelt und wird vom Adapter zuerst verwendet. Der Image-Reference-CI-Lauf [#50641183178](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50641183178) ist vollständig erfolgreich. Commit `5e78b12`. Stand: 2026-12-20.
+
+
 ### Added
 - Windows- und Linux-Installer rufen im lokalen TripoSR-Modus jetzt den gemeinsamen Hardware-Probe-Adapter auf. CPU, System-RAM, GPU und dedizierter VRAM werden getrennt angezeigt; CUDA wird nur empfohlen, wenn eine NVIDIA-GPU mindestens 6 GiB Gesamt- und aktuell freien VRAM aufweist. Ohne bestätigte GPU bleibt der CPU-Pfad verfügbar. Die Adapter-Regression deckt zusätzlich eine durch andere Prozesse belegte GPU ab. Eine kompatible CUDA-PyTorch-Installation und Installer-CI-Abnahme sind weiterhin offen. Stand: 2026-12-20.
 - Beide Installer unterstützen jetzt die reversible Wahl `local`/`api`: Im API-Modus werden Python und TripoSR nicht installiert oder verändert; beim lokalen Modus kann ein vorhandenes TripoSR-Repository angegeben oder die verwaltete Quelle geklont werden. Die isolierte Python-Umgebung liegt getrennt unter `.pakachi/venvs/triposr`; Backend, Quellpfad und Interpreter werden im atomaren Installer-State gespeichert. Wiederholte Läufe überspringen eine vollständige TripoSR-Importumgebung statt pip jedes Mal erneut auszuführen. Linux-/Windows-Smoke- und Syntaxprüfungen sind im Image-Reference-Workflow ergänzt, wurden nach den letzten Installer-Commits aber noch nicht von CI ausgeführt. Hardware-Probe und GPU-abhängige PyTorch-Auswahl sind noch nicht in den Installer verdrahtet. Stand: 2026-12-20.

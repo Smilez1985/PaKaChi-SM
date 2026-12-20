@@ -72,7 +72,7 @@ Die Framework-Lizenz enthält MIT-Bedingungen plus ausdrückliche Attributionsan
 
 ### Bereits erkannte CI-Regression
 
-Auf `develop` Commit `4e353e7aac5c583589a3b1d638f83e194aa4d930` schlägt Workflow [#50638087539](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50638087539) in `tests/hardware-probe-adapter.test.mjs` fehl. Die Testfixture legt das Framework im gemeinsamen Elternverzeichnis an und erwartet anschließend für einen anderen Root `null`; der Adapter findet das Geschwisterverzeichnis dort weiterhin korrekt. Das Fixture muss isolierte Elternverzeichnisse verwenden. Die anderen Schritte bis zum Probe-Test (Installersyntax, Installer-State, TripoSR-Discovery und TypeScript) sind im selben Lauf erfolgreich.
+Auf `develop` Commit `4e353e7aac5c583589a3b1d638f83e194aa4d930` schlägt Workflow [#50638087539](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50638087539) in `tests/hardware-probe-adapter.test.mjs` fehl. Die Testfixture legt das Framework im gemeinsamen Elternverzeichnis an und erwartet anschließend für einen anderen Root `null`; der Adapter findet das Geschwisterverzeichnis dort weiterhin korrekt. Das Fixture wurde in Commit `5e78b12` mit isolierten Elternverzeichnissen korrigiert. Die Schema-2-Probe wurde samt vollständiger Upstream-Lizenz unter `scripts/vendor/LLM_Cross-Compiler_Framework/` gebündelt; der Adapter priorisiert sie. Der Folgelauf [#50641183178](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50641183178) ist vollständig erfolgreich (inklusive Probe-Test, Browser-Test und TypeScript).
 
 ### Installationsfester Abschluss
 
