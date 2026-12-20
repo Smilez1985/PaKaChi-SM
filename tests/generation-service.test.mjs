@@ -18,7 +18,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 const referenceManifest={format:'pakachi-image-reference-generation',version:1,source:{sha256:'a'.repeat(64),width:100,height:100},selection:{regionId:'region-front',label:'Front',kind:'view',avatar:{id:'avatar-panda',label:'Panda'},form:{id:'form-animal',label:'Animal'},view:{id:'view-front',label:'Front'},crop:{x:10,y:10,width:50,height:70,sha256:createHash('sha256').update(png).digest('hex')},mask:{type:'rectangle',vertices:4,holes:0}}};
 async function fixture(t,run){
  const root=await mkdtemp(join(tmpdir(),'pakachi-service-'));
- const service=createGenerationService({token,origin,repo:root,output:root},{run});const endpoint=await service.listen(0);
+ const service=createGenerationService({token,origin,repo:root,modelAssetsDir:root,output:root},{run});const endpoint=await service.listen(0);
  t.after(async()=>{await service.close();await rm(root,{recursive:true,force:true});});
  const profile={id:'local',name:'TripoSR',adapter:'custom-generation',model:'triposr',endpoint};
  const headers={Authorization:'Bearer '+token,Origin:origin,'Content-Type':'image/png'};
@@ -26,7 +26,7 @@ async function fixture(t,run){
 }
 test('real HTTP adapter and job validate generated output, keep preview separate and preserve source',async t=>{
  let backendCalls=0,generatedJob;
- const f=await fixture(t,async options=>{assert.deepEqual(options.reference,referenceManifest);const result=await generate(options,{check:async()=>({ready:true,blockers:[],testDouble:true}),launch:async(_command,args,{signal})=>{
+ const f=await fixture(t,async options=>{assert.deepEqual(options.reference,referenceManifest);const result=await generate(options,{check:async()=>({ready:true,blockers:[],testDouble:true}),verifyAssets:async()=>({revision:'fixture-revision',files:[]}),launch:async(_command,args,{signal})=>{
   backendCalls++;signal.throwIfAborted();const input=args[1];assert.deepEqual(await readFile(input),png);
   const destination=join(args[args.indexOf('--output-dir')+1],'0');await mkdir(destination,{recursive:true});await writeFile(join(destination,'mesh.glb'),glb());return {code:0};
  }});generatedJob=result.job;return result;});

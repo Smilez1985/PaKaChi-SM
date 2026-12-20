@@ -49,6 +49,7 @@ on:
       - 'install.sh'
       - 'docs/INSTALLATION.md'
       - 'tests/generation-service.test.mjs'
+      - 'tests/generation.test.mjs'
       - 'src/style.css'
       - 'tests/image-reference.test.ts'
       - 'tests/studio-form-model-pair.test.ts'
@@ -115,7 +116,7 @@ jobs:
       - name: Test centralized provider gateway and SSRF boundary
         run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts tests/local-tunnel.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
-        run: node --test tests/generation-service.test.mjs
+        run: node --test tests/generation-service.test.mjs tests/generation.test.mjs
       - name: Test pinned streaming TripoSR asset downloads
         run: node --test tests/local-model-assets.test.mjs
       - name: Test persisted image-reference and paired form-model metadata
