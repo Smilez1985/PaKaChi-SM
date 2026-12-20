@@ -83,7 +83,8 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
  let {python,repo,image,modelAssetsDir,output='generated',device='auto',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
  const detected=repo?null:await discoverLocalTripoSR();repo=repo??detected?.repo;const runtimePython=python??detected?.python??'python';
  if(!repo||!image)throw new Error('Lokales TripoSR fehlt. Installiere es mit install.ps1/install.sh oder gib --repo an; --image ist erforderlich.');
- if(!modelAssetsDir)throw new Error('TripoSR-Gewichte fehlen. Zuerst über das lokale PaKaChi-Gateway vorbereiten.');\n const assets=await verifyAssets(resolve(modelAssetsDir));signal?.throwIfAborted();
+ if(!modelAssetsDir)throw new Error('TripoSR-Gewichte fehlen. Zuerst über das lokale PaKaChi-Gateway vorbereiten.');
+ const assets=await verifyAssets(resolve(modelAssetsDir));signal?.throwIfAborted();
  if(!Number.isInteger(resolution)||resolution<64||resolution>512)throw new Error('Auflösung muss ganzzahlig zwischen 64 und 512 sein.');
  if(!Number.isInteger(timeout)||timeout<1||timeout>86400)throw new Error('Zeitlimit muss zwischen 1 und 86400 Sekunden liegen.');
  const input=resolve(image);if(!['.png','.jpg','.jpeg','.webp'].includes(extname(input).toLowerCase()))throw new Error('PNG, JPEG oder WebP erforderlich.');
