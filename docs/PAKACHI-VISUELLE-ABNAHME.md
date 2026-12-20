@@ -27,6 +27,17 @@ Die vier Ansichten unter `references/pakachi-3d/` zeigen ausdrücklich die **unr
 
 **Wichtige Abgrenzung:** Diese Feststellungen betreffen ausschließlich die dokumentierten Draft-Ansichten. Sie sind keine Sichtprüfung der daraus erzeugten Rig-GLBs. Für die Rig-GLBs existiert inzwischen ein separater, hashgebundener Rendernachweis (siehe nächster Abschnitt); die Draft-Befunde dürfen nicht auf die Rig-Modelle übertragen werden.
 
+## Saubere Rig-Renderings und Kameraabnahme · 2026-12-20
+
+Der Visual-Evidence-Workflow [#50576975799](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50576975799) ist vollständig erfolgreich. Das heruntergeladene Artefakt (7,1 MB) enthält 14 PNGs, den Playwright-Report und das SHA-256-Manifest. Die Ansichten wurden mit den tatsächlichen Rig-GLBs aus Commit `230eb63b6c03b76603252089bdd95c6f66c7e2ec` erzeugt:
+
+- Tierform: `79c0fdbe28b0e7afc792d75e65c887e738220ec9767f7eb67b5a0ffeced01028` (17.809.020 Bytes).
+- Arbeitsform: `f6bdb8fab88bfa111a0a6a2b68bb2adffecff3d90eae2149a5f0e449e223452b` (14.208.848 Bytes).
+
+Die sauberen Charakter-, Front-, Rück- und Seitenaufnahmen entstehen außerhalb des Studios; Skelettlinien, Auswahlmarker und Transform-Gizmo sind ausgeblendet. Die Kamera wird beim Zurücksetzen anhand der vollständigen Modell-Bounding-Sphere sowie des horizontalen und vertikalen Sichtfelds eingepasst. In den geprüften Frontansichten sind beide Formen vollständig sichtbar, einschließlich des großen Schweifs der Tierform. Der vorherige feste Kameraabstand hatte die Tierform abgeschnitten; dieser Fehler ist damit behoben.
+
+**Sichtbarer Qualitätsbefund bleibt offen:** Die Renderings zeigen weiterhin fleckige bzw. wolkige grüne und helle Materialübergänge an Fell und Körper. An der Tierform sind die Pfoten und der Schweif gut erkennbar, die Oberfläche wirkt aber unruhig. In der Arbeitsform sind Gesicht und Körperform sichtbar; Hände und mechanische Gelenkübergänge müssen in Detailansichten noch gezielt gegen den Stilanker geprüft werden. Die neuen Aufnahmen sind saubere technische Produktansichten, aber noch keine Referenzfreigabe. Die acht Kriterien pro Form bleiben deshalb offen.
+
 ## Erste Sichtprüfung der geriggten Modelle · 2026-12-19
 
 Der Workflow [PaKaChi rigged visual evidence #50521517444](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50521517444) hat beide Original-PaKaChi-Rig-GLBs erzeugt und die tatsächlichen GLBs in Chromium gerendert. Die Rigging-E2E-Prüfungen waren 2/2 erfolgreich. Das heruntergeladene Artefakt `pakachi-rigged-visual-evidence` (4,15 MB) enthält zwölf PNG-Ansichten (je Form Charakter, Pose, Finger/Hände bzw. Pfoten sowie Front, Seite und Rückseite), den Playwright-Report und `visual-evidence/pakachi-rig-assets.json` mit Commit-ID, Dateigröße und SHA-256 beider GLBs.
@@ -42,7 +53,7 @@ Die erste Sichtung bestätigt, dass die beiden generierten Rig-Modelle visuell d
 Der erste Artefaktlauf enthielt das Manifest noch nicht, weil Playwright sein `test-results`-Verzeichnis vor dem Rendern leert. Commit [22f0879](https://github.com/Smilez1985/PaKaChi-SM/commit/22f08795d992835b75c3732aaaac3569b47e765e) verlegte es nach `visual-evidence/`. Der erfolgreiche zweite Lauf #50521517444 bestätigt den gemeinsamen Upload; die Dateiliste und die beiden Asset-Hashes wurden direkt aus dem ZIP geprüft.
 
 
-**Einschränkung der aktuellen Renderings:** Die Screenshots zeigen Rig-/Studio-Hilfen (Gelenklinien, Marker und/oder Transform-Gizmo). Sie eignen sich zum Nachweis der geriggten Form und der Pose-Deformation, aber nicht als saubere Produktbilder für eine belastbare Bewertung von Oberflächen, Silhouette und Detailtreue. Daher bleiben alle acht Kriterien der Matrix für beide Formen weiterhin offen. Die Roadmap führt die sauberen Produktansichten als nächsten separaten Schritt.
+**Einordnung der Renderings:** Die älteren Screenshots aus Workflow #50521517444 enthalten Rig-/Studio-Hilfen und eignen sich nicht als saubere Produktbilder. Workflow #50576975799 liefert zusätzlich saubere Ansichten ohne diese Overlays. Die sauberen Aufnahmen ermöglichen die weitere visuelle Prüfung, ersetzen aber nicht den systematischen Vergleich mit den Originalreferenzen. Daher bleiben alle acht Kriterien der Matrix für beide Formen weiterhin offen.
 
 ## Prüfumfang je Form
 
