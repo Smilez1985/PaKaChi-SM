@@ -94,7 +94,7 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
  const copy=join(job,'source'+extname(input).toLowerCase());await writeFile(copy,inputBytes,{flag:'wx'});
  const runner=fileURLToPath(new URL('./triposr-offline-runner.py',import.meta.url));
  const args=[runner,join(resolve(repo),'run.py'),copy,'--pretrained-model-name-or-path',resolve(modelAssetsDir),'--device',device,'--output-dir',join(job,'result'),'--model-save-format','glb','--mc-resolution',String(resolution)];
- const workerEnv={...env,HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',PAKACHI_DINO_CONFIG:join(resolve(modelAssetsDir),'facebook','dino-vitb16','config.json')};
+ const workerEnv={...env,HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',PAKACHI_DINO_CONFIG:join(resolve(modelAssetsDir),'facebook','dino-vitb16','config.json'),U2NET_HOME:join(resolve(modelAssetsDir),'rembg')};
  const report={format:'pakachi-generation-report',version:1,backend:'TripoSR',weights:{source:'stabilityai/TripoSR',revision:TRIPOSR_REVISION,assets:assets.files},started:new Date().toISOString(),status:'running',input:{name:input.split(/[\\/]/).at(-1),sha256:sha(inputBytes)},environment,command:{python:runtimePython,args},visualReview:'pending',rigReview:'pending',transformationReview:'pending'};
  const manifest=join(job,'report.json'),save=()=>writeFile(manifest,JSON.stringify(report,null,2)+'\n');await save();const start=performance.now();let log='';
  try{
