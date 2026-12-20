@@ -4,6 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdir,readFile,writeFile,stat} from 'node:fs/promises';
 import {resolve,join,extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {readInstallerState} from './installer-state.mjs';
 import {parseArgs} from 'node:util';
 import {parseModel,disposeModel} from '../src/viewer.ts';
 import {Box3,Vector3,Mesh} from 'three';
@@ -11,15 +12,22 @@ import {orientTripoSRGlb} from './orient-triposr.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const MAX_BYTES=50*1024*1024;
 
-/** Detect only the documented PaKaChi-managed TripoSR location; never scan the user's disks. */
+/** Detect configured external and PaKaChi-managed TripoSR locations; never scan the user's disks. */
 export async function discoverLocalTripoSR({root=process.cwd(),platform=process.platform}={}) {
- const repo=resolve(root,'tools','TripoSR');
- try { await stat(join(repo,'run.py')); } catch { return null; }
- const candidates=platform==='win32'
-  ? [join(repo,'.venv','Scripts','python.exe')]
-  : [join(repo,'.venv','bin','python')];
- for(const python of candidates){try{await stat(python);return {repo,python,source:'pakachi-managed'};}catch{}}
- return {repo,python:platform==='win32'?'py':'python3',source:'pakachi-managed-python-missing'};
+ const state=await readInstallerState(join(resolve(root),'.pakachi','installer-state.json'));
+ if(state.backend==='api')return null;
+ const configured=process.env.PAKACHI_TRIPOSR_REPO?resolve(process.env.PAKACHI_TRIPOSR_REPO):state.tripoRepo;
+ const candidates=[configured,resolve(root,'tools','TripoSR')].filter(Boolean);
+ for(const repo of [...new Set(candidates)]){
+  try{await stat(join(repo,'run.py'));}catch{continue;}
+  const interpreters=[
+   state.tripoRepo===repo?state.python:undefined,
+   ...(platform==='win32'?[join(repo,'.venv','Scripts','python.exe')]:[join(repo,'.venv','bin','python')]),
+  ].filter(Boolean);
+  for(const python of interpreters){try{await stat(python);return {repo,python,source:configured===repo?'configured-local':'pakachi-managed'};}catch{}}
+  return {repo,python:platform==='win32'?'py':'python3',source:configured===repo?'configured-python-missing':'pakachi-managed-python-missing'};
+ }
+ return null;
 }
 
 export function processRun(command,args,{cwd,timeout=30000,onData=()=>{},signal,env}={}) {
