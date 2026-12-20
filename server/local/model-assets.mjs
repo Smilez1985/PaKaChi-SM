@@ -2,7 +2,7 @@ import {lookup} from 'node:dns/promises';
 import {isIP} from 'node:net';
 import https from 'node:https';
 import {createHash,randomUUID} from 'node:crypto';
-import {createWriteStream} from 'node:fs';
+import {createReadStream,createWriteStream} from 'node:fs';
 import {mkdir,open,rename,rm,readFile,stat} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {Transform} from 'node:stream';
