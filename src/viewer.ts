@@ -300,8 +300,22 @@ export class Viewer {
   showSkeleton(visible: boolean): void { if (this.skeleton){this.skeleton.visible = visible;if(visible)this.refreshSkeleton();} }
   resetCamera(): void {
     this.camera.up.set(0,1,0);
-    this.camera.position.set(3.2, 2.1, 5.5);
-    this.controls.target.copy(modelCenter(this.model));
+    const target=modelCenter(this.model);
+    let distance=6.5;
+    if(this.model){
+      this.model.updateWorldMatrix(true,true);
+      const bounds=new THREE.Box3().setFromObject(this.model,true);
+      if(!bounds.isEmpty()){
+        const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+        const verticalHalf=THREE.MathUtils.degToRad(this.camera.fov/2);
+        const horizontalHalf=Math.atan(Math.tan(verticalHalf)*Math.max(.1,this.camera.aspect));
+        const limitingHalf=Math.max(.05,Math.min(verticalHalf,horizontalHalf));
+        distance=Math.max(.5,sphere.radius/Math.sin(limitingHalf)*1.12);
+      }
+    }
+    const direction=new THREE.Vector3(3.2,2.1,5.5).normalize();
+    this.camera.position.copy(target).addScaledVector(direction,distance);
+    this.controls.target.copy(target);
     this.controls.setCamera(this.camera);
     this.controls.setGizmosVisible(false);
     this.controls.update();
