@@ -23,8 +23,10 @@ on:
       - 'scripts/generate-model.mjs'
       - 'scripts/hardware-probe-adapter.mjs'
       - 'scripts/installer-state.mjs'
+      - 'scripts/installer-node-dependencies.mjs'
       - 'tests/hardware-probe-adapter.test.mjs'
       - 'tests/installer-state.test.mjs'
+      - 'tests/installer-node-dependencies.test.mjs'
       - 'tests/installer-scripts.test.mjs'
       - 'tests/local-triposr-discovery.test.mjs'
       - 'install.ps1'
@@ -86,6 +88,8 @@ jobs:
         run: node --test tests/generation-panel.test.ts
       - name: Test persistent installer backend state
         run: node --test tests/installer-state.test.mjs
+      - name: Test idempotent Node dependency installation
+        run: node --test tests/installer-node-dependencies.test.mjs
       - name: Test Windows/Linux installer scripts
         run: node --test tests/installer-scripts.test.mjs
       - name: Test local TripoSR discovery and backend selection

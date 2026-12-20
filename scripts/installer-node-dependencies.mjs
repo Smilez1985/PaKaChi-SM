@@ -16,7 +16,7 @@ export async function inspectNodeDependencies({root=process.cwd(),nodeMajor=Numb
  try{marker=JSON.parse(await readFile(markerPath,'utf8'));}catch{}
  const modulesLock=await exists(join(app,'node_modules','.package-lock.json'));
  const valid=marker?.version===1&&marker.packageLockSha256===lockHash&&marker.nodeMajor===nodeMajor&&modulesLock;
- return {needsInstall:!valid,reason:valid?'lockfile-and-node-version-match':!modulesLock?'node_modules-missing':marker?.packageLockSha256!==lockHash?'package-lock-changed':marker?.nodeMajor!==nodeMajor?'node-major-changed':'install-stamp-invalid',packageLockSha256:lockHash,nodeMajor};
+ return {needsInstall:!valid,reason:valid?'lockfile-and-node-version-match':!modulesLock?'node_modules-missing':!marker||marker.version!==1?'install-stamp-invalid':marker.packageLockSha256!==lockHash?'package-lock-changed':marker.nodeMajor!==nodeMajor?'node-major-changed':'install-stamp-invalid',packageLockSha256:lockHash,nodeMajor};
 }
 
 /** Record only after npm ci succeeds; state is atomic and contains no credentials. */
