@@ -47,7 +47,7 @@ export function parseFrameworkHardwareProfile(profile) {
   schema:2,os:profile.OS??'unknown',arch:profile.ARCH??'unknown',
   cpu:profile.CPU_MODEL??'unknown',cpuCores:number('CPU_CORES_LOGICAL'),
   ramBytes:ramMb===null?null:ramMb*1024**2,
-  gpus,supportsCuda:bool('SUPPORTS_CUDA'),supportsRocm:bool('ROCM'),supportsMetal:bool('METAL'),
+  gpus,supportsCuda:bool('SUPPORTS_CUDA'),supportsRocm:profile.ROCM_VERSION!==undefined||Boolean(profile.ROCM_GFX_TARGETS),supportsMetal:bool('METAL'),
   cpuFlags:String(profile.CPU_FLAGS_ALL??'').split(',').filter(Boolean),
   warnings:String(profile.PROBE_WARNINGS??'').split(',').filter(Boolean),
  };
