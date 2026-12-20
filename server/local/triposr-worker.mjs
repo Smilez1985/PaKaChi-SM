@@ -48,7 +48,7 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
     const timer=setTimeout(()=>abort(Error('TripoSR job timed out.')),timeout);timer.unref?.();
     pending={id,resolve:value=>{cleanup();accept(value);},reject:error=>{cleanup();reject(error);}};
     signal?.addEventListener('abort',onAbort,{once:true});if(signal?.aborted){onAbort();return;}
-    child.stdin.write(JSON.stringify({type:'generate',id,image:input,outputDir:output,resolution})+'\\n',error=>{if(error)abort(error);});
+    child.stdin.write(JSON.stringify({type:'generate',id,image:input,outputDir:output,resolution})+'\n',error=>{if(error)abort(error);});
    });
   }finally{accepting=false;}
  }
