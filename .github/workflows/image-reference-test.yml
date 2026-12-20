@@ -24,6 +24,7 @@ on:
       - 'tests/local-triposr-discovery.test.mjs'
       - 'install.ps1'
       - 'install.sh'
+      - 'docs/INSTALLATION.md'
       - 'tests/generation-service.test.mjs'
       - 'src/style.css'
       - 'tests/image-reference.test.ts'
