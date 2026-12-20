@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/pakachi-visual-evidence.yml'
       - 'scripts/prepare-pakachi.mjs'
+      - 'tests/pakachi-color-cleanup.test.mjs'
       - 'scripts/pakachi-rig-config.mjs'
       - 'scripts/pakachi-paws.mjs'
       - 'scripts/pakachi-pose-corrections.mjs'
@@ -35,6 +36,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Verify isolated colour cleanup and material boundaries
+        run: node --test tests/pakachi-color-cleanup.test.mjs
       - name: Prepare both original PaKaChi rigged forms
         run: npm run prepare:pakachi -- --if-needed
       - name: Record exact rigged asset fingerprints
