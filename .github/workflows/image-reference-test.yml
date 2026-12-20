@@ -22,7 +22,9 @@ on:
       - 'server/generation.mjs'
       - 'scripts/generate-model.mjs'
       - 'scripts/hardware-probe-adapter.mjs'
+      - 'scripts/installer-state.mjs'
       - 'tests/hardware-probe-adapter.test.mjs'
+      - 'tests/installer-state.test.mjs'
       - 'tests/local-triposr-discovery.test.mjs'
       - 'install.ps1'
       - 'install.sh'
@@ -81,7 +83,9 @@ jobs:
         run: node --test tests/cluster-form-silhouette.test.ts tests/cluster-form-silhouette-session.test.ts
       - name: Test generation panel gating
         run: node --test tests/generation-panel.test.ts
-      - name: Test local TripoSR discovery
+      - name: Test persistent installer backend state
+        run: node --test tests/installer-state.test.mjs
+      - name: Test local TripoSR discovery and backend selection
         run: node --test tests/local-triposr-discovery.test.mjs
       - name: Test shared cross-compiler hardware probe adapter
         run: node --test tests/hardware-probe-adapter.test.mjs
