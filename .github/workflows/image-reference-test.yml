@@ -28,6 +28,7 @@ on:
       - 'scripts/triposr-offline-runner.py'
       - 'scripts/triposr-jsonl-worker.py'
       - 'server/local/triposr-worker.mjs'
+      - 'tests/triposr-worker.test.mjs'
       - 'src/local-gateway-client.ts'
       - 'src/options.ts'
       - 'src/provider-panel.ts'
@@ -119,6 +120,8 @@ jobs:
         run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts tests/local-tunnel.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
         run: node --test tests/generation-service.test.mjs tests/generation.test.mjs
+      - name: Test persistent worker startup serialization
+        run: node --test tests/triposr-worker.test.mjs
       - name: Check persistent worker source syntax
         run: |
           node --check server/local/triposr-worker.mjs
