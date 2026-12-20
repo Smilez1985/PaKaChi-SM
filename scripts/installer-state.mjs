@@ -2,6 +2,7 @@ import {readFile,mkdir,writeFile,rename,rm} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {parseArgs} from 'node:util';
+import {pathToFileURL} from 'node:url';
 
 const BACKENDS=new Set(['local','api']);
 function cleanString(value,label){if(value===undefined||value===null||value==='')return undefined;if(typeof value!=='string'||value.trim()!==value||value.length>4096)throw new Error(`Ungültiger Installer-State: ${label}.`);return value;}
