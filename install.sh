@@ -60,6 +60,13 @@ node "$state_script" --file "$state_file" --backend "$backend"
 
 trip=''
 if [[ $backend == local ]];then
+ probe_script="$app/scripts/hardware-probe-adapter.mjs"
+ if [[ -f "$probe_script" ]];then
+  hardware_json="$(node "$probe_script" 2>/dev/null || true)"
+  if [[ -n "$hardware_json" ]];then
+   node -e 'const h=JSON.parse(process.argv[1]);if(!h.available){console.warn("Hardware-Probe nicht verfügbar: "+h.reason+" CPU-Modus bleibt verfügbar.");process.exit(0)}const gib=n=>n==null?"unbekannt":(n/1024**3).toFixed(1);const g=h.triposr.gpu;console.log("Hardware: "+(g?.name||"keine bestätigte CUDA-GPU")+" | RAM "+gib(h.hardware.ramBytes)+" GiB | GPU-VRAM "+gib(g?.vramBytes)+" GiB | TripoSR-Empfehlung: "+h.triposr.recommendedDevice);if(!h.triposr.cudaReady)console.warn("Keine passende NVIDIA-GPU mit mindestens 6 GiB freiem und dediziertem VRAM bestätigt. TripoSR wird lokal im CPU-Modus eingerichtet; das kann deutlich langsamer sein.")' "$hardware_json"
+  else echo 'Hardware-Probe nicht verfügbar; CPU-Modus bleibt verfügbar.' >&2;fi
+ else echo 'Hardware-Probe-Adapter fehlt; CPU-Modus bleibt verfügbar.' >&2;fi
  trip="$(node -e 'const s=JSON.parse(process.argv[1]);process.stdout.write(s.tripoRepo||"")' "$state_json")"
  if [[ -z $trip ]];then
   read -r -p 'Pfad zu einer bereits installierten TripoSR-Quelle (leer = PaKaChi richtet sie lokal ein): ' external || true
