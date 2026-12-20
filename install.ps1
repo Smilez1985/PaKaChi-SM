@@ -69,11 +69,12 @@ if ($selected -notin @('local','api')) { throw 'Backend muss local oder api sein
 Run node @($stateScript,'--file',$stateFile,'--backend',$selected)
 
 $trip = $null
+$externalProvided = $false
 if ($selected -eq 'local') {
     $trip = [string]$state.tripoRepo
     if (-not $trip) {
         $external = Read-Host 'Pfad zu einer bereits installierten TripoSR-Quelle (leer = PaKaChi richtet sie lokal ein)'
-        if ($external) { $trip = [IO.Path]::GetFullPath($external) }
+        if ($external) { $trip = [IO.Path]::GetFullPath($external); $externalProvided = $true }
     }
     if (-not $trip) {
         $trip = Join-Path $app 'tools\TripoSR'
@@ -105,7 +106,13 @@ if ($selected -eq 'local') {
         throw 'Python wurde installiert. Bitte install.ps1 erneut ausführen; der gespeicherte Backendwunsch bleibt erhalten.'
     }
     $venv = Join-Path $app '.pakachi\venvs\triposr'
-    $tp = if ($state.python -and (Test-Path ([string]$state.python))) { [string]$state.python } else { Join-Path $venv 'Scripts\python.exe' }
+    $repoVenv = Join-Path $trip '.venv\Scripts\python.exe'
+    if ($state.python -and (Test-Path ([string]$state.python))) { $tp = [string]$state.python }
+    elseif (Test-Path $repoVenv) { $tp = $repoVenv }
+    elseif ($externalProvided) {
+        $pythonChoice = Read-Host 'Python-Interpreter einer vorhandenen TripoSR-Umgebung (leer = separate PaKaChi-venv)'
+        $tp = if ($pythonChoice) { [IO.Path]::GetFullPath($pythonChoice) } else { Join-Path $venv 'Scripts\python.exe' }
+    } else { $tp = Join-Path $venv 'Scripts\python.exe' }
     if (-not (Test-Path $tp)) {
         New-Item -ItemType Directory -Force -Path (Split-Path $venv -Parent) | Out-Null
         Run $pyCmd (@($pyArgs) + @('-m','venv',$venv))
