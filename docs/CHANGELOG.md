@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- Installer-Roadmap präzisiert: TripoSR-Backendwahl lokal/API ist dauerhaft zu speichern und durch erneutes Ausführen des idempotenten Installers reversibel (API → lokal), ohne vorhandene Projekte, Modelle oder Zugangsdaten zu überschreiben. Lokale TripoSR-Erkennung muss auch fremd bzw. vor PaKaChi installierte Umgebungen finden und validieren. Hardwareprüfung trennt System-RAM von GPU-VRAM (ca. 6 GB als TripoSR-GPU-Richtwert), sieht CPU-Fallback vor und soll das bestehende `hardware_probe`-/Builder-System aus `llm_conversion_framework` wiederverwenden. Ein Llama.cpp-Server wird nur bei tatsächlichem Bedarf einer ausgewählten Komponente eingerichtet. Stand: 2026-12-20.
+
+### Added
 
 - Windows- und Linux-Bootstrap-Installer ergänzt: `install.ps1` bzw. `install.sh` fragen den Installationsort ab, prüfen vorhandene Werkzeuge, richten PaKaChi und eine lokale TripoSR-venv ein, installieren PyTorch zunächst als CPU-Build, bauen PaKaChi und erstellen Startverknüpfungen. Die Installationsanleitung hält die noch offenen Punkte ausdrücklich fest: GPU-spezifische PyTorch-Auswahl, Studio-Erkennung/Setup-Angebot und automatisierte Installer-Regressionen. Details: [INSTALLATION.md](INSTALLATION.md). Stand: 2026-12-20.
 
