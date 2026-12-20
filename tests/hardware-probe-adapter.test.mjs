@@ -24,12 +24,14 @@ test('schema-2 profile keeps system RAM and dedicated GPU VRAM separate',()=>{
  assert.equal(assessTripoSRHardware(hardware).recommendedDevice,'cuda:0');
 });
 
-test('6 GiB threshold is applied to discrete VRAM, never system RAM',()=>{
+test('6 GiB threshold requires both total and currently free dedicated VRAM, never system RAM',()=>{
  const lowVram={...base,RAM_TOTAL_MB:'65536',GPU0_VRAM_MB:'4096'};
  const assessment=assessTripoSRHardware(parseFrameworkHardwareProfile(lowVram));
  assert.equal(assessment.recommendedDevice,'cpu');
  assert.equal(assessment.gpuRequirementBytes,6*GiB);
  assert.equal(assessment.systemRamBytes,64*GiB);
+ const busyGpu={...base,GPU0_VRAM_MB:'8192',GPU0_VRAM_FREE_MB:'4096'};
+ assert.equal(assessTripoSRHardware(parseFrameworkHardwareProfile(busyGpu)).recommendedDevice,'cpu');
  const noGpu={...base,GPU_COUNT:'0',RAM_TOTAL_MB:'4096'};
  assert.equal(assessTripoSRHardware(parseFrameworkHardwareProfile(noGpu)).recommendedDevice,'cpu');
 });
