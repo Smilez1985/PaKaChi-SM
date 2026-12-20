@@ -152,7 +152,7 @@ if ($selected -eq 'local') {
     Write-Host 'API-Backend gewählt. TripoSR wird nicht installiert, verändert oder entfernt; vorhandene lokale Dateien bleiben erhalten.' -ForegroundColor Yellow
 }
 
-$dependencyScript = Join-Path $app 'scripts\\installer-node-dependencies.mjs'
+$dependencyScript = Join-Path $app 'scripts\installer-node-dependencies.mjs'
 $dependencyAction = (& node $dependencyScript --root $app --check).Trim()
 if ($dependencyAction -eq 'install') {
     Write-Host 'Node-Abhängigkeiten fehlen oder package-lock.json/Node-Version hat sich geändert; npm ci wird ausgeführt.'
