@@ -20,7 +20,11 @@ def main():
     protocol = sys.stdout; workspace = Path(args.workspace).resolve(); assets = Path(args.assets).resolve(); repo = Path(args.repo).resolve()
     sys.path.insert(0, str(repo))
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1")
-    dino = assets / "facebook" / "dino-vitb16" / "config.json"\n    rembg_home = assets / "rembg"\n    u2net_model = rembg_home / "u2net.onnx"\n    if not u2net_model.is_file(): raise RuntimeError("Pinned local rembg U2Net asset is missing; worker refuses network download")\n    os.environ["U2NET_HOME"] = str(rembg_home)
+    dino = assets / "facebook" / "dino-vitb16" / "config.json"
+    rembg_home = assets / "rembg"
+    u2net_model = rembg_home / "u2net.onnx"
+    if not u2net_model.is_file(): raise RuntimeError("Pinned local rembg U2Net asset is missing; worker refuses network download")
+    os.environ["U2NET_HOME"] = str(rembg_home)
     import huggingface_hub
     def offline_download(repo_id, filename, *unused, **kwargs):
         if repo_id == "facebook/dino-vitb16" and filename == "config.json" and dino.is_file(): return str(dino)
