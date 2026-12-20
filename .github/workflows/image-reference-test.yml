@@ -25,6 +25,7 @@ on:
       - 'scripts/installer-state.mjs'
       - 'tests/hardware-probe-adapter.test.mjs'
       - 'tests/installer-state.test.mjs'
+      - 'tests/installer-scripts.test.mjs'
       - 'tests/local-triposr-discovery.test.mjs'
       - 'install.ps1'
       - 'install.sh'
@@ -85,6 +86,8 @@ jobs:
         run: node --test tests/generation-panel.test.ts
       - name: Test persistent installer backend state
         run: node --test tests/installer-state.test.mjs
+      - name: Test Windows/Linux installer scripts
+        run: node --test tests/installer-scripts.test.mjs
       - name: Test local TripoSR discovery and backend selection
         run: node --test tests/local-triposr-discovery.test.mjs
       - name: Test shared cross-compiler hardware probe adapter
