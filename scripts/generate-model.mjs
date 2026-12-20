@@ -11,6 +11,17 @@ import {orientTripoSRGlb} from './orient-triposr.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const MAX_BYTES=50*1024*1024;
 
+/** Detect only the documented PaKaChi-managed TripoSR location; never scan the user's disks. */
+export async function discoverLocalTripoSR({root=process.cwd(),platform=process.platform}={}) {
+ const repo=resolve(root,'tools','TripoSR');
+ try { await stat(join(repo,'run.py')); } catch { return null; }
+ const candidates=platform==='win32'
+  ? [join(repo,'.venv','Scripts','python.exe')]
+  : [join(repo,'.venv','bin','python')];
+ for(const python of candidates){try{await stat(python);return {repo,python,source:'pakachi-managed'};}catch{}}
+ return {repo,python:platform==='win32'?'py':'python3',source:'pakachi-managed-python-missing'};
+}
+
 export function processRun(command,args,{cwd,timeout=30000,onData=()=>{},signal,env}={}) {
  signal?.throwIfAborted();
  return new Promise((accept,reject)=>{
@@ -27,7 +38,9 @@ export function processRun(command,args,{cwd,timeout=30000,onData=()=>{},signal,
   child.on('close',code=>{clean();if(failure)reject(failure);else accept({code,stdout,stderr});});
  });
 }
-export async function checkEnvironment({python='python',repo,device='cuda:0',signal,env}={}) {
+export async function checkEnvironment({python,repo,device='cuda:0',signal,env}={}) {
+ if(!repo){const detected=await discoverLocalTripoSR();if(detected){repo=detected.repo;python=python??detected.python;}}
+ python=python??'python';
  const blockers=[],result={python,device,backend:'TripoSR',ready:false,blockers};
  if(!['cpu','cuda:0'].includes(device))throw new Error('Gerät muss cpu oder cuda:0 sein.');
  let cwd;
@@ -58,20 +71,21 @@ export async function inspectGenerated(file) {
 }
 
 export async function generate(options,{check=checkEnvironment,launch=processRun}={}) {
- const {python='python',repo,image,output='generated',device='cuda:0',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
- if(!repo||!image)throw new Error('--repo und --image sind erforderlich.');
+ const {python,repo,image,output='generated',device='cuda:0',resolution=256,timeout=1800,signal,env}=options;signal?.throwIfAborted();
+ const detected=repo?null:await discoverLocalTripoSR();repo=repo??detected?.repo;const runtimePython=python??detected?.python??'python';
+ if(!repo||!image)throw new Error('Lokales TripoSR fehlt. Installiere es mit install.ps1/install.sh oder gib --repo an; --image ist erforderlich.');
  if(!Number.isInteger(resolution)||resolution<64||resolution>512)throw new Error('Auflösung muss ganzzahlig zwischen 64 und 512 sein.');
  if(!Number.isInteger(timeout)||timeout<1||timeout>86400)throw new Error('Zeitlimit muss zwischen 1 und 86400 Sekunden liegen.');
  const input=resolve(image);if(!['.png','.jpg','.jpeg','.webp'].includes(extname(input).toLowerCase()))throw new Error('PNG, JPEG oder WebP erforderlich.');
  const size=(await stat(input)).size;if(!size||size>20*1024*1024)throw new Error('Bild muss zwischen 1 Byte und 20 MiB groß sein.');
- const inputBytes=await readFile(input),environment=await check({python,repo,device,signal,env});signal?.throwIfAborted();if(!environment.ready)throw new Error(environment.blockers.join('\n'));
+ const inputBytes=await readFile(input),environment=await check({python:runtimePython,repo,device,signal,env});signal?.throwIfAborted();if(!environment.ready)throw new Error(environment.blockers.join('\n'));
  const job=join(resolve(output),new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8));await mkdir(job,{recursive:true});
  const copy=join(job,'source'+extname(input).toLowerCase());await writeFile(copy,inputBytes,{flag:'wx'});
  const args=[join(resolve(repo),'run.py'),copy,'--device',device,'--output-dir',join(job,'result'),'--model-save-format','glb','--mc-resolution',String(resolution)];
- const report={format:'pakachi-generation-report',version:1,backend:'TripoSR',weights:{source:'stabilityai/TripoSR',revision:'not-pinned'},started:new Date().toISOString(),status:'running',input:{name:input.split(/[\\/]/).at(-1),sha256:sha(inputBytes)},environment,command:{python,args},visualReview:'pending',rigReview:'pending',transformationReview:'pending'};
+ const report={format:'pakachi-generation-report',version:1,backend:'TripoSR',weights:{source:'stabilityai/TripoSR',revision:'not-pinned'},started:new Date().toISOString(),status:'running',input:{name:input.split(/[\\/]/).at(-1),sha256:sha(inputBytes)},environment,command:{python:runtimePython,args},visualReview:'pending',rigReview:'pending',transformationReview:'pending'};
  const manifest=join(job,'report.json'),save=()=>writeFile(manifest,JSON.stringify(report,null,2)+'\n');await save();const start=performance.now();let log='';
  try{
-  const p=await launch(python,args,{cwd:resolve(repo),env,timeout:timeout*1000,signal,onData:data=>{log=(log+data).slice(-2000000);}});
+  const p=await launch(runtimePython,args,{cwd:resolve(repo),env,timeout:timeout*1000,signal,onData:data=>{log=(log+data).slice(-2000000);}});
   signal?.throwIfAborted();if(p.code!==0)throw new Error(`Generator fehlgeschlagen (Exit ${p.code}); siehe generator.log.`);
   const glb=join(job,'result','0','mesh.glb'),native=await readFile(glb);
   if(native.length>MAX_BYTES)throw new Error('GLB überschreitet 50 MiB.');
@@ -85,7 +99,7 @@ export async function generate(options,{check=checkEnvironment,launch=processRun
 }
 
 async function main(){
- const {values:v}=parseArgs({options:{check:{type:'boolean'},run:{type:'boolean'},help:{type:'boolean'},python:{type:'string',default:'python'},repo:{type:'string'},image:{type:'string'},output:{type:'string',default:'generated'},device:{type:'string',default:'cuda:0'},resolution:{type:'string',default:'256'},timeout:{type:'string',default:'1800'}}});
+ const {values:v}=parseArgs({options:{check:{type:'boolean'},run:{type:'boolean'},help:{type:'boolean'},python:{type:'string'},repo:{type:'string'},image:{type:'string'},output:{type:'string',default:'generated'},device:{type:'string',default:'cuda:0'},resolution:{type:'string',default:'256'},timeout:{type:'string',default:'1800'}}});
  if(v.help){console.log('npm run generate:model -- --check --repo TRIPOSR --python PYTHON\nnpm run generate:model -- --run --repo TRIPOSR --python PYTHON --image BILD.png [--output generated] [--device cpu]');return;}
  if(v.check&&v.run)throw new Error('--check oder --run verwenden.');
  if(!v.run){const report=await checkEnvironment(v);console.log(JSON.stringify(report,null,2));process.exitCode=report.ready?0:2;return;}
