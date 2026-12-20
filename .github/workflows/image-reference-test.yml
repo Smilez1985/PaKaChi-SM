@@ -119,7 +119,11 @@ jobs:
         run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts tests/local-tunnel.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
         run: node --test tests/generation-service.test.mjs tests/generation.test.mjs
-      - name: Check persistent worker source syntax\n        run: |\n          node --check server/local/triposr-worker.mjs\n          python3 -m py_compile scripts/triposr-jsonl-worker.py\n      - name: Test pinned streaming TripoSR asset downloads
+      - name: Check persistent worker source syntax
+        run: |
+          node --check server/local/triposr-worker.mjs
+          python3 -m py_compile scripts/triposr-jsonl-worker.py
+      - name: Test pinned streaming TripoSR asset downloads
         run: node --test tests/local-model-assets.test.mjs
       - name: Test persisted image-reference and paired form-model metadata
         run: node --test tests/image-reference-project.test.ts tests/studio-form-model-pair.test.ts
