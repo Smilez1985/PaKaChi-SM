@@ -1,35 +1,139 @@
 # PaKaChi-SM Windows installer (idempotent bootstrap)
-[CmdletBinding()] param([string]$InstallPath = '')
+[CmdletBinding()]
+param(
+    [string]$InstallPath = '',
+    [ValidateSet('local','api')][string]$Backend = ''
+)
 $ErrorActionPreference = 'Stop'
-function Ask([string]$q) { $a=Read-Host ($q+' [J/n]'); return [string]::IsNullOrWhiteSpace($a) -or $a -match '^(j|ja|y|yes)$' }
-function Run([string]$exe,[string[]]$args,[string]$cwd='') { if($cwd){Push-Location $cwd}; try { & $exe @args; if($LASTEXITCODE -ne 0){throw ($exe+' failed: '+$LASTEXITCODE)} } finally {if($cwd){Pop-Location}} }
+function Ask([string]$q) {
+    $a = Read-Host ($q + ' [J/n]')
+    return [string]::IsNullOrWhiteSpace($a) -or $a -match '^(j|ja|y|yes)$'
+}
+function Run([string]$exe,[string[]]$args,[string]$cwd='') {
+    if ($cwd) { Push-Location $cwd }
+    try {
+        & $exe @args
+        if ($LASTEXITCODE -ne 0) { throw ($exe + ' failed: ' + $LASTEXITCODE) }
+    } finally { if ($cwd) { Pop-Location } }
+}
+function Refresh-Path {
+    $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+}
 Write-Host 'PaKaChi-SM – lokaler Windows-Installer' -ForegroundColor Green
-if(-not $InstallPath){$d=Join-Path $env:LOCALAPPDATA 'PaKaChi-SM';$v=Read-Host ('Installationsort ['+$d+']');$InstallPath=if($v){$v}else{$d}}
-$InstallPath=[IO.Path]::GetFullPath($InstallPath)
+if (-not $InstallPath) {
+    $default = Join-Path $env:LOCALAPPDATA 'PaKaChi-SM'
+    $answer = Read-Host ('Installationsort [' + $default + ']')
+    $InstallPath = if ($answer) { $answer } else { $default }
+}
+$InstallPath = [IO.Path]::GetFullPath($InstallPath)
 New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null
-if(-not (Ask ('Fehlende Komponenten installieren und PaKaChi unter '+$InstallPath+' einrichten?'))){exit 0}
-if(-not (Get-Command winget -ErrorAction SilentlyContinue) -and (-not (Get-Command git -ErrorAction SilentlyContinue) -or -not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command py -ErrorAction SilentlyContinue))){throw 'winget fehlt. Bitte App Installer/Git/Node/Python bereitstellen und erneut starten.'}
-if(-not (Get-Command git -ErrorAction SilentlyContinue)){Run winget @('install','--id','Git.Git','-e','--silent','--accept-package-agreements','--accept-source-agreements')}
-$env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')
-$nodeOk=$false;if(Get-Command node -ErrorAction SilentlyContinue){$nodeOk=[int]((node -p 'process.versions.node.split(".")[0]').Trim()) -ge 24}
-if(-not $nodeOk){Run winget @('install','--id','OpenJS.NodeJS.24','-e','--silent','--accept-package-agreements','--accept-source-agreements');$env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')}
-$pyCmd=$null;$pyArgs=@();if(Get-Command py -ErrorAction SilentlyContinue){foreach($v in @('-3.11','-3.10','-3')){& py $v -c 'import sys;raise SystemExit(sys.version_info < (3,10))' 2>$null;if($LASTEXITCODE -eq 0){$pyCmd='py';$pyArgs=@($v);break}}}
-if(-not $pyCmd -and (Get-Command python -ErrorAction SilentlyContinue)){python -c 'import sys;raise SystemExit(sys.version_info < (3,10))' 2>$null;if($LASTEXITCODE -eq 0){$pyCmd='python'}}
-if(-not $pyCmd){Run winget @('install','--id','Python.Python.3.10','-e','--silent','--accept-package-agreements','--accept-source-agreements');throw 'Python installiert. Bitte neues Terminal öffnen und install.ps1 erneut starten.'}
-$vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe';if(-not (Get-Command cl -ErrorAction SilentlyContinue) -and -not (Test-Path $vswhere)){if(-not (Get-Command winget -ErrorAction SilentlyContinue)){throw 'Für torchmcubes wird die Visual-C++-Build-Toolchain benötigt. Visual Studio Build Tools 2022 installieren.'};if(Ask 'Visual Studio Build Tools 2022 (C++-Buildwerkzeuge) für TripoSR installieren?'){Run winget @('install','--id','Microsoft.VisualStudio.2022.BuildTools','-e','--silent','--override','--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended','--accept-package-agreements','--accept-source-agreements')}else{throw 'C++-Buildwerkzeuge sind für torchmcubes erforderlich.'}}
-$src=Split-Path -Parent $MyInvocation.MyCommand.Path
-if((Test-Path (Join-Path $src 'package.json')) -and ((Resolve-Path $src).Path -eq (Resolve-Path $InstallPath).Path)){$app=$src}
-elseif(Test-Path (Join-Path $InstallPath 'package.json')){$app=$InstallPath;Write-Host 'Bestehende Installation wird ohne Überschreiben lokaler Dateien wiederverwendet.'}
-else{if((Get-ChildItem -Force $InstallPath|Measure-Object).Count){throw 'Zielordner nicht leer.'};Run git @('clone','--branch','develop','--depth','1','https://github.com/Smilez1985/PaKaChi-SM.git',$InstallPath);$app=$InstallPath}
-$trip=Join-Path $app 'tools\TripoSR';$venv=Join-Path $trip '.venv'
-if(-not (Test-Path (Join-Path $trip 'run.py'))){if(Test-Path $trip){throw 'TripoSR-Ziel existiert, ist aber kein erkanntes Repository.'};Run git @('clone','--depth','1','https://github.com/VAST-AI-Research/TripoSR.git',$trip)}
-if(-not (Test-Path (Join-Path $venv 'Scripts\python.exe'))){& $pyCmd @($pyArgs) -m venv $venv;if($LASTEXITCODE -ne 0){throw 'Python-venv konnte nicht erstellt werden.'}}
-$tp=Join-Path $venv 'Scripts\python.exe'
-Run $tp @('-m','pip','install','--upgrade','pip','setuptools','wheel')
-& $tp -c 'import torch' 2>$null;if($LASTEXITCODE -ne 0){Run $tp @('-m','pip','install','torch','torchvision','--index-url','https://download.pytorch.org/whl/cpu')}
-Run $tp @('-m','pip','install','-r',(Join-Path $trip 'requirements.txt'))
-Run npm @('ci') $app;Run npm @('run','build') $app
-$launcher=Join-Path $app 'start-pakachi.cmd';Set-Content -Encoding ASCII $launcher ('@echo off'+[Environment]::NewLine+'cd /d "'+$app+'"'+[Environment]::NewLine+'call npm run local -- --open'+[Environment]::NewLine)
-try{$desk=[Environment]::GetFolderPath('Desktop');$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desk 'PaKaChi-SM.lnk'));$lnk.TargetPath=$env:ComSpec;$lnk.Arguments='/c "'+$launcher+'"';$lnk.WorkingDirectory=$app;$lnk.Save()}catch{Write-Warning ('Verknüpfung nicht erstellt. Startdatei: '+$launcher)}
-Write-Host ('PaKaChi installiert: '+$app+'; TripoSR: '+$trip) -ForegroundColor Green
-if(Ask 'PaKaChi jetzt starten?'){Start-Process $launcher}
+if (-not (Ask ('PaKaChi unter ' + $InstallPath + ' einrichten bzw. aktualisieren?'))) { exit 0 }
+
+if (-not (Get-Command winget -ErrorAction SilentlyContinue) -and (-not (Get-Command git -ErrorAction SilentlyContinue) -or -not (Get-Command node -ErrorAction SilentlyContinue))) {
+    throw 'winget fehlt. Bitte App Installer/Git/Node.js bereitstellen und erneut starten.'
+}
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Run winget @('install','--id','Git.Git','-e','--silent','--accept-package-agreements','--accept-source-agreements')
+    Refresh-Path
+}
+$nodeOk = $false
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    $nodeOk = [int]((node -p 'process.versions.node.split(".")[0]').Trim()) -ge 24
+}
+if (-not $nodeOk) {
+    Run winget @('install','--id','OpenJS.NodeJS.24','-e','--silent','--accept-package-agreements','--accept-source-agreements')
+    Refresh-Path
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js wurde installiert. Bitte install.ps1 in einem neuen Terminal erneut ausführen.' }
+}
+$source = Split-Path -Parent $MyInvocation.MyCommand.Path
+if ((Test-Path (Join-Path $source 'package.json')) -and ((Resolve-Path $source).Path -eq (Resolve-Path $InstallPath).Path)) {
+    $app = $source
+} elseif (Test-Path (Join-Path $InstallPath 'package.json')) {
+    $app = $InstallPath
+    Write-Host 'Bestehende PaKaChi-Installation wird wiederverwendet; lokale Dateien werden nicht durch git pull überschrieben.'
+} else {
+    if ((Get-ChildItem -Force $InstallPath | Measure-Object).Count) { throw 'Zielordner nicht leer.' }
+    Run git @('clone','--branch','develop','--depth','1','https://github.com/Smilez1985/PaKaChi-SM.git',$InstallPath)
+    $app = $InstallPath
+}
+$stateScript = Join-Path $app 'scripts\installer-state.mjs'
+$stateFile = Join-Path $app '.pakachi\installer-state.json'
+$state = (& node $stateScript --file $stateFile --show) | ConvertFrom-Json
+$selected = $Backend
+if (-not $selected) {
+    $defaultBackend = if ($state.backend) { [string]$state.backend } else { 'local' }
+    $answer = Read-Host ('TripoSR-Backend [local/api] [' + $defaultBackend + ']')
+    $selected = if ([string]::IsNullOrWhiteSpace($answer)) { $defaultBackend } else { $answer.Trim().ToLowerInvariant() }
+}
+if ($selected -notin @('local','api')) { throw 'Backend muss local oder api sein.' }
+Run node @($stateScript,'--file',$stateFile,'--backend',$selected)
+
+$trip = $null
+if ($selected -eq 'local') {
+    $trip = [string]$state.tripoRepo
+    if (-not $trip) {
+        $external = Read-Host 'Pfad zu einer bereits installierten TripoSR-Quelle (leer = PaKaChi richtet sie lokal ein)'
+        if ($external) { $trip = [IO.Path]::GetFullPath($external) }
+    }
+    if (-not $trip) {
+        $trip = Join-Path $app 'tools\TripoSR'
+        if (-not (Test-Path (Join-Path $trip 'run.py'))) {
+            if (Test-Path $trip) { throw 'TripoSR-Ziel existiert, ist aber kein erkanntes Repository. Dateien werden nicht gelöscht.' }
+            New-Item -ItemType Directory -Force -Path (Split-Path $trip -Parent) | Out-Null
+            Run git @('clone','--depth','1','https://github.com/VAST-AI-Research/TripoSR.git',$trip)
+        }
+    }
+    if (-not (Test-Path (Join-Path $trip 'run.py')) -or -not (Test-Path (Join-Path $trip 'requirements.txt'))) {
+        throw 'Der angegebene TripoSR-Pfad enthält kein vollständiges Upstream-Repository (run.py/requirements.txt).'
+    }
+    $pyCmd = $null; $pyArgs = @()
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        foreach ($version in @('-3.11','-3.10','-3')) {
+            & py $version -c 'import sys;raise SystemExit(sys.version_info < (3,10))' 2>$null
+            if ($LASTEXITCODE -eq 0) { $pyCmd = 'py'; $pyArgs = @($version); break }
+        }
+    }
+    if (-not $pyCmd -and (Get-Command python -ErrorAction SilentlyContinue)) {
+        & python -c 'import sys;raise SystemExit(sys.version_info < (3,10))' 2>$null
+        if ($LASTEXITCODE -eq 0) { $pyCmd = 'python' }
+    }
+    if (-not $pyCmd) {
+        Run winget @('install','--id','Python.Python.3.11','-e','--silent','--accept-package-agreements','--accept-source-agreements')
+        Refresh-Path
+        throw 'Python wurde installiert. Bitte install.ps1 erneut ausführen; der gespeicherte Backendwunsch bleibt erhalten.'
+    }
+    $venv = Join-Path $app '.pakachi\venvs\triposr'
+    $tp = if ($state.python -and (Test-Path ([string]$state.python))) { [string]$state.python } else { Join-Path $venv 'Scripts\python.exe' }
+    if (-not (Test-Path $tp)) {
+        New-Item -ItemType Directory -Force -Path (Split-Path $venv -Parent) | Out-Null
+        Run $pyCmd (@($pyArgs) + @('-m','venv',$venv))
+    }
+    if (-not (Test-Path $tp)) { throw 'Isolierte TripoSR-Python-Umgebung konnte nicht erstellt werden.' }
+    & $tp -c 'import torch,tsr,rembg,xatlas,torchmcubes,PIL' 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        & $tp -c 'import torch' 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Run $tp @('-m','pip','install','torch','torchvision','--index-url','https://download.pytorch.org/whl/cpu')
+        }
+        Run $tp @('-m','pip','install','-r',(Join-Path $trip 'requirements.txt'))
+    }
+    Run node @($stateScript,'--file',$stateFile,'--backend','local','--repo',$trip,'--python',$tp)
+    Write-Host ('Lokales TripoSR bereit bzw. geprüft: ' + $trip) -ForegroundColor Green
+} else {
+    Write-Host 'API-Backend gewählt. TripoSR wird nicht installiert, verändert oder entfernt; vorhandene lokale Dateien bleiben erhalten.' -ForegroundColor Yellow
+}
+
+Run npm @('ci') $app
+Run npm @('run','build') $app
+$launcher = Join-Path $app 'start-pakachi.cmd'
+Set-Content -Encoding ASCII $launcher ('@echo off' + [Environment]::NewLine + 'cd /d "' + $app + '"' + [Environment]::NewLine + 'call npm run local -- --open' + [Environment]::NewLine)
+try {
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'PaKaChi-SM.lnk'))
+    $shortcut.TargetPath = $env:ComSpec
+    $shortcut.Arguments = '/c "' + $launcher + '"'
+    $shortcut.WorkingDirectory = $app
+    $shortcut.Save()
+} catch { Write-Warning ('Verknüpfung nicht erstellt. Startdatei: ' + $launcher) }
+Write-Host ('PaKaChi installiert: ' + $app + '; TripoSR-Backend: ' + $selected) -ForegroundColor Green
+if (Ask 'PaKaChi jetzt starten?') { Start-Process $launcher }
