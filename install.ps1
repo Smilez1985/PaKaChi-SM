@@ -86,6 +86,7 @@ if ($selected -eq 'local') {
     if (-not (Test-Path (Join-Path $trip 'run.py')) -or -not (Test-Path (Join-Path $trip 'requirements.txt'))) {
         throw 'Der angegebene TripoSR-Pfad enthält kein vollständiges Upstream-Repository (run.py/requirements.txt).'
     }
+    Run node @($stateScript,'--file',$stateFile,'--backend','local','--repo',$trip)
     $pyCmd = $null; $pyArgs = @()
     if (Get-Command py -ErrorAction SilentlyContinue) {
         foreach ($version in @('-3.11','-3.10','-3')) {
