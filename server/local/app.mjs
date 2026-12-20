@@ -26,7 +26,7 @@ async function jsonBody(req,limit=1024*1024){
  let size=0;const chunks=[];for await(const b of req){size+=b.length;if(size>limit)throw Error('Anfrage zu groß.');chunks.push(b);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 export async function createLocalApplication({directory=join(root,'.pakachi-local'),dist=join(root,'dist'),seed=true,...dependencies}={}){
- const settings=await createSettings(directory),assets=await createAssets(settings.root),tunnel=createTunnel(settings,dependencies.tunnel),acp=createAcpHost(dependencies.acp),providerGateway=createProviderGateway(dependencies.gateway);
+ const settings=await createSettings(directory),assets=await createAssets(settings.root),providerGateway=createProviderGateway(dependencies.gateway),tunnel=createTunnel(settings,{...dependencies.tunnel,gateway:providerGateway}),acp=createAcpHost(dependencies.acp);
  if(seed){for(const [name,file] of [['PaKaChi-Normalform-Quelle.glb','pakachi-drafts/animal.glb'],['PaKaChi-Arbeitsform-Quelle.glb','pakachi-drafts/humanoid.glb'],['PaKaChi-Normalform-Rig.glb','pakachi-rigged/animal.glb'],['PaKaChi-Arbeitsform-Rig.glb','pakachi-rigged/humanoid.glb']]){try{const bytes=await readFile(join(root,'public/model-zoo',file));const hash=(await import('node:crypto')).createHash('sha256').update(bytes).digest('hex');if(!assets.list().some(a=>a.sha256===hash))await assets.add(name,bytes);}catch(error){if(error.code!=='ENOENT')throw error;}}}
  const bridge=createBridge({token:settings.token,port:0});await once(bridge.server,'listening');
  let origin='',acpEnv={},probe=null,closing=false,boundHost=settings.value.listenHost;const csrf=randomBytes(32).toString('hex'),sessions=new Set(),mcpConnections=new Set();

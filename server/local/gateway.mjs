@@ -42,7 +42,7 @@ async function resolvePinned(hostname){
  if(!records.length||records.some(record=>record.family!==4||!isPublicIPv4(record.address)))throw new DiscoveryError('gateway-blocked');
  return {...records[0],local:false};
 }
-function pinnedFetch(url,init={}){
+function pinnedFetch(url,init={},maxBytes=MAX_BYTES){
  const {target,host,local}=validateTarget(url);
  return (async()=>{
   const pinned=await resolvePinned(host);
@@ -53,7 +53,7 @@ function pinnedFetch(url,init={}){
    let settled=false;const finish=(fn,value)=>{if(settled)return;settled=true;init.signal?.removeEventListener('abort',abort);fn(value);};
    const req=transport.request(target,{method:'GET',headers:init.headers,agent:false,lookup:(_host,_options,callback)=>callback(null,pinned.address,pinned.family),...(target.protocol==='https:'?{servername:isIP(host)?undefined:host}:{}) ,timeout:10000},res=>{
     const chunks=[];let size=0;
-    res.on('data',chunk=>{size+=chunk.length;if(size>MAX_BYTES){req.destroy(Error('gateway-response-too-large'));return;}chunks.push(chunk);});
+    res.on('data',chunk=>{size+=chunk.length;if(size>maxBytes){req.destroy(Error('gateway-response-too-large'));return;}chunks.push(chunk);});
     res.on('end',()=>{const headers=new Headers();for(const name of ['content-type','content-length'])if(res.headers[name])headers.set(name,String(res.headers[name]));finish(resolve,new Response(Buffer.concat(chunks),{status:res.statusCode??502,headers}));});
     res.on('error',error=>finish(reject,error));
    });
@@ -68,13 +68,19 @@ function pinnedFetch(url,init={}){
 }
 
 /** Narrow typed provider discovery capability; no generic URL proxy, method or caller-controlled headers. */
-export function createProviderGateway({fetcher=pinnedFetch}={}){
+export function createProviderGateway({fetcher=pinnedFetch,releaseFetcher=(url,init,maxBytes)=>pinnedFetch(url,init,maxBytes)}={}){
  const guardedFetch=(url,init)=>{validateTarget(url);return fetcher(url,init);};
  return Object.freeze({
   async discover(input,{signal,timeoutMs}={}){
    const connection={adapter:input.adapter,endpoint:input.endpoint};
    modelListURL(connection);
    return discoverModels(connection,{token:input.token,signal,timeoutMs,fetcher:guardedFetch});
+  },
+  async fetchTunnelReleaseMetadata(){return releaseFetcher('https://api.github.com/repos/openai/tunnel-client/releases/latest',{headers:{Accept:'application/vnd.github+json','User-Agent':'PaKaChi-SM'},signal:AbortSignal.timeout(30000)},2*1024*1024);},
+  async downloadTunnelRelease({tag,platform,arch}){
+   if(!/^v[0-9]+\\.[0-9]+\\.[0-9]+$/.test(tag)||!['windows','linux','darwin'].includes(platform)||!['amd64','arm64'].includes(arch))throw new DiscoveryError('gateway-blocked');
+   const name=`tunnel-client-${tag}-${platform}-${arch}.zip`,url=`https://github.com/openai/tunnel-client/releases/download/${tag}/${name}`;
+   return releaseFetcher(url,{headers:{'User-Agent':'PaKaChi-SM'},signal:AbortSignal.timeout(120000)},80*1024*1024);
   }
  });
 }
