@@ -12,6 +12,7 @@ const GiB=1024**3;
 export async function findFrameworkHardwareProbe({root=process.cwd(),env=process.env,home=homedir()}={}) {
  const candidates=[
   env.PAKACHI_HARDWARE_PROBE,
+  join(resolve(root),'scripts','vendor','LLM_Cross-Compiler_Framework','hardware_probe.py'),
   join(resolve(root),'..','LLM_Cross-Compiler_Framework','scripts','hardware_probe.py'),
   join(resolve(root),'tools','LLM_Cross-Compiler_Framework','scripts','hardware_probe.py'),
   join(home,'LLM_Cross-Compiler_Framework','scripts','hardware_probe.py'),

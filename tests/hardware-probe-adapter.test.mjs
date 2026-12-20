@@ -12,7 +12,8 @@ test('framework probe discovery is bounded to explicit and conventional location
  const root=await mkdtemp(join(tmpdir(),'pakachi-hw-'));t.after(()=>rm(root,{recursive:true,force:true}));
  const sibling=join(root,'LLM_Cross-Compiler_Framework','scripts');await mkdir(sibling,{recursive:true});const probe=join(sibling,'hardware_probe.py');await writeFile(probe,'# fixture');
  assert.equal(await findFrameworkHardwareProbe({root:join(root,'PaKaChi-SM'),env:{},home:join(root,'empty')}),probe);
- assert.equal(await findFrameworkHardwareProbe({root:join(root,'elsewhere'),env:{},home:join(root,'empty')}),null);
+ const unrelated=await mkdtemp(join(tmpdir(),'pakachi-hw-unrelated-'));t.after(()=>rm(unrelated,{recursive:true,force:true}));
+ assert.equal(await findFrameworkHardwareProbe({root:join(unrelated,'PaKaChi-SM'),env:{},home:join(unrelated,'empty')}),null);
  assert.equal(await findFrameworkHardwareProbe({root,env:{PAKACHI_HARDWARE_PROBE:probe},home:join(root,'empty')}),probe);
 });
 
@@ -49,4 +50,11 @@ test('invalid probe schema and missing probe fail closed',async()=>{
  assert.throws(()=>parseFrameworkHardwareProfile({...base,PROBE_SCHEMA:'1'}),/Schema 2/);
  const result=await probePaKaChiHardware({root:'/definitely/missing',env:{},home:'/definitely/missing',launch:async()=>{throw new Error('must not run');}});
  assert.equal(result.available,false);assert.match(result.reason,/nicht gefunden/);
+});
+
+test('bundled framework probe is preferred and needs no separately installed framework',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'pakachi-hw-bundled-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const bundled=join(root,'scripts','vendor','LLM_Cross-Compiler_Framework','hardware_probe.py');
+ await mkdir(join(root,'scripts','vendor','LLM_Cross-Compiler_Framework'),{recursive:true});await writeFile(bundled,'# bundled fixture');
+ assert.equal(await findFrameworkHardwareProbe({root,env:{},home:join(root,'home')}),bundled);
 });
