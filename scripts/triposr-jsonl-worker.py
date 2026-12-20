@@ -17,7 +17,8 @@ def main():
     parser.add_argument("--repo", required=True); parser.add_argument("--assets", required=True)
     parser.add_argument("--workspace", required=True); parser.add_argument("--device", choices=["cpu", "cuda:0"], default="cpu")
     args = parser.parse_args()
-    protocol = sys.stdout; workspace = Path(args.workspace).resolve(); assets = Path(args.assets).resolve(); repo = Path(args.repo).resolve()\n    sys.path.insert(0, str(repo))
+    protocol = sys.stdout; workspace = Path(args.workspace).resolve(); assets = Path(args.assets).resolve(); repo = Path(args.repo).resolve()
+    sys.path.insert(0, str(repo))
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1")
     dino = assets / "facebook" / "dino-vitb16" / "config.json"
     import huggingface_hub
