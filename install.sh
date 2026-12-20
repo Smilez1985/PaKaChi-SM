@@ -74,6 +74,7 @@ if [[ $backend == local ]];then
   fi
  fi
  [[ -f "$trip/run.py" && -f "$trip/requirements.txt" ]]||fail 'Der angegebene Pfad enthält kein vollständiges TripoSR-Upstream-Repository.'
+ node "$state_script" --file "$state_file" --backend local --repo "$trip"
  py=''
  if [[ -x "$trip/.venv/bin/python" ]];then py="$trip/.venv/bin/python"
  elif [[ -n "$(node -e 'const s=JSON.parse(process.argv[1]);process.stdout.write(s.python||"")' "$state_json")" ]];then
