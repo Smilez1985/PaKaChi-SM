@@ -21,6 +21,7 @@ on:
       - 'src/generation-adapter.ts'
       - 'server/generation.mjs'
       - 'server/local/gateway.mjs'
+      - 'server/local/tunnel.mjs'
       - 'server/local/app.mjs'
       - 'src/local-gateway-client.ts'
       - 'src/options.ts'
@@ -29,6 +30,7 @@ on:
       - 'src/provider-discovery-panel.ts'
       - 'tests/local-gateway-client.test.ts'
       - 'tests/local-gateway.test.mjs'
+      - 'tests/local-tunnel.test.mjs'
       - 'tests/provider-gateway.test.mjs'
       - 'scripts/generate-model.mjs'
       - 'scripts/hardware-probe-adapter.mjs'
@@ -107,7 +109,7 @@ jobs:
       - name: Test shared cross-compiler hardware probe adapter
         run: node --test tests/hardware-probe-adapter.test.mjs
       - name: Test centralized provider gateway and SSRF boundary
-        run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts
+        run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts tests/local-tunnel.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
         run: node --test tests/generation-service.test.mjs
       - name: Test persisted image-reference and paired form-model metadata

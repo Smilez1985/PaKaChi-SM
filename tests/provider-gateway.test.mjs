@@ -29,3 +29,23 @@ test('gateway uses fixed GET route, strips cookies and never follows redirects',
  assert.equal(request.init.method,'GET');assert.equal(request.init.credentials,'omit');assert.equal(request.init.redirect,'error');
  assert.equal(request.init.headers.Cookie,undefined);
 });
+
+test('gateway accepts public IPv6 but rejects private, link-local, multicast and documentation ranges',()=>{
+ for(const ip of ['::1','fc00::1','fe80::1','ff02::1','2001:db8::1','2001:0::1','2001:2::1','2002::1','3fff::1','::ffff:8.8.8.8'])assert.equal(gatewayInternals.isPublicIPv6(ip),false,ip);
+ for(const ip of ['2606:4700:4700::1111','2001:4860:4860::8888','2a00:1450:4001::1'])assert.equal(gatewayInternals.isPublicIPv6(ip),true,ip);
+});
+test('DNS validation rejects mixed public/private answers and pins a validated public address',async()=>{
+ const mixed=async()=>[{address:'1.1.1.1',family:4},{address:'10.0.0.1',family:4}];
+ await assert.rejects(gatewayInternals.resolvePinned('provider.example',mixed),{message:'gateway-blocked'});
+ const publicOnly=async()=>[{address:'2606:4700:4700::1111',family:6}];
+ assert.deepEqual(await gatewayInternals.resolvePinned('provider.example',publicOnly),{address:'2606:4700:4700::1111',family:6,local:false});
+ const lookalike=async()=>[{address:'127.0.0.1',family:4}];
+ await assert.rejects(gatewayInternals.resolvePinned('localhost.attacker.example',lookalike),{message:'gateway-blocked'});
+});
+test('tunnel download capability constructs only the official fixed GitHub release URLs',async()=>{
+ const requests=[],gateway=createProviderGateway({releaseFetcher:async(url,init,max)=>{requests.push({url,init,max});return Response.json({ok:true});}});
+ await gateway.fetchTunnelReleaseMetadata();await gateway.downloadTunnelRelease({tag:'v1.2.3',platform:'windows',arch:'amd64'});
+ assert.equal(requests[0].url,'https://api.github.com/repos/openai/tunnel-client/releases/latest');assert.equal(requests[0].max,2*1024*1024);
+ assert.equal(requests[1].url,'https://github.com/openai/tunnel-client/releases/download/v1.2.3/tunnel-client-v1.2.3-windows-amd64.zip');assert.equal(requests[1].max,80*1024*1024);
+ await assert.rejects(gateway.downloadTunnelRelease({tag:'v1.2.3/../../evil',platform:'windows',arch:'amd64'}),{message:'gateway-blocked'});
+});
