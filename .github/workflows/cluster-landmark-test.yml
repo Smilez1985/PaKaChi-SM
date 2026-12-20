@@ -76,7 +76,7 @@ permissions:
   contents: read
 concurrency:
   group: cluster-landmark-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   cluster-landmark:
     runs-on: ubuntu-24.04
