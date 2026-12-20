@@ -183,7 +183,7 @@ Der lokale PaKaChi-Server (`server/local/app.mjs`) hostet jetzt das erste server
 
 ### Tests und verbleibende Lücken
 
-Regressionen decken private/reservierte IPv4- und IPv6-Ziele, gemischte DNS-Antworten, DNS-Auflösung, Loopback, feste Tunnel-Release-URLs, Größenlimits, CSRF-/Sitzungsschutz, fehlenden Gateway ohne Fallback und die Browser-Anbindung ab. Der Image-Reference-Workflow wurde um `tests/provider-gateway.test.mjs`, `tests/local-gateway.test.mjs`, `tests/local-gateway-client.test.ts` und `tests/local-tunnel.test.mjs` erweitert.
+Regressionen decken private/reservierte IPv4- und IPv6-Ziele, gemischte DNS-Antworten, DNS-Auflösung, Loopback, feste Tunnel-Release-URLs, Größenlimits, CSRF-/Sitzungsschutz, fehlenden Gateway ohne Fallback und die Browser-Anbindung ab. Der Image-Reference-Workflow wurde um `tests/provider-gateway.test.mjs`, `tests/local-gateway.test.mjs`, `tests/local-gateway-client.test.ts` und `tests/local-tunnel.test.mjs` erweitert. Der vollständige Image-Reference-Lauf [#50643534872](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50643534872) für Code-Commit `073b18c` ist vollständig erfolgreich (inklusive Gateway-/Tunneltests, Browser-Crop-E2E und TypeScript).
 
 **Noch nicht erfüllt ist „Gateway als einziger Netzwerkpunkt“ für die gesamte Anwendung:**
 
