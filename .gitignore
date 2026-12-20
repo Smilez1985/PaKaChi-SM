@@ -22,3 +22,6 @@ public/model-zoo/pakachi-rigged/
 
 # Installer state and isolated local runtime environments.
 .pakachi/
+
+# Third-party TripoSR source checked out by the local installer.
+/tools/TripoSR/
