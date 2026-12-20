@@ -35,3 +35,10 @@ test('TripoSR downloader rejects oversized responses and deletes partial files',
  await assert.rejects(tripoSRAssetInternals.fetchFile(new URL('https://huggingface.co/start'),{resolver,requestImpl,maxBytes:1024,destination:join(root,'model.ckpt'),sha256}),/triposr-download-too-large/);
  assert.deepEqual(await readdir(root),[]);
 });
+
+test('rembg U2Net download validates its pinned MD5 checksum',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'pakachi-rembg-assets-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const model=Buffer.from('fixture-u2net-model'),md5=createHash('md5').update(model).digest('hex');
+ const result=await tripoSRAssetInternals.fetchFile(new URL('https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx'),{resolver,requestImpl:async()=>({statusCode:200,headers:{'content-length':String(model.length)},body:Readable.from([model])}),maxBytes:1024,destination:join(root,'u2net.onnx'),md5});
+ assert.equal(result.md5,md5);assert.deepEqual(await readFile(join(root,'u2net.onnx')),model);
+});

@@ -35,7 +35,7 @@ function requestHttps(url,{resolver=lookup,signal,pinned}={}){
   }catch(error){reject(error);}
  });
 }
-async function fetchFile(url,{resolver=lookup,requestImpl,signal,maxBytes,destination,sha256,gitBlobSha1}){
+async function fetchFile(url,{resolver=lookup,requestImpl,signal,maxBytes,destination,sha256,md5,gitBlobSha1}){
  let current=new URL(url),response;
  for(let redirects=0;redirects<=5;redirects++){
   signal?.throwIfAborted();
@@ -57,7 +57,7 @@ async function fetchFile(url,{resolver=lookup,requestImpl,signal,maxBytes,destin
  if(Number.isFinite(declared)&&declared>maxBytes){response.body.destroy?.();throw new Error('triposr-download-too-large');}
  await mkdir(dirname(destination),{recursive:true});
  const temporary=destination+'.partial-'+process.pid+'-'+randomUUID();
- let size=0;const hash256=createHash('sha256'),hashMd5=arguments[1]?.md5?createHash('md5'):null,smallChunks=gitBlobSha1?[]:null;
+ let size=0;const hash256=createHash('sha256'),hashMd5=md5?createHash('md5'):null,smallChunks=gitBlobSha1?[]:null;
  const meter=new Transform({transform(chunk,_encoding,callback){size+=chunk.length;if(size>maxBytes){callback(new Error('triposr-download-too-large'));return;}hash256.update(chunk);hashMd5?.update(chunk);if(smallChunks)smallChunks.push(Buffer.from(chunk));callback(null,chunk);}});
  try{
   await pipeline(response.body,meter,createWriteStream(temporary,{flags:'wx',mode:0o600}),{signal});
@@ -74,10 +74,10 @@ async function fetchFile(url,{resolver=lookup,requestImpl,signal,maxBytes,destin
 export async function verifyTripoSRAssets(directory){
  const result={revision:TRIPOSR_REVISION,files:[]};
  for(const item of FILES){
-  const path=join(directory,item.path),measured=await hashFile(path,item.sha256?'sha256':'sha1');
+  const path=join(directory,item.path),measured=await hashFile(path,item.sha256?'sha256':item.md5?'md5':'sha1');
   if(!measured.size||measured.size>item.maxBytes)throw new Error('triposr-assets-missing-or-invalid');
   if(item.sha256){if(measured.digest!==item.sha256)throw new Error('triposr-assets-checksum-mismatch');}
-  else if(gitBlobHash(await readFile(path))!==item.gitBlobSha1)throw new Error('triposr-assets-checksum-mismatch');
+  else if(item.md5?measured.digest!==item.md5:gitBlobHash(await readFile(path))!==item.gitBlobSha1)throw new Error('triposr-assets-checksum-mismatch');
   result.files.push({path:item.path,status:'verified',bytes:measured.size});
  }
  return result;
