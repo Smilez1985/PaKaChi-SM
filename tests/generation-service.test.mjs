@@ -27,7 +27,7 @@ async function fixture(t,run){
 test('real HTTP adapter and job validate generated output, keep preview separate and preserve source',async t=>{
  let backendCalls=0,generatedJob;
  const f=await fixture(t,async options=>{assert.deepEqual(options.reference,referenceManifest);const result=await generate(options,{check:async()=>({ready:true,blockers:[],testDouble:true}),verifyAssets:async()=>({revision:'fixture-revision',files:[]}),launch:async(_command,args,{signal})=>{
-  backendCalls++;signal.throwIfAborted();assert.match(args[0],/triposr-offline-runner\\.py$/);assert.match(args[1],/run\\.py$/);const input=args[2];assert.deepEqual(await readFile(input),png);
+  backendCalls++;signal.throwIfAborted();assert.ok(args[0].endsWith('triposr-offline-runner.py'));assert.ok(args[1].endsWith('run.py'));const input=args[2];assert.deepEqual(await readFile(input),png);
   const destination=join(args[args.indexOf('--output-dir')+1],'0');await mkdir(destination,{recursive:true});await writeFile(join(destination,'mesh.glb'),glb());return {code:0};
  }});generatedJob=result.job;return result;});
  const registry=new ProviderRegistry();registry.register(createLocalGenerationAdapter(()=>token));let checked=false;
