@@ -6,7 +6,7 @@ echo 'PaKaChi-SM – lokaler Linux-Installer'
 default="$HOME/.local/opt/PaKaChi-SM";read -r -p "Installationsort [$default]: " dest || true;dest="${dest:-$default}";mkdir -p "$dest";dest="$(cd "$dest" && pwd)"
 ask "Fehlende Komponenten installieren und PaKaChi unter $dest einrichten?" || exit 0
 install_pkgs(){ if [[ $EUID -eq 0 ]];then "$@";else command -v sudo >/dev/null || fail 'sudo fehlt';sudo "$@";fi; }
-if ! command -v git >/dev/null || ! command -v python3 >/dev/null || ! python3 -c 'import sys;raise SystemExit(sys.version_info < (3,10))' 2>/dev/null;then
+if ! command -v git >/dev/null || ! command -v python3 >/dev/null || ! python3 -c 'import sys;raise SystemExit(sys.version_info < (3,10))' 2>/dev/null || ! command -v gcc >/dev/null || ! command -v g++ >/dev/null || ! command -v make >/dev/null;then
  if [[ -f /etc/debian_version ]] && command -v apt-get >/dev/null;then ask 'Git, Python 3, venv, Compiler und Header mit apt installieren?'||fail 'Systemabhängigkeiten fehlen';install_pkgs apt-get -y install git python3 python3-venv python3-dev build-essential curl
  elif [[ -f /etc/fedora-release ]] && command -v dnf >/dev/null;then ask 'Git, Python 3, Compiler und Header mit dnf installieren?'||fail 'Systemabhängigkeiten fehlen';install_pkgs dnf -y install git python3 python3-pip python3-devel gcc gcc-c++ make curl
  elif [[ -f /etc/arch-release ]] && command -v pacman >/dev/null;then ask 'Git, Python und Compiler mit pacman installieren?'||fail 'Systemabhängigkeiten fehlen';install_pkgs pacman -S --needed --noconfirm git python python-pip base-devel curl
