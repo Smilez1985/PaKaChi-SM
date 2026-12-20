@@ -3,6 +3,7 @@ import {resolve,join} from 'node:path';
 import {homedir} from 'node:os';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
 
 const exec=promisify(execFile);
 const GiB=1024**3;
@@ -56,7 +57,7 @@ export function parseFrameworkHardwareProfile(profile) {
 /** TripoSR's commonly cited ~6 GiB is a dedicated-GPU VRAM guideline, not system RAM. */
 export function assessTripoSRHardware(hardware) {
  const minimumVram=6*GiB;
- const cudaGpu=hardware.gpus.find(gpu=>gpu.vendor==='nvidia'&&gpu.discrete===true&&gpu.vramBytes!==null&&gpu.vramBytes>=minimumVram);
+ const cudaGpu=hardware.gpus.find(gpu=>gpu.vendor==='nvidia'&&gpu.discrete===true&&gpu.vramBytes!==null&&gpu.vramBytes>=minimumVram&&gpu.freeVramBytes!==null&&gpu.freeVramBytes>=minimumVram);
  const cudaReady=hardware.supportsCuda===true&&Boolean(cudaGpu);
  return {
   recommendedDevice:cudaReady?'cuda:0':'cpu',
@@ -91,4 +92,9 @@ export async function probePaKaChiHardware({root=process.cwd(),env=process.env,p
  } catch(error) {
   return {available:false,source:script,reason:`Hardware-Probe lieferte kein gültiges Schema-2-JSON: ${error.message}`};
  }
+}
+
+/** CLI used by both idempotent installers; probe failures are reported as data, not hidden. */
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+ probePaKaChiHardware().then(result=>{console.log(JSON.stringify(result,null,2));}).catch(error=>{console.log(JSON.stringify({available:false,reason:error.message}));});
 }
