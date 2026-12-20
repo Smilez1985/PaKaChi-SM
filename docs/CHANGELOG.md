@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- Persistenten TripoSR-JSONL-Worker in die lokale Generierung integriert: Modell wird pro Worker-Prozess einmal geladen, Folgeaufträge werden seriell über stdin/stdout verarbeitet. TripoSR-, DINO- und U2Net-Dateien werden vorab über das lokale Gateway mit festen Quellen/Hashes bereitgestellt; der Worker läuft im Hugging-Face-Offline-Modus und verweigert fehlende lokale Assets statt sie selbst herunterzuladen. Worker-Startup gegen konkurrierende Aufträge reserviert und mit Regressionstest in CI aufgenommen. UI-Start/Stop, Idle-Lifecycle und OS-seitige Egress-Sperren bleiben offen. CI-Lauf für den aktuellen Regressionstest ist zum Dokumentationszeitpunkt noch ausstehend. Stand: 2026-12-20.
 - TripoSR-Assetvorbereitung als authentifizierte lokale Gateway-Capability über `/api/local/triposr-assets` angebunden. Der Zielpfad ist fest unter dem PaKaChi-Datenverzeichnis; Revision und Dateiliste bleiben im Asset-Manager fest verdrahtet. Die Route verlangt lokale Session und CSRF und reicht keine frei wählbaren URLs oder Dateinamen durch. Regression für Session-/CSRF-Schutz und DNS-Fehlschlag ergänzt. Das ist noch keine Offline-Worker-Integration und keine OS-Egress-Sperre.
 
 ### Changed
