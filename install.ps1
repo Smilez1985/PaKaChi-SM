@@ -71,6 +71,20 @@ Run node @($stateScript,'--file',$stateFile,'--backend',$selected)
 $trip = $null
 $externalProvided = $false
 if ($selected -eq 'local') {
+    $probeScript = Join-Path $app 'scripts\\hardware-probe-adapter.mjs'
+    if (Test-Path $probeScript) {
+        $probeOutput = (& node $probeScript) -join [Environment]::NewLine
+        try {
+            $hardware = $probeOutput | ConvertFrom-Json
+            if ($hardware.available) {
+                $gpu = if ($hardware.triposr.gpu) { [string]$hardware.triposr.gpu.name } else { 'keine bestätigte CUDA-GPU' }
+                $ramGiB = if ($null -ne $hardware.hardware.ramBytes) { [math]::Round($hardware.hardware.ramBytes / 1GB, 1) } else { 'unbekannt' }
+                $vramGiB = if ($hardware.triposr.gpu -and $null -ne $hardware.triposr.gpu.vramBytes) { [math]::Round($hardware.triposr.gpu.vramBytes / 1GB, 1) } else { 'unbekannt' }
+                Write-Host ("Hardware: {0} | RAM {1} GiB | GPU-VRAM {2} GiB | TripoSR-Empfehlung: {3}" -f $gpu,$ramGiB,$vramGiB,$hardware.triposr.recommendedDevice) -ForegroundColor Cyan
+                if (-not $hardware.triposr.cudaReady) { Write-Warning 'Keine passende NVIDIA-GPU mit mindestens 6 GiB freiem und dediziertem VRAM bestätigt. TripoSR wird lokal im CPU-Modus eingerichtet; das kann deutlich langsamer sein.' }
+            } else { Write-Warning ('Hardware-Probe nicht verfügbar: ' + $hardware.reason + ' CPU-Modus bleibt verfügbar.') }
+        } catch { Write-Warning ('Hardware-Probe-Ausgabe ungültig: ' + $_.Exception.Message + ' CPU-Modus bleibt verfügbar.') }
+    } else { Write-Warning 'Hardware-Probe-Adapter fehlt; CPU-Modus bleibt verfügbar.' }
     $trip = [string]$state.tripoRepo
     if (-not $trip) {
         $external = Read-Host 'Pfad zu einer bereits installierten TripoSR-Quelle (leer = PaKaChi richtet sie lokal ein)'
