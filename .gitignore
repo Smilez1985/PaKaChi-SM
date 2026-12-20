@@ -19,3 +19,6 @@ public/model-zoo/pakachi-rigged/
 
 # Local workspace credentials, programs, uploads and job results.
 .pakachi-local/
+
+# Installer state and isolated local runtime environments.
+.pakachi/
