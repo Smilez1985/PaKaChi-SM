@@ -27,3 +27,18 @@ test('local provider-discovery capability requires the authenticated loopback se
   }
  }finally{fixture.closeAllConnections();await new Promise((resolve,reject)=>fixture.close(error=>error?reject(error):resolve()));}
 });
+
+test('TripoSR asset preparation is local-session/CSRF protected and fails closed on private DNS',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'pakachi-model-gateway-')),dist=join(directory,'dist');await mkdir(dist);await writeFile(join(dist,'index.html'),'<html><head></head><body>local</body></html>');
+ let requests=0;
+ const app=await createLocalApplication({directory,dist,seed:false,gateway:{resolver:async()=>[{address:'1.1.1.1',family:4},{address:'10.0.0.8',family:4}],modelAssetOptions:{requestImpl:async()=>{requests++;throw Error('must-not-request');}}}});
+ const url=await app.listen(0);
+ t.after(async()=>{await app.close();await rm(directory,{recursive:true,force:true});});
+ const unauthorized=await fetch(url+'/api/local/triposr-assets',{method:'POST'});
+ assert.equal(unauthorized.status,401);
+ const home=await fetch(url),cookie=home.headers.get('set-cookie').split(';')[0],bootstrap=await(await fetch(url+'/api/local/bootstrap',{headers:{Cookie:cookie}})).json();
+ const missingCsrf=await fetch(url+'/api/local/triposr-assets',{method:'POST',headers:{Cookie:cookie,Origin:url}});
+ assert.equal(missingCsrf.status,403);
+ const blocked=await fetch(url+'/api/local/triposr-assets',{method:'POST',headers:{Cookie:cookie,Origin:url,'X-PaKaChi-Local':bootstrap.csrf,'Content-Type':'application/json'},body:'{}'});
+ assert.equal(blocked.status,400);assert.equal(requests,0);
+});

@@ -76,6 +76,12 @@ export async function createLocalApplication({directory=join(root,'.pakachi-loca
     if(req.method==='GET'&&route.startsWith('asset/')){const id=route.slice(6),path=await assets.file(id),info=assets.list().find(a=>a.id===id),bytes=await readFile(path);res.writeHead(200,{'Content-Type':media[extname(info.name)]??'application/octet-stream','Cache-Control':'no-store','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(info.name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}`});res.end(bytes);return;}
     if(req.method!=='POST')return reply(res,404,{error:'Unbekannte Verwaltungsfunktion.'});
     const body=await jsonBody(req);
+    if(route==='triposr-assets'){
+     const controller=new AbortController();req.once('aborted',()=>controller.abort());
+     const directory=join(settings.root,'models','triposr');
+     const result=await providerGateway.ensureTripoSRAssets(directory,{signal:controller.signal});
+     return reply(res,200,{...result,directory:'models/triposr'});
+    }
     if(route==='provider-discovery'){
      const input=z.object({adapter:z.enum(['openai-compatible','ollama','lmstudio','anthropic']),endpoint:z.string().trim().min(1).max(2048),token:z.string().max(8192).optional()}).strict().parse(body);
      const controller=new AbortController();req.once('aborted',()=>controller.abort());

@@ -3,6 +3,7 @@ import {isIP} from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import {modelListURL,discoverModels,DiscoveryError} from '../../src/provider-discovery.ts';
+import {ensureTripoSRAssets,TRIPOSR_REVISION} from './model-assets.mjs';
 
 const MAX_BYTES=1024*1024;
 const LOCAL_NAMES=new Set(['localhost','localhost.localdomain']);
@@ -70,7 +71,7 @@ function pinnedFetch(url,init={},maxBytes=MAX_BYTES,resolver=lookup){
 }
 
 /** Narrow typed provider discovery capability; no generic URL proxy, method or caller-controlled headers. */
-export function createProviderGateway({fetcher,releaseFetcher,resolver=lookup}={}){
+export function createProviderGateway({fetcher,releaseFetcher,resolver=lookup,modelAssetOptions={}}={}){
  const secureFetch=(url,init)=>pinnedFetch(url,init,MAX_BYTES,resolver),secureRelease=(url,init,maxBytes)=>pinnedFetch(url,init,maxBytes,resolver);
  const guardedFetch=(url,init)=>{validateTarget(url);return (fetcher??secureFetch)(url,init);};
  const download=(url,init,maxBytes)=>(releaseFetcher??secureRelease)(url,init,maxBytes);
@@ -80,6 +81,8 @@ export function createProviderGateway({fetcher,releaseFetcher,resolver=lookup}={
    modelListURL(connection);
    return discoverModels(connection,{token:input.token,signal,timeoutMs,fetcher:guardedFetch});
   },
+  async ensureTripoSRAssets(directory,{signal}={}){return ensureTripoSRAssets(directory,{...modelAssetOptions,resolver,signal});},
+  tripoSRRevision:TRIPOSR_REVISION,
   async fetchTunnelReleaseMetadata(){return download('https://api.github.com/repos/openai/tunnel-client/releases/latest',{headers:{Accept:'application/vnd.github+json','User-Agent':'PaKaChi-SM'},signal:AbortSignal.timeout(30000)},2*1024*1024);},
   async downloadTunnelRelease({tag,platform,arch}){
    if(!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag)||!['windows','linux','darwin'].includes(platform)||!['amd64','arm64'].includes(arch))throw new DiscoveryError('gateway-blocked');
