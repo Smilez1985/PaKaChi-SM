@@ -12,7 +12,7 @@ test('local workspace pairs the actual player, generates Caddy config and runs P
  const directory=await mkdtemp(join(tmpdir(),'pakachi-ui-')),app=await createLocalApplication({directory,seed:false}),url=await app.listen(0),errors=[];let client;
  page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.goto(url);await page.locator('#runtime-open').click();const panel=page.locator('#local-runtime-dialog');await expect(panel).toBeVisible();await expect(panel.locator('#runtime-state')).toContainText('Werkzeuge aus');
+  await page.goto(url);await page.locator('#runtime-open').click();const panel=page.locator('#local-runtime-dialog');await expect(panel).toBeVisible();await expect(panel.locator('#runtime-state')).toContainText('Werkzeuge aus');await expect(panel.locator('#runtime-worker-state')).toContainText('stopped');await expect(panel.locator('#runtime-worker-toggle')).toHaveText('Worker starten');
   await panel.locator('#runtime-enabled').check();await panel.locator('#runtime-allowScripts').check();
   await panel.getByText('Programme und GPU prüfen',{exact:true}).click();await panel.locator('#runtime-python').fill(process.platform==='win32'?'python':'python3');
   await panel.locator('#runtime-publicUrl').fill('https://example.duckdns.org/pakachi/mcp');await panel.locator('#runtime-caddy').click();await expect(panel.locator('#runtime-feedback')).toHaveText('Fertig.');
