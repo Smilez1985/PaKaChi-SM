@@ -7,13 +7,29 @@ import {generate,inspectGenerated} from '../../scripts/generate-model.mjs';
 import {createTripoSRWorker} from './triposr-worker.mjs';
 
 export const jobSchema=z.object({kind:z.enum(['blender','python','image-to-3d','inspect-model','acp']),prompt:z.string().min(1).max(20000).optional(),script:z.string().uuid().optional(),inputs:z.array(z.string().uuid()).max(16).default([]),image:z.string().uuid().optional(),resolution:z.number().int().min(64).max(512).default(256),requestId:z.string().uuid().optional()}).strict();
-export async function createJobs(settings,assets,{launch=launchProcess,generator=generate,gateway,acp,acpConfig=()=>({})}={}){
- const root=join(settings.root,'jobs');await mkdir(root,{recursive:true,mode:0o700});const records=new Map(),active=new Map(),requests=new Map();let startQueue=Promise.resolve(),triposrWorker=null;
+export async function createJobs(settings,assets,{launch=launchProcess,generator=generate,gateway,acp,acpConfig=()=>({}),workerFactory=createTripoSRWorker}={}){
+ const root=join(settings.root,'jobs');await mkdir(root,{recursive:true,mode:0o700});const records=new Map(),active=new Map(),requests=new Map();let startQueue=Promise.resolve(),triposrWorker=null,workerSetup=null;
  for(const name of (await readdir(root)).filter(n=>/^[a-f0-9-]{36}$/.test(n)).slice(-100)){
   try{const r=JSON.parse(await readFile(join(root,name,'job.json'),'utf8'));if(['running','queued'].includes(r.status)){r.status='interrupted';r.error='Anwendung wurde beendet.';}records.set(name,r);}catch{/* Incomplete staging is not advertised as a result. */}
  }
  const persist=async r=>writeFile(join(root,r.id,'job.json'),JSON.stringify(r,null,2)+'\n',{mode:0o600});
  const summary=r=>({...r,log:r.log.slice(-16000)});
+ async function ensureWorker(onData=()=>{},signal){
+  if(triposrWorker)return {worker:triposrWorker,prepared:null};
+  if(workerSetup)return workerSetup;
+  workerSetup=(async()=>{
+   const cfg=settings.value;
+   if(!cfg.enabled)throw Error('Lokale Werkzeuge sind ausgeschaltet.');
+   if(!cfg.triposrRepo)throw Error('Lokaler TripoSR-Ordner ist nicht eingerichtet.');
+   if(!gateway?.ensureTripoSRAssets)throw Error('TripoSR-Asset-Gateway nicht verfügbar; Generierung bleibt gesperrt.');
+   const modelAssetsDir=join(settings.root,'models','triposr');
+   const prepared=await gateway.ensureTripoSRAssets(modelAssetsDir,{signal});
+   signal?.throwIfAborted();
+   triposrWorker=workerFactory({python:cfg.python,repo:cfg.triposrRepo,assets:modelAssetsDir,workspace:settings.root,device:cfg.device==='cpu'?'cpu':'cuda:0',onData});
+   return {worker:triposrWorker,prepared};
+  })();
+  try{return await workerSetup;}finally{workerSetup=null;}
+ }
  async function start(raw,{parent=null}={}){
   const args=jobSchema.parse(raw),cfg=settings.value;if(!cfg.enabled)throw Error('Lokale Werkzeuge sind ausgeschaltet.');
   const fingerprint=createHash('sha256').update(JSON.stringify({...args,requestId:undefined})).digest('hex');
@@ -46,13 +62,9 @@ export async function createJobs(settings,assets,{launch=launchProcess,generator
     }else if(args.kind==='inspect-model'){
      record.inspection=await inspectGenerated(inputs[args.image]);log(JSON.stringify(record.inspection)+'\n');
     }else{
-     if(!cfg.triposrRepo)throw Error('Lokaler TripoSR-Ordner ist nicht eingerichtet.');
-     if(!gateway?.ensureTripoSRAssets)throw Error('TripoSR-Asset-Gateway nicht verfügbar; Generierung bleibt gesperrt.');
-     const modelAssetsDir=join(settings.root,'models','triposr');
-     const prepared=await gateway.ensureTripoSRAssets(modelAssetsDir,{signal:controller.signal});
-     log('TripoSR-Gewichte geprüft: '+prepared.revision+'\n');
-     if(!triposrWorker)triposrWorker=createTripoSRWorker({python:cfg.python,repo:cfg.triposrRepo,assets:modelAssetsDir,workspace:settings.root,device:cfg.device==='cpu'?'cpu':'cuda:0',onData:log});
-     const result=await generator({python:cfg.python,repo:cfg.triposrRepo,image:inputs[args.image],modelAssetsDir,output,device:cfg.device,resolution:args.resolution,timeout:cfg.jobTimeout,signal:controller.signal,env:workerEnvironment(),worker:triposrWorker});
+     const preparedWorker=await ensureWorker(log,controller.signal),worker=preparedWorker.worker,modelAssetsDir=join(settings.root,'models','triposr');
+     if(preparedWorker.prepared)log('TripoSR-Gewichte geprüft: '+preparedWorker.prepared.revision+'\n');
+     const result=await generator({python:cfg.python,repo:cfg.triposrRepo,image:inputs[args.image],modelAssetsDir,output,device:cfg.device,resolution:args.resolution,timeout:cfg.jobTimeout,signal:controller.signal,env:workerEnvironment(),worker});
      record.generation=result.report;try{log(await readFile(join(result.job,'generator.log'),'utf8'));}catch{/* Environment checks can fail before a log exists. */}
      if(result.report.status!=='generated-unreviewed')throw Error('3D-Generierung fehlgeschlagen; lokales Generatorprotokoll prüfen.');
      record.outputs=await assets.collect(join(result.job,'result'));
@@ -64,7 +76,10 @@ export async function createJobs(settings,assets,{launch=launchProcess,generator
   state.done=new Promise(resolve=>setImmediate(()=>{void run().finally(resolve).catch(()=>{});}));return summary(record);
  }
  return {start(raw,options){const result=startQueue.then(()=>start(raw,options));startQueue=result.catch(()=>{});return result;},list:()=>[...records.values()].slice(-100).map(summary),get(id){const r=records.get(id);if(!r)throw Error('Unbekannter Auftrag.');return summary(r);},
+  workerStatus(){return {state:triposrWorker?.state??'stopped',running:Boolean(triposrWorker?.running),busy:Boolean(triposrWorker?.busy)};},
+  async startWorker(){const prepared=await ensureWorker();await prepared.worker.start();return this.workerStatus();},
+  async stopWorker(){if([...active.values()].some(a=>a.kind==='image-to-3d'))throw Error('TripoSR worker is busy with an active generation job.');if(triposrWorker?.busy)throw Error('TripoSR worker is busy.');const worker=triposrWorker;if(worker){await worker.stop();if(triposrWorker===worker)triposrWorker=null;}return this.workerStatus();},
   async cancel(id){const a=active.get(id);if(!a)throw Error('Auftrag läuft nicht.');for(const child of active.values())if(child.parent===id){child.controller.abort();child.process?.stop();}a.controller.abort();a.process?.stop();return this.get(id);},
-  async close(){for(const a of active.values()){a.controller.abort();a.process?.stop();}await Promise.allSettled([...active.values()].map(a=>a.done));await triposrWorker?.stop();},
+  async close(){for(const a of active.values()){a.controller.abort();a.process?.stop();}await Promise.allSettled([...active.values()].map(a=>a.done));await triposrWorker?.stop();triposrWorker=null;},
  };
 }
