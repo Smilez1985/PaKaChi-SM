@@ -2,6 +2,16 @@ import {test,expect} from '@playwright/test';
 import {glb} from '../generation-fixture.mjs';
 import {readFile} from 'node:fs/promises';
 
+async function confirmGenerationRegion(page:any){
+ const canvas=page.locator('.image-reference-canvas');await expect(canvas).toBeVisible();
+ const bounds=await canvas.boundingBox();if(!bounds)throw new Error('Image reference canvas has no bounds');
+ await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.2);await page.mouse.down();
+ await page.mouse.move(bounds.x+bounds.width*.8,bounds.y+bounds.height*.8);await page.mouse.up();
+ const region=page.locator('.image-reference-editor fieldset').filter({has:page.getByLabel(/Region label|Bereichsname/)});
+ await region.getByRole('checkbox').first().check();
+ await expect(region.getByRole('checkbox').first()).toBeChecked();
+}
+
 test('generated static GLB aligns its skeleton independently of a large tail and preserves original, undo and project replay',async({page})=>{
  test.setTimeout(90_000);const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  const profile={id:'gen',name:'Local TripoSR',adapter:'custom-generation',endpoint:'http://127.0.0.1:8766',model:'triposr'};let body=Buffer.alloc(0),requests=0;
@@ -15,8 +25,8 @@ test('generated static GLB aligns its skeleton independently of a large tail and
  await page.goto('/');
  body=Buffer.from(await page.evaluate(async()=>{const fixturePath='/tests/helpers/draft-rig-fixture.ts',exportPath='/src/figure-glb.ts',fixture=await import(fixturePath),exporter=await import(exportPath);return Array.from(new Uint8Array(await exporter.writeFigureGLB(fixture.draftFigure(true))));}));
  await page.evaluate(async profile=>{const path='/src/provider-credentials.ts';(await import(path)).setProviderKey(profile,'a'.repeat(48));},profile);
- await page.locator('#studio-tab').click();await page.locator('#generation-image').setInputFiles({name:'panda.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9X8AAAAASUVORK5CYII=','base64')});
- await page.locator('#generation-start').click();await expect(page.locator('#generation-apply')).toBeVisible();await page.locator('#generation-rig-template').selectOption('biped-relaxed');await page.locator('#generation-rig-alignment').selectOption('bounds');await page.locator('#generation-rig').click();await expect(page.locator('#generation-host')).toContainText('Vorlage nach Gesamtmaßen gewählt');
+ await page.locator('#studio-tab').click();await page.locator('#generation-image').setInputFiles({name:'panda.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAlklEQVR4nO3QMQ0AMAzAsPLHU34rDB/L4T/K7O772egArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0A8R0suAtP6NnAAAAAElFTkSuQmCC','base64')});
+ await confirmGenerationRegion(page);await expect(page.locator('#generation-start')).toBeEnabled();await page.locator('#generation-start').click();await expect(page.locator('#generation-apply')).toBeVisible();await page.locator('#generation-rig-template').selectOption('biped-relaxed');await page.locator('#generation-rig-alignment').selectOption('bounds');await page.locator('#generation-rig').click();await expect(page.locator('#generation-host')).toContainText('Vorlage nach Gesamtmaßen gewählt');
  const legacy=await page.locator('.generation-preview canvas').screenshot({path:'test-results/generated-standing-frame-before.png'});await page.locator('#generation-rig-alignment').selectOption('support');await page.locator('#generation-rig').click();await expect(page.locator('#generation-host')).toContainText('2 Standflächen erkannt');const aligned=await page.locator('.generation-preview canvas').screenshot({path:'test-results/generated-standing-frame-after.png'});expect(aligned.equals(legacy)).toBe(false);
  await expect(page.locator('#avatar-name')).toContainText('PaKaChi');await expect(page.locator('.generation-preview canvas')).toBeVisible();await page.locator('#generation-original').click();await expect(page.locator('#generation-host')).toContainText('Unveränderte Generatorausgabe');
  await page.locator('#generation-rig').click();await expect(page.locator('#generation-host')).toContainText('21 Gelenke');await page.locator('.generation-preview canvas').screenshot({path:'test-results/generated-first-skeleton-preview.png'});
@@ -41,8 +51,8 @@ test('image generation keeps original until explicit import of the rendered prev
  await page.goto('/');await expect(page.locator('#avatar-name')).toContainText('PaKaChi');
  await page.evaluate(async profile=>{const path='/src/provider-credentials.ts';const module=await import(path);module.setProviderKey(profile,'a'.repeat(48));},profile);
  await page.locator('#studio-tab').click();
- await page.locator('#generation-image').setInputFiles({name:'panda.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9X8AAAAASUVORK5CYII=','base64')});
- await page.locator('#generation-start').click();await expect(page.locator('#generation-apply')).toBeVisible();
+ await page.locator('#generation-image').setInputFiles({name:'panda.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAlklEQVR4nO3QMQ0AMAzAsPLHU34rDB/L4T/K7O772egArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0A8R0suAtP6NnAAAAAElFTkSuQmCC','base64')});
+ await confirmGenerationRegion(page);await expect(page.locator('#generation-start')).toBeEnabled();await page.locator('#generation-start').click();await expect(page.locator('#generation-apply')).toBeVisible();
  await expect(page.locator('.generation-preview canvas')).toBeVisible();await expect(page.locator('#avatar-name')).toContainText('PaKaChi');
  await page.screenshot({path:'/tmp/pakachi-generation-preview.png',fullPage:true});
  await page.locator('#generation-apply').click();await expect(page.locator('#avatar-name')).toContainText('3D-Entwurf');await expect(page.locator('#generation-apply')).toBeHidden();
