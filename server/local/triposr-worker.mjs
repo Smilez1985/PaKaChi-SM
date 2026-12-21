@@ -70,7 +70,7 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
      forceTimer.unref?.();
     },5000);
     graceTimer.unref?.();
-    try{current.stdin.write('{"type":"stop"}\\n',error=>{if(error){if(child===current)stopProcess('SIGTERM');return;}current.stdin.end();});}
+    try{current.stdin.write('{"type":"stop"}\n',error=>{if(error){if(child===current)stopProcess('SIGTERM');return;}current.stdin.end();});}
     catch{if(child===current)stopProcess('SIGTERM');}
    });
    await exited;
