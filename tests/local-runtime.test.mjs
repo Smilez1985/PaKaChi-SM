@@ -144,17 +144,17 @@ test('ACP preserves split UTF-8 text and redacts credentials spanning message ch
 
 test('persistent TripoSR worker has an explicit start-stop lifecycle and refuses stop while busy',async t=>{
  const f=await fixture(t);await f.app.settings.update({...f.boot.settings,enabled:true,triposrRepo:'/opt/triposr',python:'python3'});
- let creations=0,releaseStart;const startGate=new Promise(resolve=>{releaseStart=resolve;});
- const factory=()=>{creations++;let state='stopped',busy=false;return {
+ let creations=0,workerBusy=false,releaseStart;const startGate=new Promise(resolve=>{releaseStart=resolve;});
+ const factory=()=>{creations++;let state='stopped';return {
   async start(){state='starting';await startGate;state='running';},
   async stop(){state='stopped';},
-  get state(){return state;},get running(){return state!=='stopped';},get busy(){return busy;},set busy(value){busy=value;}
+  get state(){return state;},get running(){return state!=='stopped';},get busy(){return workerBusy;}
  };};
  let prepared=0;const jobs=await createJobs(f.app.settings,f.app.assets,{gateway:{async ensureTripoSRAssets(){prepared++;return {revision:'test-revision'};}},workerFactory:factory});t.after(()=>jobs.close());
  assert.deepEqual(jobs.workerStatus(),{state:'stopped',running:false,busy:false});
  const starting=jobs.startWorker();await until(async()=>jobs.workerStatus(),s=>s.state==='starting');releaseStart();assert.deepEqual(await starting,{state:'running',running:true,busy:false});
  assert.equal(creations,1);assert.equal(prepared,1);
- const worker=jobs; // The public status remains read-only; active inference cannot be stopped.
+ workerBusy=true;await assert.rejects(jobs.stopWorker(),/busy/);workerBusy=false;
  const internal=jobs.workerStatus();assert.equal(internal.state,'running');
  // A second start reuses the already loaded process and does not prepare assets again.
  await jobs.startWorker();assert.equal(creations,1);assert.equal(prepared,1);
