@@ -31,7 +31,7 @@ test('shows a validated deformation on a disposable clone and restores the exact
   const target = mesh(), source = target.geometry;
   const handle = applyValidatedLandmarkGeometryPreview(target, 'mesh-head', 'a'.repeat(64), proposal, report());
   assert.notEqual(target.geometry, source);
-  assert.equal(target.geometry.getAttribute('position').getZ(2), 0.1);
+  assert.ok(Math.abs(target.geometry.getAttribute('position').getZ(2) - 0.1) < 1e-6);
   assert.equal(handle.sourceGeometryMutated, false);
   assert.equal(handle.exportable, false);
   handle.restore();
