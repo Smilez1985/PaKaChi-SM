@@ -3,13 +3,13 @@ import {glb} from '../generation-fixture.mjs';
 import {readFile} from 'node:fs/promises';
 
 async function confirmGenerationRegion(page:any){
- const canvas=page.locator('.image-reference-canvas');await expect(canvas).toBeVisible();
+ await page.getByRole('button',{name:'Draw rectangle'}).click();
+ const canvas=page.locator('.image-reference-editor canvas');await expect(canvas).toBeVisible();
  const bounds=await canvas.boundingBox();if(!bounds)throw new Error('Image reference canvas has no bounds');
  await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.2);await page.mouse.down();
  await page.mouse.move(bounds.x+bounds.width*.8,bounds.y+bounds.height*.8);await page.mouse.up();
- const region=page.locator('.image-reference-editor fieldset').filter({has:page.getByLabel(/Region label|Bereichsname/)});
- await region.getByRole('checkbox').first().check();
- await expect(region.getByRole('checkbox').first()).toBeChecked();
+ const confirm=page.getByLabel('Confirm reviewed region');await expect(confirm).toBeVisible();await confirm.check();
+ await expect(confirm).toBeChecked();
 }
 
 test('generated static GLB aligns its skeleton independently of a large tail and preserves original, undo and project replay',async({page})=>{
