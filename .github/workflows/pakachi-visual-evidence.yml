@@ -14,6 +14,7 @@ on:
       - 'src/figure-glb.ts'
       - 'public/model-zoo/pakachi-drafts/**'
       - 'tests/e2e/pakachi-rig.spec.ts'
+      - 'tests/pakachi-rig.test.ts'
       - 'playwright.config.ts'
       - 'package.json'
       - 'package-lock.json'
@@ -40,6 +41,8 @@ jobs:
         run: node --test tests/pakachi-color-cleanup.test.mjs
       - name: Prepare both original PaKaChi rigged forms
         run: npm run prepare:pakachi -- --if-needed
+      - name: Verify rigged anatomy and wrist attachment
+        run: node --test tests/pakachi-rig.test.ts
       - name: Record exact rigged asset fingerprints
         run: |
           mkdir -p visual-evidence
