@@ -52,5 +52,29 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
    });
   }finally{accepting=false;}
  }
- return {start,run,get running(){return Boolean(child);},get busy(){return Boolean(pending);},async stop(){closed=true;if(pending){pending.reject(Error('TripoSR worker stopped.'));pending=null;}if(child){try{child.stdin.write('{"type":"stop"}\n');}catch{}stopProcess('SIGTERM');}ready=null;}};
+ return {start,run,get running(){return Boolean(child);},get busy(){return Boolean(pending);},
+  get state(){if(!child)return 'stopped';if(readyResolve)return 'starting';return pending?'busy':'running';},
+  async stop(){
+   closed=true;
+   if(pending){pending.reject(Error('TripoSR worker stopped.'));pending=null;}
+   const current=child;
+   if(!current){ready=null;return;}
+   const exited=new Promise(resolve=>{
+    if(current.exitCode!==null||current.signalCode!==null){resolve();return;}
+    let forceTimer;
+    const finish=()=>{clearTimeout(graceTimer);clearTimeout(forceTimer);resolve();};
+    current.once('exit',finish);
+    const graceTimer=setTimeout(()=>{
+     if(child===current)stopProcess('SIGTERM');
+     forceTimer=setTimeout(()=>{if(child===current)stopProcess('SIGKILL');},1500);
+     forceTimer.unref?.();
+    },5000);
+    graceTimer.unref?.();
+    try{current.stdin.write('{"type":"stop"}\\n',error=>{if(error){if(child===current)stopProcess('SIGTERM');return;}current.stdin.end();});}
+    catch{if(child===current)stopProcess('SIGTERM');}
+   });
+   await exited;
+   if(child===current)stopProcess('SIGTERM');
+   ready=null;
+  }};
 }
