@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Fixed
+- Arbeitsform-Handgelenke: Beide Hand-Landmarks um 17 mm zur Unterarm-Wrist-Naht verschoben, damit die Handgelenk-Ringe die Unterarmenden ohne sichtbaren Zwischenraum treffen. Ein gezielter Rig-Regressionstest prüft beide Seiten; der Visual-Evidence-Workflow führt diesen Test vor den Renderings aus. CI-Abnahme und erneute saubere Ansichten stehen noch aus. Stand: 2026-12-21.
+
 ## [0.103.0] - 2026-12-21
 
 ### Added
