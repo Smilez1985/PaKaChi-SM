@@ -35,7 +35,7 @@ export async function createLocalApplication({directory=join(root,'.pakachi-loca
   const token=oauth.localToken('acp:'+id,settings.value.jobTimeout+60);
   return {env:acpEnv,secrets:[token,...Object.values(acpEnv)],mcp:{name:'pakachi-local',command:process.execPath,args:[join(root,'server/runtime-stdio.mjs'),'--url',origin+'/mcp'],env:[{name:'PAKACHI_MCP_TOKEN',value:token}]}};
  }});
- const status=()=>({version,enabled:settings.value.enabled,allowScripts:settings.value.allowScripts,playerConnected:bridge.connected,hardware:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model??'unknown',cpuThreads:cpus().length,ramBytes:totalmem()},probe,tools:['blender','python','image-to-3d','inspect-model',...(settings.value.acpCommand?['acp']:[])],activeJobs:jobs.list().filter(j=>['queued','running'].includes(j.status)).map(j=>({id:j.id,kind:j.kind,status:j.status}))});
+ const status=()=>({version,enabled:settings.value.enabled,allowScripts:settings.value.allowScripts,playerConnected:bridge.connected,hardware:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model??'unknown',cpuThreads:cpus().length,ramBytes:totalmem()},probe,tools:['blender','python','image-to-3d','inspect-model',...(settings.value.acpCommand?['acp']:[])],worker:jobs.workerStatus(),activeJobs:jobs.list().filter(j=>['queued','running'].includes(j.status)).map(j=>({id:j.id,kind:j.kind,status:j.status}))});
  const reply=(res,statusCode,value)=>{if(res.headersSent)return;res.writeHead(statusCode,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
  const isAdmin=req=>localAddress(req.socket.remoteAddress)&&!req.headers.forwarded&&!req.headers['x-forwarded-for']&&!req.headers['x-forwarded-host']&&[`127.0.0.1:${server.address()?.port}`,`localhost:${server.address()?.port}`].includes(req.headers.host);
  const sessionValid=req=>{const value=String(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith('pakachi_local='))?.slice(14);return sessions.has(value);};
@@ -76,6 +76,8 @@ export async function createLocalApplication({directory=join(root,'.pakachi-loca
     if(req.method==='GET'&&route.startsWith('asset/')){const id=route.slice(6),path=await assets.file(id),info=assets.list().find(a=>a.id===id),bytes=await readFile(path);res.writeHead(200,{'Content-Type':media[extname(info.name)]??'application/octet-stream','Cache-Control':'no-store','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(info.name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}`});res.end(bytes);return;}
     if(req.method!=='POST')return reply(res,404,{error:'Unbekannte Verwaltungsfunktion.'});
     const body=await jsonBody(req);
+    if(route==='triposr-worker-start')return reply(res,202,await jobs.startWorker());
+    if(route==='triposr-worker-stop')return reply(res,200,await jobs.stopWorker());
     if(route==='triposr-assets'){
      const controller=new AbortController();req.once('aborted',()=>controller.abort());
      const directory=join(settings.root,'models','triposr');
