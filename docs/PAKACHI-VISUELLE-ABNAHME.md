@@ -38,6 +38,21 @@ Die sauberen Charakter-, Front-, Rück- und Seitenaufnahmen entstehen außerhalb
 
 **Sichtbarer Qualitätsbefund bleibt offen:** Die Renderings zeigen weiterhin fleckige bzw. wolkige grüne und helle Materialübergänge an Fell und Körper. An der Tierform sind die Pfoten und der Schweif gut erkennbar, die Oberfläche wirkt aber unruhig. In der Arbeitsform sind Gesicht und Körperform sichtbar; Hände und mechanische Gelenkübergänge müssen in Detailansichten noch gezielt gegen den Stilanker geprüft werden. Die neuen Aufnahmen sind saubere technische Produktansichten, aber noch keine Referenzfreigabe. Die acht Kriterien pro Form bleiben deshalb offen.
 
+## Detailprüfung der sauberen Arbeitsform-Ansicht · 2026-12-21
+
+Die sauberen PNGs aus Workflow [#50576975799](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50576975799) wurden direkt aus dem heruntergeladenen ZIP geöffnet. Die Prüfung bezieht sich auf den im Manifest festgehaltenen Arbeitsform-Hash `f6bdb8fab88bfa111a0a6a2b68bb2adffecff3d90eae2149a5f0e449e223452b` und Tierform-Hash `79c0fdbe28b0e7afc792d75e65c887e738220ec9767f7eb67b5a0ffeced01028`.
+
+**Festgestellte konkrete Abweichungen:**
+
+- **Arbeitsform – Handgelenke:** In der sauberen Front-/Charakteransicht ist zwischen beiden Unterarmenden und den mechanischen Hand-/Fingergruppen ein sichtbarer Abstand. Die Handteile hängen optisch getrennt vom Unterarm. Das Kriterium „Pfoten und Hände“ sowie „Übergänge und Mesh-Qualität“ bleibt mindestens für die Arbeitsform auf `needs-correction`.
+- **Arbeitsform – Gelenkgestaltung:** Schulter-, Ellbogen- und Handgelenksegmente sind vorhanden, aber die Verbindungen lesen sich nicht als geschlossene technische Gelenkgehäuse mit sauberer Abdeckung. Die Übergänge sind zu prüfen und zu korrigieren.
+- **Tierform – Pfoten/Fellübergänge:** Die Pfoten sind geschlossen und die Zehenkappen erkennbar. Fell-/Materialflecken an den Übergängen zu den Gliedmaßen und einzelne helle Inseln wirken jedoch unruhig.
+- **Beide Formen – Oberfläche:** Die grünen Markierungen sind kontrastreich und das Gesicht ist klar erkennbar; die wolkigen Materialübergänge und die körnige Fellkontur verhindern weiterhin eine Freigabe.
+
+**Angestoßene Korrektur:** In `scripts/pakachi-rig-config.mjs` wurden die beiden Arbeitsform-Hand-Landmarks um 17 mm zur Unterarm-Wrist-Naht verschoben. Ein gezielter Test prüft, dass die beiden Handgelenk-Ringe exakt auf den Wrist-Gelenken sitzen. Der neue Visual-Evidence-Lauf [#50803229884](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50803229884) führt diesen Test vor den Renderings aus. Bis zum erfolgreichen Lauf und der Prüfung der neuen PNGs ist die Korrektur nicht als bestätigt zu betrachten.
+
+Die Hashes oben gehören zum unveränderten Ausgangsstand aus #50576975799. Sie dürfen nach dem neuen Rig-Build nicht als Hashes der korrigierten Modelle weiterverwendet werden. Es wird kein `pass` vergeben.
+
 ## Erste Sichtprüfung der geriggten Modelle · 2026-12-19
 
 Der Workflow [PaKaChi rigged visual evidence #50521517444](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50521517444) hat beide Original-PaKaChi-Rig-GLBs erzeugt und die tatsächlichen GLBs in Chromium gerendert. Die Rigging-E2E-Prüfungen waren 2/2 erfolgreich. Das heruntergeladene Artefakt `pakachi-rigged-visual-evidence` (4,15 MB) enthält zwölf PNG-Ansichten (je Form Charakter, Pose, Finger/Hände bzw. Pfoten sowie Front, Seite und Rückseite), den Playwright-Report und `visual-evidence/pakachi-rig-assets.json` mit Commit-ID, Dateigröße und SHA-256 beider GLBs.
