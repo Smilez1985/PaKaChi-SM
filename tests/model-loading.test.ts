@@ -32,7 +32,7 @@ test('generated form model validation rejects malformed mesh geometry',()=>{
  const noTriangles=new BufferGeometry();noTriangles.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));noTriangles.setIndex([0,1]);
  assert.throws(()=>validateRenderableModel(new Mesh(noTriangles)),/form-model-invalid-triangle-count/);
  const nonFinite=new BufferGeometry();nonFinite.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,NaN,0],3));
- assert.throws(()=>validateRenderableModel(new Mesh(nonFinite)),/form-model-non-finite-vertex/);
+ assert.throws(()=>validateRenderableModel(new Mesh(nonFinite)),/form-model-non-finite-position/);
  const invalidIndex=new BufferGeometry();invalidIndex.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));invalidIndex.setIndex([0,1,9]);
  assert.throws(()=>validateRenderableModel(new Mesh(invalidIndex)),/form-model-invalid-triangle-index/);
 });
