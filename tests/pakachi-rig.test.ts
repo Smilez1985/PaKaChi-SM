@@ -16,6 +16,16 @@ async function load(form:string){const bytes=await readFile(new URL(`../public/m
 function meshes(root:T.Object3D){const out:T.SkinnedMesh[]=[];root.traverse(n=>{if(n instanceof T.SkinnedMesh)out.push(n);});return out;}
 function vertices(mesh:T.SkinnedMesh){mesh.updateWorldMatrix(true,false);mesh.updateMatrixWorld(true);return Array.from({length:mesh.geometry.attributes.position.count},(_,i)=>mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(mesh.matrixWorld));}
 for(const form of ['humanoid','animal']){
+ if(form==='humanoid')test('PaKaChi Arbeitsform: wrist cuffs meet both forearm joints without a visible gap',async()=>{
+  const {gltf}=await load(form);try{
+   const root=gltf.scene.getObjectByName('PaKaChi_humanoid')!;root.updateMatrixWorld(true);
+   for(const side of ['Left','Right']){
+    const cuff=root.getObjectByName(side+'Hand_wrist_rim'),wrist=root.getObjectByName(side+'Wrist');
+    assert.ok(cuff&&wrist,side+' wrist cuff and wrist joint exist');
+    assert.ok(cuff.getWorldPosition(new T.Vector3()).distanceTo(wrist.getWorldPosition(new T.Vector3()))<1e-4,side+' cuff must sit on the forearm wrist seam');
+   }
+  }finally{disposeModel(gltf.scene);}
+ });
  test(`PaKaChi ${form}: arm movement cannot pull either rear paw across overlapping projected silhouettes`,async()=>{
   const {gltf}=await load(form);try{
    const body=gltf.scene.getObjectByName('PaKaChi_body') as T.SkinnedMesh,report=evidence.forms.find((r:any)=>r.form===form);gltf.scene.updateMatrixWorld(true);const original=vertices(body);
