@@ -29,7 +29,7 @@ test('bundled glTF files load through the production loader and animate real bon
 test('generated form model validation rejects malformed mesh geometry',()=>{
  const valid=new BufferGeometry();valid.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
  const mesh=new Mesh(valid);assert.deepEqual(validateRenderableModel(mesh),{meshes:1,triangles:1,vertices:3});
- const noTriangles=new BufferGeometry();noTriangles.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0],3));
+ const noTriangles=new BufferGeometry();noTriangles.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));noTriangles.setIndex([0,1]);
  assert.throws(()=>validateRenderableModel(new Mesh(noTriangles)),/form-model-invalid-triangle-count/);
  const nonFinite=new BufferGeometry();nonFinite.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,NaN,0],3));
  assert.throws(()=>validateRenderableModel(new Mesh(nonFinite)),/form-model-non-finite-vertex/);
