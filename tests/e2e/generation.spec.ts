@@ -9,7 +9,7 @@ async function confirmGenerationRegion(page:any){
  const bounds=await canvas.boundingBox();if(!bounds)throw new Error('Image reference canvas has no bounds');
  await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.2);await page.mouse.down();
  await page.mouse.move(bounds.x+bounds.width*.8,bounds.y+bounds.height*.8);await page.mouse.up();
- const confirm=page.getByLabel('Confirm reviewed region');await expect(confirm).toBeVisible();await confirm.check();
+ const confirm=page.getByLabel(/Confirm reviewed region|Markierung geprüft und bestätigen/);await expect(confirm).toBeVisible();await confirm.check();
  await expect(confirm).toBeChecked();
 }
 
