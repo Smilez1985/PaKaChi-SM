@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Added
+- Zustandsabhängiger TripoSR-Worker-Schalter in der lokalen Laufzeitverwaltung: „Worker starten“ lädt Modell/Assets vor und hält den persistenten JSONL-Worker bereit; bei aktivem Worker wechselt dieselbe Schaltfläche auf „Worker stoppen“. Stop wird während eines aktiven Generierungsauftrags bzw. bei belegtem Worker verweigert; der Prozess erhält ein vollständiges JSONL-Stop-Signal und bekommt bis zu fünf Sekunden zum geordneten Beenden, bevor ein Signal-Fallback greift. Status wird über die lokale Session-/CSRF-geschützte API gemeldet. Unit-/UI-Regressionen ergänzt; CI-Ausführung steht aus. Stand: 2026-12-21.
+
 ### Fixed
 - Arbeitsform-Handgelenke: Beide Hand-Landmarks um 17 mm zur Unterarm-Wrist-Naht verschoben, damit die Handgelenk-Ringe die Unterarmenden ohne sichtbaren Zwischenraum treffen. Ein gezielter Rig-Regressionstest prüft beide Seiten; der Visual-Evidence-Workflow führt diesen Test vor den Renderings aus. CI-Abnahme und erneute saubere Ansichten stehen noch aus. Stand: 2026-12-21.
 
