@@ -3,7 +3,8 @@ import {glb} from '../generation-fixture.mjs';
 import {readFile} from 'node:fs/promises';
 
 async function confirmGenerationRegion(page:any){
- await page.getByRole('button',{name:'Draw rectangle'}).click();
+ // Rectangle mode is selected by default; its toolbar button is disabled while active.
+
  const canvas=page.locator('.image-reference-editor canvas');await expect(canvas).toBeVisible();
  const bounds=await canvas.boundingBox();if(!bounds)throw new Error('Image reference canvas has no bounds');
  await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.2);await page.mouse.down();
