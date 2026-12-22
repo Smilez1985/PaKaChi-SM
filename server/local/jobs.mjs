@@ -71,7 +71,7 @@ export async function createJobs(settings,assets,{launch=launchProcess,generator
     }
     controller.signal.throwIfAborted();record.status='completed';
    }catch(error){record.status=controller.signal.aborted?'cancelled':'failed';record.error=error.message;}
-   finally{record.finished=new Date().toISOString();try{await persist(record);}finally{active.delete(id);}}
+   finally{record.finished=new Date().toISOString();active.delete(id);await persist(record);}
   };
   state.done=new Promise(resolve=>setImmediate(()=>{void run().finally(resolve).catch(()=>{});}));return summary(record);
  }
