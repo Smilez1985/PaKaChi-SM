@@ -172,7 +172,7 @@ export function mountGenerationPanel(host:HTMLElement,bridge:GenerationHost,lang
   const config=readProviderConfig(storage).config,target=bridge.target();
   if(!target||!providerRoute(config,'generation').length)return;
   const keys=new Map(config.profiles.map(profile=>[profile.id,getProviderKey(profile)]));
-  try{const selected=await editor.selectedPackage();if(referenceEditor!==editor||source!==selectedSource||!referenceReady||!matches(target))return;void begin(config,target,selected.crop,keys,selected.manifest);}catch{if(referenceEditor===editor&&source===selectedSource)status.textContent=t('Kein freigegebener Bildausschnitt. Markierungen und Zuordnungen prüfen.','No approved image crop. Check markings and assignments.');}
+  try{const selected=await editor.selectedPackage();if(referenceEditor!==editor||source!==selectedSource||!referenceReady||!matches(target))return;void begin(config,target,selected.crop,keys,selected.manifest);}catch(error){if(referenceEditor===editor&&source===selectedSource){const detail=error instanceof Error?error.message:String(error);status.textContent=t(`Kein freigegebener Bildausschnitt: ${detail}. Markierungen und Zuordnungen prüfen.`,`No approved image crop: ${detail}. Check markings and assignments.`);}}
  };
  retry.onclick=()=>{if(pending||!retryRequest||!matches(retryRequest.target))return;const request=retryRequest;void begin(request.config,request.target,request.selected,request.keys,request.reference);};
  async function begin(config:ProviderConfig,target:ProjectRevision,selected:File,keys:Map<string,string>,reference:ImageReferenceGenerationManifest){
