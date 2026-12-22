@@ -6,10 +6,10 @@ async function confirmGenerationRegion(page:any){
  // Rectangle mode is selected by default; its toolbar button is disabled while active.
 
  const canvas=page.locator('.image-reference-editor canvas');await expect(canvas).toBeVisible();await canvas.scrollIntoViewIfNeeded();
- await page.getByLabel('Art der Region').selectOption({label:'Avatar'});
  const bounds=await canvas.boundingBox();if(!bounds)throw new Error('Image reference canvas has no bounds');
  await page.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.2);await page.mouse.down();
  await page.mouse.move(bounds.x+bounds.width*.8,bounds.y+bounds.height*.8);await page.mouse.up();
+ await page.getByLabel('Art der Region').selectOption({label:'Avatar'});
  const confirm=page.getByLabel(/Confirm reviewed region|Markierung geprüft und bestätigen/);await expect(confirm).toBeVisible();await confirm.check();
  await expect(confirm).toBeChecked();
 }
