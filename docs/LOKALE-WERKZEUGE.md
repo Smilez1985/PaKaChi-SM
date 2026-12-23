@@ -29,6 +29,8 @@ Blender/Python unter **Programme und GPU prüfen** mit ihren tatsächlichen Prog
 
 **Blender-/Python-Skripte und lokale ACP-Agenten ausführen** ist eine getrennte Freigabe. Skripte und Agenten laufen mit den Rechten deines Benutzerkontos, ohne Betriebssystem-Sandbox. Dieser Schalter sowie die MCP-Werkzeuge sind nach jedem Neustart wieder ausgeschaltet. Programmpfade und Verbindungsadressen bleiben erhalten; Runtime-Tunnelschlüssel und zusätzliche ACP-Umgebungsvariablen gelten nur für die laufende Sitzung.
 
+**Netzwerkgrenze des TripoSR-Workers:** Der persistente Bild-zu-3D-Worker erhält nur eine reduzierte Umgebungsvariablenmenge. Hugging-Face-/Transformers-Offline-Schalter, lokale Asset-Prüfungen und der Gateway-Downloadpfad verhindern die vorgesehenen Modell-Nachladepfade. Das ist derzeit jedoch nur eine Anwendungskontrolle, keine Betriebssystem-Sandbox: Der Worker und mögliche Kindprozesse können grundsätzlich eigene Netzwerkverbindungen versuchen. Der Gateway ist deshalb noch keine technisch erzwungene einzige Egress-Route. Die Bild-zu-3D-Funktion darf bis zur OS-seitigen Egress-Isolierung nicht als netzwerkisoliert oder sicher offline beworben werden. Betriebssystemseitige Isolation für den gesamten Prozessbaum unter Windows und Linux bleibt offen; einfache Firewall-Regeln pro Python-Programm sind wegen ihrer Wirkung auf andere Python-Prozesse kein akzeptierter Ersatz.
+
 `npm run dev` bleibt der Entwicklungs-Webserver ohne lokale Programme. Für diese Werkzeuge den lokalen Start verwenden. Port und Datenordner lassen sich direkt mit `node server/local.mjs --port 8787 --directory /absoluter/pfad --open` wählen, nachdem die Anwendung gebaut wurde.
 
 ## Vorhandenen Caddy mit DuckDNS verwenden
