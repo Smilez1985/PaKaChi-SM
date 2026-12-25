@@ -9,3 +9,20 @@ test('reserves the persistent worker while startup is pending',async()=>{
  await assert.rejects(first,/configuration is incomplete/);
  await worker.stop();
 });
+
+test('failed isolation configuration leaves the worker stopped and retryable',async()=>{
+ const previous=process.env.PAKACHI_TRIPOSR_NETWORK_MODE;
+ process.env.PAKACHI_TRIPOSR_NETWORK_MODE='invalid-mode';
+ const worker=createTripoSRWorker({python:process.execPath,repo:process.cwd(),assets:process.cwd(),workspace:process.cwd()});
+ try{
+  await assert.rejects(worker.start(),/Unknown TripoSR network mode/);
+  assert.equal(worker.state,'stopped');
+  assert.equal(worker.running,false);
+  await assert.rejects(worker.start(),/Unknown TripoSR network mode/);
+  assert.equal(worker.state,'stopped');
+ }finally{
+  if(previous===undefined)delete process.env.PAKACHI_TRIPOSR_NETWORK_MODE;
+  else process.env.PAKACHI_TRIPOSR_NETWORK_MODE=previous;
+  await worker.stop();
+ }
+});
