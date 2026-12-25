@@ -3,14 +3,13 @@ import {createInterface} from 'node:readline';
 import {randomUUID} from 'node:crypto';
 import {relative,isAbsolute,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-function isolationLaunch(python,args){
- const mode=process.env.PAKACHI_TRIPOSR_NETWORK_MODE||'legacy';
+export function isolationLaunch(python,args,{mode=process.env.PAKACHI_TRIPOSR_NETWORK_MODE||'legacy',platform=process.platform,probe=spawnSync}={}){
  if(mode==='legacy')return {command:python,args,mode:'application-only'};
  if(mode!=='isolated')throw Error('Unknown TripoSR network mode.');
- if(process.platform!=='linux')throw Error('TripoSR OS network isolation is unavailable on this platform; refusing worker start.');
+ if(platform!=='linux')throw Error('TripoSR OS network isolation is unavailable on this platform; refusing worker start.');
  // Probe the same namespace operation before launching the model. Never retry directly.
- const probe=spawnSync('unshare',['--net','--','true'],{stdio:'ignore',timeout:10000});
- if(probe.error||probe.status!==0)throw Error('TripoSR network namespace unavailable; refusing worker start.');
+ const result=probe('unshare',['--net','--','true'],{stdio:'ignore',timeout:10000});
+ if(result.error||result.status!==0)throw Error('TripoSR network namespace unavailable; refusing worker start.');
  return {command:'unshare',args:['--net','--',python,...args],mode:'linux-network-namespace'};
 }
 const workerScript=fileURLToPath(new URL('../../scripts/triposr-jsonl-worker.py',import.meta.url));
