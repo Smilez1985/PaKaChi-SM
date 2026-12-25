@@ -1,8 +1,18 @@
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {randomUUID} from 'node:crypto';
 import {relative,isAbsolute,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+function isolationLaunch(python,args){
+ const mode=process.env.PAKACHI_TRIPOSR_NETWORK_MODE||'legacy';
+ if(mode==='legacy')return {command:python,args,mode:'application-only'};
+ if(mode!=='isolated')throw Error('Unknown TripoSR network mode.');
+ if(process.platform!=='linux')throw Error('TripoSR OS network isolation is unavailable on this platform; refusing worker start.');
+ // Probe the same namespace operation before launching the model. Never retry directly.
+ const probe=spawnSync('unshare',['--net','--','true'],{stdio:'ignore',timeout:10000});
+ if(probe.error||probe.status!==0)throw Error('TripoSR network namespace unavailable; refusing worker start.');
+ return {command:'unshare',args:['--net','--',python,...args],mode:'linux-network-namespace'};
+}
 const workerScript=fileURLToPath(new URL('../../scripts/triposr-jsonl-worker.py',import.meta.url));
 function within(root,path){
  const target=resolve(path),part=relative(root,target);
@@ -21,7 +31,8 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
   const env={};
   for(const key of ['PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','HOME','USERPROFILE','LOCALAPPDATA','APPDATA','TEMP','TMP','VIRTUAL_ENV','CONDA_PREFIX','CUDA_PATH','CUDA_HOME','CUDA_VISIBLE_DEVICES','LD_LIBRARY_PATH','DYLD_LIBRARY_PATH'])if(process.env[key])env[key]=process.env[key];
   Object.assign(env,{HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',PYTHONNOUSERSITE:'1'});
-  child=spawn(python,[workerScript,'--repo',resolve(repo),'--assets',resolve(assets),'--workspace',root,'--device',device],{cwd:resolve(repo),env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
+  const launch=isolationLaunch(python,[workerScript,'--repo',resolve(repo),'--assets',resolve(assets),'--workspace',root,'--device',device]);
+  child=spawn(launch.command,launch.args,{cwd:resolve(repo),env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
   const current=child,lines=createInterface({input:current.stdout,crlfDelay:Infinity});
   lines.on('line',line=>{
    let message;try{message=JSON.parse(line);}catch{fail(Error('Invalid JSONL from TripoSR worker.'));stopProcess('SIGKILL');return;}
