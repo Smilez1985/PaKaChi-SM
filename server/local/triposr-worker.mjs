@@ -27,13 +27,14 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
   if(closed)throw Error('TripoSR worker is closed.');
   if(child&&ready)return ready;
   if(!python||!repo||!assets)throw Error('TripoSR worker configuration is incomplete.');
+  const launch=isolationLaunch(python,[workerScript,'--repo',resolve(repo),'--assets',resolve(assets),'--workspace',root,'--device',device]);
   ready=new Promise((accept,reject)=>{readyResolve=accept;readyReject=reject;});
   const env={};
   for(const key of ['PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','HOME','USERPROFILE','LOCALAPPDATA','APPDATA','TEMP','TMP','VIRTUAL_ENV','CONDA_PREFIX','CUDA_PATH','CUDA_HOME','CUDA_VISIBLE_DEVICES','LD_LIBRARY_PATH','DYLD_LIBRARY_PATH'])if(process.env[key])env[key]=process.env[key];
   Object.assign(env,{HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',PYTHONNOUSERSITE:'1'});
-  const launch=isolationLaunch(python,[workerScript,'--repo',resolve(repo),'--assets',resolve(assets),'--workspace',root,'--device',device]);
   child=spawn(launch.command,launch.args,{cwd:resolve(repo),env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
   const current=child,lines=createInterface({input:current.stdout,crlfDelay:Infinity});
+  const startup=ready;
   lines.on('line',line=>{
    let message;try{message=JSON.parse(line);}catch{fail(Error('Invalid JSONL from TripoSR worker.'));stopProcess('SIGKILL');return;}
    if(message.type==='ready'){readyResolve?.(message);readyResolve=null;readyReject=null;return;}
@@ -44,7 +45,7 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
   current.once('error',error=>{fail(error);if(child===current)child=null;});
   current.once('exit',(code,signal)=>{if(child===current)child=null;fail(Error('TripoSR worker exited ('+(code??signal)+'). '+stderr.slice(-1000)));ready=null;});
   const timer=setTimeout(()=>{if(child===current){fail(Error('TripoSR worker startup timed out.'));stopProcess('SIGKILL');}},startupTimeout);timer.unref?.();
-  try{return await ready;}finally{clearTimeout(timer);}
+  try{return await startup;}finally{clearTimeout(timer);}
  }
  async function run({image,outputDir,resolution=256,signal,timeout=1800000}={}){
   if(accepting||pending)throw Error('TripoSR worker is busy; jobs are serialized.');
