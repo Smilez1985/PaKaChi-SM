@@ -36,14 +36,15 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
   const startup=ready;
   isolation=launch.mode;
   lines.on('line',line=>{
+   if(child!==current)return;
    let message;try{message=JSON.parse(line);}catch{fail(Error('Invalid JSONL from TripoSR worker.'));stopProcess('SIGKILL');return;}
    if(message.type==='ready'){readyResolve?.(message);readyResolve=null;readyReject=null;return;}
    if(message.type==='completed'&&pending?.id===message.id){pending.resolve(message);pending=null;return;}
    if(message.type==='failed'&&pending?.id===message.id){pending.reject(Error(message.error||'TripoSR job failed.'));pending=null;return;}
   });
-  current.stderr.on('data',chunk=>{const value=chunk.toString();stderr=(stderr+value).slice(-200000);onData(value);});
-  current.once('error',error=>{fail(error);if(child===current){child=null;isolation=null;}});
-  current.once('exit',(code,signal)=>{if(child===current)child=null;fail(Error('TripoSR worker exited ('+(code??signal)+'). '+stderr.slice(-1000)));ready=null;});
+  current.stderr.on('data',chunk=>{if(child!==current)return;const value=chunk.toString();stderr=(stderr+value).slice(-200000);onData(value);});
+  current.once('error',error=>{if(child!==current)return;fail(error);child=null;isolation=null;ready=null;});
+  current.once('exit',(code,signal)=>{if(child!==current)return;child=null;isolation=null;fail(Error('TripoSR worker exited ('+(code??signal)+'). '+stderr.slice(-1000)));ready=null;});
   const timer=setTimeout(()=>{if(child===current){fail(Error('TripoSR worker startup timed out.'));stopProcess('SIGKILL');}},startupTimeout);timer.unref?.();
   try{return await startup;}finally{clearTimeout(timer);}
  }
@@ -64,7 +65,7 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
    });
   }finally{accepting=false;}
  }
- return {start,run,get running(){return Boolean(child);},get isolation(){return child?isolation:null;},get busy(){return Boolean(pending);},
+ return {start,run,get running(){return Boolean(child);},get isolation(){return child&&!readyResolve?isolation:null;},get busy(){return Boolean(pending);},
   get state(){if(!child)return 'stopped';if(readyResolve)return 'starting';return pending?'busy':'running';},
   async stop(){
    closed=true;
