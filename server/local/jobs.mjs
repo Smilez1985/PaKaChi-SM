@@ -76,7 +76,7 @@ export async function createJobs(settings,assets,{launch=launchProcess,generator
   state.done=new Promise(resolve=>setImmediate(()=>{void run().finally(resolve).catch(()=>{});}));return summary(record);
  }
  return {start(raw,options){const result=startQueue.then(()=>start(raw,options));startQueue=result.catch(()=>{});return result;},list:()=>[...records.values()].slice(-100).map(summary),get(id){const r=records.get(id);if(!r)throw Error('Unbekannter Auftrag.');return summary(r);},
-  workerStatus(){return {state:triposrWorker?.state??'stopped',running:Boolean(triposrWorker?.running),busy:Boolean(triposrWorker?.busy)};},
+  workerStatus(){return {state:triposrWorker?.state??'stopped',running:Boolean(triposrWorker?.running),busy:Boolean(triposrWorker?.busy),isolation:triposrWorker?.isolation??null};},
   async startWorker(){const prepared=await ensureWorker();await prepared.worker.start();return this.workerStatus();},
   async stopWorker(){if([...active.values()].some(a=>a.kind==='image-to-3d'))throw Error('TripoSR worker is busy with an active generation job.');if(triposrWorker?.busy)throw Error('TripoSR worker is busy.');const worker=triposrWorker;if(worker){await worker.stop();if(triposrWorker===worker)triposrWorker=null;}return this.workerStatus();},
   async cancel(id){const a=active.get(id);if(!a)throw Error('Auftrag läuft nicht.');for(const child of active.values())if(child.parent===id){child.controller.abort();child.process?.stop();}a.controller.abort();a.process?.stop();return this.get(id);},
