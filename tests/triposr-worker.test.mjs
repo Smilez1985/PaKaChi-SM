@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {createTripoSRWorker,isolationLaunch} from '../server/local/triposr-worker.mjs';
 
 test('reserves the persistent worker while startup is pending',async()=>{
@@ -75,4 +78,26 @@ test('Linux namespace blocks external TCP, UDP and DNS socket attempts',{skip:pr
  const result=spawnSync('unshare',['--net','--',process.execPath,'-e',script],{encoding:'utf8',timeout:15000});
  assert.ifError(result.error);
  assert.equal(result.status,0,result.stderr||'external socket attempt unexpectedly succeeded');
+});
+
+test('stop escalates to SIGKILL when a real worker ignores SIGTERM',{skip:process.platform==='win32'?'requires POSIX executable and signals':false,timeout:15000},async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'pakachi-worker-stop-'));
+ const executable=join(dir,'worker');
+ let worker,pid;
+ try{
+  await writeFile(executable,'#!'+process.execPath+'\nprocess.on("SIGTERM",()=>{});process.stdin.resume();console.log(JSON.stringify({type:"ready",pid:process.pid}));\n');
+  await chmod(executable,0o700);
+  worker=createTripoSRWorker({python:executable,repo:dir,assets:dir,workspace:dir,startupTimeout:3000});
+  const ready=await worker.start();
+  pid=ready.pid;
+  assert.ok(Number.isInteger(pid)&&pid>0);
+  assert.equal(worker.running,true);
+  await worker.stop();
+  assert.equal(worker.running,false);
+  assert.equal(worker.isolation,null);
+  assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
+ }finally{
+  if(pid){try{process.kill(pid,'SIGKILL');}catch{}}
+  await rm(dir,{recursive:true,force:true});
+ }
 });
