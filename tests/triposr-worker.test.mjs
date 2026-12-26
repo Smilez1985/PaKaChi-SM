@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {createTripoSRWorker,isolationLaunch} from '../server/local/triposr-worker.mjs';
 
 test('reserves the persistent worker while startup is pending',async()=>{
@@ -44,4 +45,19 @@ test('legacy launcher is explicit and does not probe',()=>{
  const launch=isolationLaunch('python',args,{mode:'legacy',platform:'linux',probe:()=>{throw Error('must not run');}});
  assert.deepEqual(launch,{command:'python',args,mode:'application-only'});
  assert.throws(()=>isolationLaunch('python',args,{mode:'invalid'}),/Unknown TripoSR network mode/);
+});
+
+test('Linux network namespace is inherited by a spawned child', {skip:process.env.PAKACHI_TEST_TRIPOSR_NAMESPACE!=='1'?'requires explicit Linux namespace integration environment':false},()=>{
+ assert.equal(process.platform,'linux','namespace integration requires Linux');
+ const childScript=[
+  "const fs=require('node:fs');",
+  "const interfaces=fs.readdirSync('/sys/class/net');",
+  "const ipv4=fs.readFileSync('/proc/net/route','utf8').trim().split('\\n').slice(1);",
+  "const ipv6=fs.readFileSync('/proc/net/ipv6_route','utf8').trim().split('\\n').filter(Boolean);",
+  "if(interfaces.some(x=>x!=='lo')||ipv4.length||ipv6.some(x=>!x.includes('00000000000000000000000000000000 00')))process.exit(2);"
+ ].join('');
+ const parentScript="const {spawnSync}=require('node:child_process');const r=spawnSync(process.execPath,['-e',"+JSON.stringify(childScript)+"],{stdio:'inherit'});process.exit(r.status===0?0:1);";
+ const result=spawnSync('unshare',['--net','--',process.execPath,'-e',parentScript],{encoding:'utf8',timeout:15000});
+ assert.ifError(result.error);
+ assert.equal(result.status,0,result.stderr||'namespace child retained unexpected network interfaces or routes');
 });
