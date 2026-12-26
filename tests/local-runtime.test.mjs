@@ -148,16 +148,16 @@ test('persistent TripoSR worker has an explicit start-stop lifecycle and refuses
  const factory=()=>{creations++;let state='stopped';return {
   async start(){state='starting';await startGate;state='running';},
   async stop(){state='stopped';},
-  get state(){return state;},get running(){return state!=='stopped';},get busy(){return workerBusy;}
+  get state(){return state;},get running(){return state!=='stopped';},get busy(){return workerBusy;},get isolation(){return state==='running'?'application-only':null;}
  };};
  let prepared=0;const jobs=await createJobs(f.app.settings,f.app.assets,{gateway:{async ensureTripoSRAssets(){prepared++;return {revision:'test-revision'};}},workerFactory:factory});t.after(()=>jobs.close());
- assert.deepEqual(jobs.workerStatus(),{state:'stopped',running:false,busy:false});
- const starting=jobs.startWorker();await until(async()=>jobs.workerStatus(),s=>s.state==='starting');releaseStart();assert.deepEqual(await starting,{state:'running',running:true,busy:false});
+ assert.deepEqual(jobs.workerStatus(),{state:'stopped',running:false,busy:false,isolation:null});
+ const starting=jobs.startWorker();await until(async()=>jobs.workerStatus(),s=>s.state==='starting');assert.equal(jobs.workerStatus().isolation,null);releaseStart();assert.deepEqual(await starting,{state:'running',running:true,busy:false,isolation:'application-only'});
  assert.equal(creations,1);assert.equal(prepared,1);
  workerBusy=true;await assert.rejects(jobs.stopWorker(),/busy/);workerBusy=false;
  const internal=jobs.workerStatus();assert.equal(internal.state,'running');
  // A second start reuses the already loaded process and does not prepare assets again.
  await jobs.startWorker();assert.equal(creations,1);assert.equal(prepared,1);
- await jobs.stopWorker();assert.deepEqual(jobs.workerStatus(),{state:'stopped',running:false,busy:false});
- await jobs.startWorker();assert.equal(creations,2);await jobs.stopWorker();assert.deepEqual(jobs.workerStatus(),{state:'stopped',running:false,busy:false});
+ await jobs.stopWorker();assert.deepEqual(jobs.workerStatus(),{state:'stopped',running:false,busy:false,isolation:null});
+ await jobs.startWorker();assert.equal(creations,2);await jobs.stopWorker();assert.deepEqual(jobs.workerStatus(),{state:'stopped',running:false,busy:false,isolation:null});
 });
