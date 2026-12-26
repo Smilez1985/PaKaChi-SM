@@ -61,3 +61,17 @@ test('Linux network namespace is inherited by a spawned child', {skip:process.en
  assert.ifError(result.error);
  assert.equal(result.status,0,result.stderr||'namespace child retained unexpected network interfaces or routes');
 });
+
+test('Linux namespace blocks external TCP, UDP and DNS socket attempts',{skip:process.env.PAKACHI_TEST_TRIPOSR_NAMESPACE!=='1'?'requires explicit Linux namespace integration environment':false},()=>{
+ assert.equal(process.platform,'linux');
+ const script=String.raw`
+ const net=require('node:net'),dgram=require('node:dgram'),dns=require('node:dns').promises;
+ const targets=[['1.1.1.1',443],['2606:4700:4700::1111',443]];
+ const tcp=(host,port)=>new Promise(resolve=>{const s=net.connect({host,port});s.setTimeout(1500);s.on('connect',()=>{s.destroy();resolve(false);});s.on('error',()=>resolve(true));s.on('timeout',()=>{s.destroy();resolve(true);});});
+ const udp=()=>new Promise(resolve=>{const s=dgram.createSocket('udp4');s.on('error',()=>{s.close();resolve(true);});s.send(Buffer.from([0]),53,'1.1.1.1',e=>{s.close();resolve(Boolean(e));});});
+ Promise.all([...targets.map(x=>tcp(...x)),udp(),dns.lookup('example.com',{all:true}).then(()=>false,()=>true)]).then(results=>{if(results.some(x=>!x))process.exitCode=2;});
+ `;
+ const result=spawnSync('unshare',['--net','--',process.execPath,'-e',script],{encoding:'utf8',timeout:15000});
+ assert.ifError(result.error);
+ assert.equal(result.status,0,result.stderr||'external socket attempt unexpectedly succeeded');
+});
