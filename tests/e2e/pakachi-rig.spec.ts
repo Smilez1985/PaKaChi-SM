@@ -8,7 +8,15 @@ for(const [id,label] of [['pakachi-work','PaKaChi · Arbeitsform · Rig'],['paka
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');await page.locator('#avatar-select').selectOption(id);await expect(page.locator('#message')).toContainText(`${label} bereit`,{timeout:15_000});
   const canvas=page.locator('#viewport canvas');await expect(canvas).toBeVisible();
   await canvas.screenshot({path:`test-results/${id}-character.png`});
-  await page.locator('#studio-tab').click();await page.locator('#skeleton').check();
+  await page.locator('#studio-tab').click();
+  // Capture an explicit product view with rig helpers disabled before testing the skeleton overlay.
+  await page.locator('#skeleton').uncheck();
+  // Studio selection handles and transform controls are a separate overlay from the skeleton.
+  // Leave Studio mode so the product screenshot contains neither overlay.
+  await page.locator('#player-tab').click();
+  await canvas.screenshot({path:`test-results/${id}-clean.png`});
+  await page.locator('#studio-tab').click();
+  await page.locator('#skeleton').check();
   const points=()=>page.evaluate(()=>window.PaKaChiSM.call('get_studio',{section:'points'}) as any);
   const initial=await points();expect(initial.counts.points).toBe(59);expect(initial.counts.moves).toBe(0);
   const wrist=initial.items.find((p:any)=>p.name==='LeftWrist'),elbow=initial.items.find((p:any)=>p.name==='LeftElbow'),shoulder=initial.items.find((p:any)=>p.name==='LeftShoulder');
@@ -29,7 +37,9 @@ for(const [id,label] of [['pakachi-work','PaKaChi · Arbeitsform · Rig'],['paka
   await page.locator('#studio-tab').click();const reloaded=(await points()).items.find((p:any)=>p.name==='LeftWrist');reloaded.position.forEach((n:number,i:number)=>expect(n).toBeCloseTo(moved.position[i],6));
   const loadedFinger=(await points()).items.find((p:any)=>p.name==='LeftIndex2');loadedFinger.rotation.forEach((n:number,i:number)=>expect(n).toBeCloseTo(finger.rotation[i],6));
   await page.locator('#skeleton').uncheck();
-  for(const side of ['front','back','left']){await page.locator('#view-side').selectOption(side);await canvas.screenshot({path:`test-results/${id}-${side}.png`});}
+  // Product angles must also be captured outside Studio: disabling the skeleton alone leaves editor handles visible.
+  await page.locator('#player-tab').click();
+  for(const side of ['front','back','left']){await page.locator('#reset-camera').click();await page.locator('#view-side').selectOption(side);await canvas.screenshot({path:`test-results/${id}-${side}.png`});}
   expect(errors).toEqual([]);
  });
 }

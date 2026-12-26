@@ -15,6 +15,8 @@ const errors:Record<DiscoveryErrorCode,[string,string]>={
  'network':['Verbindung fehlgeschlagen. Server, Adresse und Browserfreigabe (CORS/HTTPS) prüfen.','Connection failed. Check the server, URL and browser access (CORS/HTTPS).'],
  'timeout':['Zeitlimit nach 10 Sekunden.','Request timed out after 10 seconds.'],
  'cancelled':['Abgebrochen.','Cancelled.'],
+ 'gateway-unavailable':['Der lokale PaKaChi-Gateway ist nicht verfügbar. Direkte Provider-Verbindungen bleiben gesperrt.','The local PaKaChi Gateway is unavailable. Direct provider connections remain blocked.'],
+ 'gateway-blocked':['Das Gateway hat das Ziel aus Sicherheitsgründen blockiert.','The Gateway blocked this destination for security reasons.'],
 };
 export function mountDiscoveryPanel(host:HTMLElement,connection:()=>ProviderConnection,language:()=> 'de'|'en',choose:(id:string)=>void,discover:typeof discoverModels=discoverModels){
  const t=(de:string,en:string)=>language()==='de'?de:en;
@@ -25,7 +27,7 @@ export function mountDiscoveryPanel(host:HTMLElement,connection:()=>ProviderConn
  let controller:AbortController|undefined,sequence=0,models:string[]|null=null,error:DiscoveryErrorCode|undefined;
  function render(){
   tokenCaption.textContent=t('API-Schlüssel / Token (optional, für dieses Profil in der Sitzung)','API key / token (optional, for this profile in this session)');
-  note.textContent=t('Nur Modellliste abrufen; keine Prompts oder Bilder senden. Der Schlüssel geht ausschließlich an die angezeigte Adresse.','Fetch the model list only; no prompts or images are sent. The key is sent only to the displayed URL.');
+  note.textContent=t('Nur Modellliste abrufen; keine Prompts oder Bilder senden. Der Schlüssel wird über den lokalen Gateway an die angezeigte Adresse übermittelt.','Fetch the model list only; no prompts or images are sent. The key is sent through the local Gateway to the displayed URL.');
   try{target.textContent=`${t('Empfänger','Recipient')}: ${modelListURL(connection())}`;check.disabled=!!controller;}catch(e){target.textContent=e instanceof DiscoveryError&&e.code==='unsupported-adapter'?t(...errors['unsupported-adapter']):t('Zuerst Schnittstelle und gültige Basisadresse wählen.','Choose an interface and valid base URL first.');check.disabled=true;}
   check.textContent=t('Verbindung prüfen & Modelle laden','Check connection & load models');cancel.textContent=t('Abfrage abbrechen','Cancel request');clear.textContent=t('Schlüssel vergessen','Forget key');cancel.disabled=!controller;
   selectCaption.textContent=t('Verfügbare Modelle','Available models');const selected=select.value;select.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=t('Modell wählen …','Choose a model …');select.append(placeholder);

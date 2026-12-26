@@ -12,6 +12,7 @@ import {createSettings,connectionDetails,caddySnippet} from './settings.mjs';
 import {createAssets} from './assets.mjs';
 import {createJobs} from './jobs.mjs';
 import {createTunnel} from './tunnel.mjs';
+import {createProviderGateway} from './gateway.mjs';
 import {createLocalOAuth,equal} from './oauth.mjs';
 import {createAcpHost} from './acp.mjs';
 import {launchProcess} from './process.mjs';
@@ -25,16 +26,16 @@ async function jsonBody(req,limit=1024*1024){
  let size=0;const chunks=[];for await(const b of req){size+=b.length;if(size>limit)throw Error('Anfrage zu groß.');chunks.push(b);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 export async function createLocalApplication({directory=join(root,'.pakachi-local'),dist=join(root,'dist'),seed=true,...dependencies}={}){
- const settings=await createSettings(directory),assets=await createAssets(settings.root),tunnel=createTunnel(settings,dependencies.tunnel),acp=createAcpHost(dependencies.acp);
+ const settings=await createSettings(directory),assets=await createAssets(settings.root),providerGateway=createProviderGateway(dependencies.gateway),tunnel=createTunnel(settings,{...dependencies.tunnel,gateway:providerGateway}),acp=createAcpHost(dependencies.acp);
  if(seed){for(const [name,file] of [['PaKaChi-Normalform-Quelle.glb','pakachi-drafts/animal.glb'],['PaKaChi-Arbeitsform-Quelle.glb','pakachi-drafts/humanoid.glb'],['PaKaChi-Normalform-Rig.glb','pakachi-rigged/animal.glb'],['PaKaChi-Arbeitsform-Rig.glb','pakachi-rigged/humanoid.glb']]){try{const bytes=await readFile(join(root,'public/model-zoo',file));const hash=(await import('node:crypto')).createHash('sha256').update(bytes).digest('hex');if(!assets.list().some(a=>a.sha256===hash))await assets.add(name,bytes);}catch(error){if(error.code!=='ENOENT')throw error;}}}
  const bridge=createBridge({token:settings.token,port:0});await once(bridge.server,'listening');
  let origin='',acpEnv={},probe=null,closing=false,boundHost=settings.value.listenHost;const csrf=randomBytes(32).toString('hex'),sessions=new Set(),mcpConnections=new Set();
  const oauth=createLocalOAuth(settings,()=>origin);
- const jobs=await createJobs(settings,assets,{...dependencies.jobs,acp,acpConfig:id=>{
+ const jobs=await createJobs(settings,assets,{...dependencies.jobs,gateway:providerGateway,acp,acpConfig:id=>{
   const token=oauth.localToken('acp:'+id,settings.value.jobTimeout+60);
   return {env:acpEnv,secrets:[token,...Object.values(acpEnv)],mcp:{name:'pakachi-local',command:process.execPath,args:[join(root,'server/runtime-stdio.mjs'),'--url',origin+'/mcp'],env:[{name:'PAKACHI_MCP_TOKEN',value:token}]}};
  }});
- const status=()=>({version,enabled:settings.value.enabled,allowScripts:settings.value.allowScripts,playerConnected:bridge.connected,hardware:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model??'unknown',cpuThreads:cpus().length,ramBytes:totalmem()},probe,tools:['blender','python','image-to-3d','inspect-model',...(settings.value.acpCommand?['acp']:[])],activeJobs:jobs.list().filter(j=>['queued','running'].includes(j.status)).map(j=>({id:j.id,kind:j.kind,status:j.status}))});
+ const status=()=>({version,enabled:settings.value.enabled,allowScripts:settings.value.allowScripts,playerConnected:bridge.connected,hardware:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model??'unknown',cpuThreads:cpus().length,ramBytes:totalmem()},probe,tools:['blender','python','image-to-3d','inspect-model',...(settings.value.acpCommand?['acp']:[])],worker:jobs.workerStatus(),activeJobs:jobs.list().filter(j=>['queued','running'].includes(j.status)).map(j=>({id:j.id,kind:j.kind,status:j.status}))});
  const reply=(res,statusCode,value)=>{if(res.headersSent)return;res.writeHead(statusCode,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
  const isAdmin=req=>localAddress(req.socket.remoteAddress)&&!req.headers.forwarded&&!req.headers['x-forwarded-for']&&!req.headers['x-forwarded-host']&&[`127.0.0.1:${server.address()?.port}`,`localhost:${server.address()?.port}`].includes(req.headers.host);
  const sessionValid=req=>{const value=String(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith('pakachi_local='))?.slice(14);return sessions.has(value);};
@@ -75,6 +76,19 @@ export async function createLocalApplication({directory=join(root,'.pakachi-loca
     if(req.method==='GET'&&route.startsWith('asset/')){const id=route.slice(6),path=await assets.file(id),info=assets.list().find(a=>a.id===id),bytes=await readFile(path);res.writeHead(200,{'Content-Type':media[extname(info.name)]??'application/octet-stream','Cache-Control':'no-store','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(info.name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16))}`});res.end(bytes);return;}
     if(req.method!=='POST')return reply(res,404,{error:'Unbekannte Verwaltungsfunktion.'});
     const body=await jsonBody(req);
+    if(route==='triposr-worker-start')return reply(res,202,await jobs.startWorker());
+    if(route==='triposr-worker-stop')return reply(res,200,await jobs.stopWorker());
+    if(route==='triposr-assets'){
+     const controller=new AbortController();req.once('aborted',()=>controller.abort());
+     const directory=join(settings.root,'models','triposr');
+     const result=await providerGateway.ensureTripoSRAssets(directory,{signal:controller.signal});
+     return reply(res,200,{...result,directory:'models/triposr'});
+    }
+    if(route==='provider-discovery'){
+     const input=z.object({adapter:z.enum(['openai-compatible','ollama','lmstudio','anthropic']),endpoint:z.string().trim().min(1).max(2048),token:z.string().max(8192).optional()}).strict().parse(body);
+     const controller=new AbortController();req.once('aborted',()=>controller.abort());
+     const models=await providerGateway.discover(input,{signal:controller.signal});return reply(res,200,{models});
+    }
     if(route==='settings'){
      const old=settings.value,next=await settings.update(body);
      if(old.enabled&&!next.enabled||old.allowScripts&&!next.allowScripts)await jobs.close();if(!next.enabled)await tunnel.stop();if(old.publicUrl!==next.publicUrl||!next.enabled)oauth.clear();

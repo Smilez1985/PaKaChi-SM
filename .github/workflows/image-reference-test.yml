@@ -8,7 +8,10 @@ on:
       - 'src/image-reference.ts'
       - 'src/image-reference-detection.ts'
       - 'src/main.ts'
+      - 'src/viewer.ts'
+      - 'tests/viewer-validation.test.ts'
       - 'src/studio-data.ts'
+      - 'src/studio-form-model-pair.ts'
       - 'src/studio-editor.ts'
       - 'src/image-reference-crop.ts'
       - 'src/image-reference-editor.ts'
@@ -17,16 +20,55 @@ on:
       - 'src/ai-job-types.ts'
       - 'src/generation-adapter.ts'
       - 'server/generation.mjs'
+      - 'server/local/gateway.mjs'
+      - 'server/local/model-assets.mjs'
+      - 'server/local/tunnel.mjs'
+      - 'server/local/app.mjs'
+      - 'server/local/jobs.mjs'
+      - 'scripts/triposr-offline-runner.py'
+      - 'scripts/triposr-jsonl-worker.py'
+      - 'server/local/triposr-worker.mjs'
+      - 'tests/triposr-worker.test.mjs'
+      - 'src/local-gateway-client.ts'
+      - 'src/options.ts'
+      - 'src/provider-panel.ts'
+      - 'src/provider-discovery.ts'
+      - 'src/provider-discovery-panel.ts'
+      - 'tests/local-gateway-client.test.ts'
+      - 'tests/local-gateway.test.mjs'
+      - 'tests/local-tunnel.test.mjs'
+      - 'tests/provider-gateway.test.mjs'
+      - 'tests/local-model-assets.test.mjs'
+      - 'scripts/generate-model.mjs'
+      - 'scripts/hardware-probe-adapter.mjs'
+      - 'scripts/installer-state.mjs'
+      - 'scripts/installer-node-dependencies.mjs'
+      - 'tests/hardware-probe-adapter.test.mjs'
+      - 'tests/installer-state.test.mjs'
+      - 'tests/installer-node-dependencies.test.mjs'
+      - 'tests/installer-scripts.test.mjs'
+      - 'tests/local-triposr-discovery.test.mjs'
+      - 'install.ps1'
+      - 'install.sh'
+      - 'docs/INSTALLATION.md'
       - 'tests/generation-service.test.mjs'
+      - 'tests/generation.test.mjs'
       - 'src/style.css'
       - 'tests/image-reference.test.ts'
+      - 'tests/studio-form-model-pair.test.ts'
       - 'src/studio-landmark-projection.ts'
-      - 'src/image-reference-cluster-pipeline.ts'
       - 'tests/studio-landmark-projection.test.ts'
+      - 'src/image-reference-cluster-pipeline.ts'
       - 'tests/image-reference-cluster-pipeline.test.ts'
       - 'tests/image-reference-crop.test.ts'
       - 'tests/generation-panel.test.ts'
       - 'tests/e2e/image-reference-crop.spec.ts'
+      - 'src/cluster-form-silhouette.ts'
+      - 'src/cluster-form-silhouette-session.ts'
+      - 'src/cluster-form-silhouette-panel.ts'
+      - 'tests/cluster-form-silhouette.test.ts'
+      - 'tests/cluster-form-silhouette-session.test.ts'
+      - 'tests/e2e/cluster-form-silhouette-panel.spec.ts'
       - 'playwright.config.ts'
       - 'tsconfig.json'
       - 'package.json'
@@ -36,7 +78,7 @@ permissions:
   contents: read
 concurrency:
   group: image-reference-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   image-reference:
     runs-on: ubuntu-24.04
@@ -52,18 +94,42 @@ jobs:
       - run: npm ci
       - name: Audit dependencies (including documented upstream exception)
         run: npm run audit:dependencies
+      - name: Test imported GLB geometry validation
+        run: node --test tests/viewer-validation.test.ts
       - name: Test image reference hierarchy and generation gate
         run: node --test tests/image-reference.test.ts tests/image-reference-detection.test.ts
       - name: Test calibrated landmark projection and image-to-cluster bridge
         run: node --test tests/studio-landmark-projection.test.ts tests/image-reference-cluster-pipeline.test.ts
       - name: Test source-region crop planning
         run: node --test tests/image-reference-crop.test.ts
+      - name: Test calibrated 2D-to-3D silhouette comparison
+        run: node --test tests/cluster-form-silhouette.test.ts tests/cluster-form-silhouette-session.test.ts
       - name: Test generation panel gating
         run: node --test tests/generation-panel.test.ts
+      - name: Test persistent installer backend state
+        run: node --test tests/installer-state.test.mjs
+      - name: Test idempotent Node dependency installation
+        run: node --test tests/installer-node-dependencies.test.mjs
+      - name: Test Windows/Linux installer scripts
+        run: node --test tests/installer-scripts.test.mjs
+      - name: Test local TripoSR discovery and backend selection
+        run: node --test tests/local-triposr-discovery.test.mjs
+      - name: Test shared cross-compiler hardware probe adapter
+        run: node --test tests/hardware-probe-adapter.test.mjs
+      - name: Test centralized provider gateway and SSRF boundary
+        run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts tests/local-tunnel.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
-        run: node --test tests/generation-service.test.mjs
-      - name: Test persisted image-reference project metadata
-        run: node --test tests/image-reference-project.test.ts
+        run: node --test tests/generation-service.test.mjs tests/generation.test.mjs
+      - name: Test persistent worker startup serialization
+        run: node --test tests/triposr-worker.test.mjs
+      - name: Check persistent worker source syntax
+        run: |
+          node --check server/local/triposr-worker.mjs
+          python3 -m py_compile scripts/triposr-jsonl-worker.py
+      - name: Test pinned streaming TripoSR asset downloads
+        run: node --test tests/local-model-assets.test.mjs
+      - name: Test persisted image-reference and paired form-model metadata
+        run: node --test tests/image-reference-project.test.ts tests/studio-form-model-pair.test.ts
       - name: Browser test for transparent image-reference masks
         run: |
           npx playwright install --with-deps chromium

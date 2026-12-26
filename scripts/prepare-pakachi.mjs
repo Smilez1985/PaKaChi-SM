@@ -19,6 +19,26 @@ function neighbors(geometry){
  for(let i=0;i<index.count;i+=3){const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);out[a].add(b).add(c);out[b].add(a).add(c);out[c].add(a).add(b);}
  return out.map(s=>[...s]);
 }
+/**
+ * Remove isolated vertex-colour spikes without blurring coherent material borders.
+ * Only vertices whose neighbours form one tight colour cluster are corrected.
+ * Inputs and output use the source's encoded [0,1] colour values.
+ */
+export function correctIsolatedColorOutliers(attribute,adjacent,{distanceThreshold=.12,coherenceThreshold=.045,correction=.8}={}){
+ if(!attribute||attribute.itemSize<3||attribute.count!==adjacent.length)throw Error('Vertex colour topology mismatch');
+ const source=Float32Array.from(attribute.array),result=Float32Array.from(source);
+ const median=values=>{values.sort((a,b)=>a-b);const middle=values.length>>1;return values.length%2?values[middle]:(values[middle-1]+values[middle])*.5;};
+ for(let i=0;i<attribute.count;i++){
+  const ns=adjacent[i];if(ns.length<4)continue;
+  const channels=[0,1,2].map(axis=>median(ns.map(n=>source[n*attribute.itemSize+axis])));
+  const spread=median(ns.map(n=>Math.hypot(...[0,1,2].map(axis=>source[n*attribute.itemSize+axis]-channels[axis]))));
+  const offset=Math.hypot(...channels.map((value,axis)=>source[i*attribute.itemSize+axis]-value));
+  if(spread>coherenceThreshold||offset<distanceThreshold)continue;
+  for(let axis=0;axis<3;axis++){const k=i*attribute.itemSize+axis;result[k]=source[k]+(channels[axis]-source[k])*correction;}
+ }
+ return result;
+}
+
 function refineGeometry(source){
  const g=source.clone(),p=g.attributes.position,index=g.index,valid=[];let removedDegenerate=0;
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
@@ -34,8 +54,9 @@ function refineGeometry(source){
  let maxDisplacement=0;for(let i=0;i<p.count;i++)maxDisplacement=Math.max(maxDisplacement,Math.hypot(...[0,1,2].map(k=>p.array[i*3+k]-initial[i*3+k])));
  g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
  const raw=g.attributes.color,colors=new Float32Array(p.count*3),color=new T.Color();
+ const corrected=correctIsolatedColorOutliers(raw,adjacent);
  for(let i=0;i<p.count;i++){
-  let r=raw.getX(i),green=raw.getY(i),b=raw.getZ(i);
+  let r=corrected[i*raw.itemSize],green=corrected[i*raw.itemSize+1],b=corrected[i*raw.itemSize+2];
   // The backend writes sRGB bytes. glTF vertex colors are linear; retain the green/cream markings.
   if(r>green&&r>b*1.04&&Math.max(r,green,b)<.58){const l=.2126*r+.7152*green+.0722*b;r=l*.72;green=l*.77;b=l*.74;}
   color.setRGB(r,green,b,T.SRGBColorSpace);color.toArray(colors,i*3);

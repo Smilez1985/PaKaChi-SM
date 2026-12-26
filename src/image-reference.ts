@@ -67,6 +67,40 @@ export interface ImageReferenceRelation {
  targetRegionId:string;
 }
 
+export interface ImageReferencePixelIntrinsics {
+  fxPx: number;
+  fyPx: number;
+  cxPx: number;
+  cyPx: number;
+  imageWidth: number;
+  imageHeight: number;
+}
+
+export interface NormalizedImageReferenceIntrinsics {
+  fx: number;
+  fy: number;
+  cx: number;
+  cy: number;
+}
+
+/** Convert measured source-image pixel intrinsics to the normalized image convention. */
+export function normalizeImageReferencePixelIntrinsics(
+  input: ImageReferencePixelIntrinsics,
+): NormalizedImageReferenceIntrinsics {
+  const { fxPx, fyPx, cxPx, cyPx, imageWidth, imageHeight } = input;
+  if (![fxPx, fyPx, cxPx, cyPx, imageWidth, imageHeight].every(Number.isFinite) ||
+      imageWidth <= 0 || imageHeight <= 0 || fxPx <= 0 || fyPx <= 0 ||
+      cxPx < 0 || cxPx > imageWidth || cyPx < 0 || cyPx > imageHeight) {
+    throw new Error('invalid-image-reference-pixel-intrinsics');
+  }
+  return {
+    fx: fxPx / imageWidth,
+    fy: fyPx / imageHeight,
+    cx: cxPx / imageWidth,
+    cy: cyPx / imageHeight,
+  };
+}
+
 export interface ImageReferenceCameraCalibration {
   id: string;
   sourceImageSha256: string;
@@ -74,6 +108,8 @@ export interface ImageReferenceCameraCalibration {
   formId: string;
   poseId: string;
   viewId: string;
+  /** Explicit shared world frame used by every camera and the target model. */
+  coordinateFrameId?: string;
   fx: number;
   fy: number;
   cx: number;
@@ -369,9 +405,10 @@ export function validateImageReferenceDocument(value:ImageReferenceDocument):Ima
     for(const [i,calibration] of calibrations.entries()){
       const p=`cameraCalibrations[${i}]`;
       addId(calibration.id,p+'.id');
-      const semanticId=/^[a-z0-9][a-z0-9_-]{0,127}$/;
+      const semanticId=idPattern;
       if(!hashPattern.test(calibration.sourceImageSha256)||calibration.sourceImageSha256!==source.sha256)issues.push({path:p+'.sourceImageSha256',message:'Kamerakalibrierung muss an den unveränderten Hash des aktuellen Quellbildes gebunden sein.'});
       for(const [field,id] of [['avatarId',calibration.avatarId],['formId',calibration.formId],['poseId',calibration.poseId],['viewId',calibration.viewId]] as const)if(typeof id!=='string'||!semanticId.test(id))issues.push({path:p+'.'+field,message:'Kamerakalibrierung benötigt gültige Avatar-, Form-, Pose- und Ansichts-IDs.'});
+      if(calibration.coordinateFrameId!==undefined&&(typeof calibration.coordinateFrameId!=='string'||!semanticId.test(calibration.coordinateFrameId)))issues.push({path:p+'.coordinateFrameId',message:'Koordinatenrahmen-ID muss eine explizite gültige ID sein.'});
       const avatar=value.avatars.find(item=>item.id===calibration.avatarId);
       const form=value.forms.find(item=>item.id===calibration.formId);
       const view=value.views.find(item=>item.id===calibration.viewId);
@@ -389,13 +426,32 @@ export function validateImageReferenceDocument(value:ImageReferenceDocument):Ima
     const p=`landmarks[${i}]`;
     addId(landmark.id,p+'.id');
     if(!regions.has(landmark.regionId))issues.push({path:p+'.regionId',message:'Landmarke verweist auf eine unbekannte Bildregion.'});
-    const semanticId=/^[a-z0-9][a-z0-9_-]{0,127}$/;
+    const semanticId=idPattern;
     if(landmark.correspondenceId!==undefined&&(typeof landmark.correspondenceId!=='string'||!semanticId.test(landmark.correspondenceId)))issues.push({path:p+'.correspondenceId',message:'Ansichtsübergreifende Landmarken-ID ist ungültig.'});
     if(typeof landmark.partId!=='string'||!semanticId.test(landmark.partId))issues.push({path:p+'.partId',message:'Anatomische Part-ID ist ungültig.'});
     if(landmark.surfaceLayerId!=null&&(typeof landmark.surfaceLayerId!=='string'||!semanticId.test(landmark.surfaceLayerId)))issues.push({path:p+'.surfaceLayerId',message:'Oberflächen-Layer-ID ist ungültig.'});
     if(typeof landmark.poseId!=='string'||!semanticId.test(landmark.poseId))issues.push({path:p+'.poseId',message:'Pose-ID ist ungültig.'});
     if(!finite(landmark.x)||!finite(landmark.y)||landmark.x<0||landmark.y<0||landmark.x>source.width||landmark.y>source.height)issues.push({path:p+'.position',message:'Landmarke liegt außerhalb des Quellbildes.'});
     if(!finite(landmark.radiusPx)||landmark.radiusPx<=0||landmark.radiusPx>Math.max(source.width,source.height)*2)issues.push({path:p+'.radiusPx',message:'Landmarkenradius muss positiv und begrenzt sein.'});
+  }
+  // A correspondence is one semantic landmark per pose and view. Multiple
+  // crops may belong to a view, but must not emit duplicate rays for that same
+  // correspondence: the triangulator deliberately rejects repeated view IDs.
+  const correspondenceViews=new Set<string>();
+  const correspondenceParts=new Map<string,string>();
+  for(const [i,landmark] of (Array.isArray(landmarks)?landmarks:[]).entries()){
+    const viewId=regionParents.get(landmark.regionId);
+    if(!viewId)continue;
+    const formId=viewParents.get(viewId);
+    if(!formId)continue;
+    const correspondenceId=landmark.correspondenceId??landmark.id;
+    const correspondenceKey=JSON.stringify([formId,landmark.poseId,correspondenceId]);
+    const previousPart=correspondenceParts.get(correspondenceKey);
+    if(previousPart!==undefined&&previousPart!==landmark.partId)issues.push({path:`landmarks[${i}].partId`,message:'Dieselbe Landmarken-Korrespondenz darf innerhalb einer Form und Pose nicht mehreren anatomischen Parts zugeordnet sein.'});
+    else correspondenceParts.set(correspondenceKey,landmark.partId);
+    const viewKey=JSON.stringify([correspondenceKey,viewId]);
+    if(correspondenceViews.has(viewKey))issues.push({path:`landmarks[${i}].correspondenceId`,message:'Dieselbe Landmarken-Korrespondenz darf innerhalb einer Pose und Ansicht nur einmal vorkommen.'});
+    else correspondenceViews.add(viewKey);
   }
   const observations=value.observations??[];
   const landmarkById=new Map(Array.isArray(landmarks)?landmarks.map(item=>[item.id,item]):[]);

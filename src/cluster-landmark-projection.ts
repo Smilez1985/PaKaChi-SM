@@ -3,6 +3,8 @@ import type { ClusterLandmarkSeed } from './cluster-landmark-classifier.ts';
 
 export interface LandmarkCameraCalibration {
   viewId: string;
+  /** Optional for legacy diagnostics; required by the image-reference-to-model bridge. */
+  coordinateFrameId?: string;
   /** Focal length and principal point in normalized image coordinates. */
   fx: number;
   fy: number;
@@ -31,7 +33,10 @@ export interface Landmark2DObservation {
 
 export interface LandmarkTriangulationOptions {
   minParallaxDegrees?: number;
+  /** Absolute world-unit override; takes precedence over the radius-relative default. */
   maxRayErrorWorld?: number;
+  /** Allowed RMS ray residual as a fraction of each landmark's evidence radius. Defaults to 0.125. */
+  maxRayErrorRadiusRatio?: number;
 }
 
 export interface TriangulatedLandmarkSeed extends ClusterLandmarkSeed {
@@ -61,13 +66,17 @@ function finiteMatrix(values: readonly number[]): Matrix4 {
     throw new Error('Camera transform must contain 16 finite column-major values.');
   }
   const matrix = new Matrix4().fromArray([...values]);
-  if (Math.abs(matrix.determinant()) < 1e-10) throw new Error('Camera transform is singular.');
+  const determinant = matrix.determinant();
+  if (!Number.isFinite(determinant) || determinant === 0) {
+    throw new Error('Transform is singular or numerically unstable.');
+  }
   return matrix;
 }
 
 function makeRay(observation: Landmark2DObservation): Ray {
   const { camera } = observation;
-  if (!camera || !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(camera.viewId) ||
+  if (!camera || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(camera.viewId) ||
+      (camera.coordinateFrameId !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(camera.coordinateFrameId)) ||
       ![camera.fx, camera.fy, camera.cx, camera.cy].every(Number.isFinite) ||
       camera.fx <= 0 || camera.fy <= 0 ||
       ![observation.x, observation.y].every(Number.isFinite) ||
@@ -76,6 +85,20 @@ function makeRay(observation: Landmark2DObservation): Ray {
     throw new Error('Invalid normalized 2D landmark observation or camera intrinsics.');
   }
   const cameraToWorld = finiteMatrix(camera.cameraToWorld);
+  const elements = cameraToWorld.elements;
+  const xAxis = new Vector3(elements[0]!, elements[1]!, elements[2]!);
+  const yAxis = new Vector3(elements[4]!, elements[5]!, elements[6]!);
+  const zAxis = new Vector3(elements[8]!, elements[9]!, elements[10]!);
+  const affine = Math.abs(elements[3]!) <= 1e-8 && Math.abs(elements[7]!) <= 1e-8 &&
+    Math.abs(elements[11]!) <= 1e-8 && Math.abs(elements[15]! - 1) <= 1e-8;
+  const orthonormal = Math.abs(xAxis.lengthSq() - 1) <= 1e-5 &&
+    Math.abs(yAxis.lengthSq() - 1) <= 1e-5 && Math.abs(zAxis.lengthSq() - 1) <= 1e-5 &&
+    Math.abs(xAxis.dot(yAxis)) <= 1e-5 && Math.abs(xAxis.dot(zAxis)) <= 1e-5 &&
+    Math.abs(yAxis.dot(zAxis)) <= 1e-5;
+  const handedness = xAxis.dot(yAxis.clone().cross(zAxis));
+  if (!affine || !orthonormal || Math.abs(handedness - 1) > 1e-5) {
+    throw new Error('Camera transform must be a rigid, right-handed camera-to-world transform.');
+  }
   // Image pixel Y grows downward, while the camera's local +Y axis points upward.
   const direction = new Vector3(
     (observation.x - camera.cx) / camera.fx,
@@ -109,9 +132,15 @@ function solve3(matrix: number[][], vector: number[]): Vector3 | null {
 function triangulate(rays: readonly Ray[]): { point: Vector3; error: number; parallax: number } | null {
   const normal = [[0,0,0],[0,0,0],[0,0,0]];
   const rhs = [0,0,0];
+  // Normalize all weights by their maximum. This preserves relative weighting
+  // while keeping the normal equations well-scaled when every confidence is
+  // valid but extremely small.
+  let maxConfidence = 0;
+  for (const ray of rays) maxConfidence = Math.max(maxConfidence, ray.confidence);
+  if (!Number.isFinite(maxConfidence) || maxConfidence <= 0) return null;
   for (const ray of rays) {
     const d = ray.direction;
-    const w = ray.confidence;
+    const w = ray.confidence / maxConfidence;
     const projection = [
       [1-d.x*d.x, -d.x*d.y, -d.x*d.z],
       [-d.y*d.x, 1-d.y*d.y, -d.y*d.z],
@@ -124,18 +153,21 @@ function triangulate(rays: readonly Ray[]): { point: Vector3; error: number; par
     }
   }
   const point = solve3(normal, rhs);
-  if (!point) return null;
+  if (!point || ![point.x, point.y, point.z].every(Number.isFinite)) return null;
   const errors = rays.map(ray => {
     const delta = point.clone().sub(ray.origin);
     return delta.clone().addScaledVector(ray.direction, -delta.dot(ray.direction)).length();
   });
   const error = Math.sqrt(errors.reduce((sum, value)=>sum+value*value,0)/errors.length);
+  if (!Number.isFinite(error)) return null;
   let parallax = 0;
   for (let i=0;i<rays.length;i++) for (let j=i+1;j<rays.length;j++) {
     const dot = Math.max(-1, Math.min(1, rays[i].direction.dot(rays[j].direction)));
     parallax = Math.max(parallax, Math.acos(dot));
   }
-  return { point, error, parallax: parallax*180/Math.PI };
+  const parallaxDegrees = parallax*180/Math.PI;
+  if (!Number.isFinite(parallaxDegrees)) return null;
+  return { point, error, parallax: parallaxDegrees };
 }
 
 /**
@@ -153,9 +185,13 @@ export function triangulateLandmarkSeeds(
     throw new Error('At least one 2D landmark observation is required.');
   }
   const minParallax = options.minParallaxDegrees ?? 3;
-  const maxError = options.maxRayErrorWorld ?? 0.05;
+  const maxErrorWorld = options.maxRayErrorWorld;
+  const maxErrorRadiusRatio = options.maxRayErrorRadiusRatio ?? 0.125;
   if (!Number.isFinite(minParallax) || minParallax <= 0 || minParallax >= 90 ||
-      !Number.isFinite(maxError) || maxError <= 0) throw new Error('Invalid triangulation thresholds.');
+      (maxErrorWorld !== undefined && (!Number.isFinite(maxErrorWorld) || maxErrorWorld <= 0)) ||
+      !Number.isFinite(maxErrorRadiusRatio) || maxErrorRadiusRatio <= 0) {
+    throw new Error('Invalid triangulation thresholds.');
+  }
   const meshMatrix = finiteMatrix(meshWorld);
   const elements = meshMatrix.elements;
   if (Math.abs(elements[3]!) > 1e-10 || Math.abs(elements[7]!) > 1e-10 ||
@@ -182,7 +218,12 @@ export function triangulateLandmarkSeeds(
     let p = 0, q = 1;
     if (Math.abs(gram[0]![2]!) > Math.abs(gram[p]![q]!)) { p = 0; q = 2; }
     if (Math.abs(gram[1]![2]!) > Math.abs(gram[p]![q]!)) { p = 1; q = 2; }
-    if (Math.abs(gram[p]![q]!) < 1e-14) break;
+    const diagonalScale = Math.max(
+      Math.abs(gram[0]![0]!),
+      Math.abs(gram[1]![1]!),
+      Math.abs(gram[2]![2]!),
+    );
+    if (Math.abs(gram[p]![q]!) <= Number.EPSILON * diagonalScale * 16) break;
     const angle = 0.5 * Math.atan2(2 * gram[p]![q]!, gram[q]![q]! - gram[p]![p]!);
     const c = Math.cos(angle), s = Math.sin(angle);
     const pp = gram[p]![p]!, qq = gram[q]![q]!, pq = gram[p]![q]!;
@@ -202,30 +243,43 @@ export function triangulateLandmarkSeeds(
   const worldToMesh = meshMatrix.clone().invert();
 
   const groups = new Map<string, Landmark2DObservation[]>();
+  const raysByGroup = new Map<string, Ray[]>();
+  const viewsByLandmark = new Map<string, Set<string>>();
   for (const observation of observations) {
-    if (!observation || !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.avatarId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.formId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.poseId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.landmarkId) ||
-        !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.partId) ||
+    if (!observation || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.avatarId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.formId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.poseId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.landmarkId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.partId) ||
         !Number.isFinite(observation.radiusWorld) || observation.radiusWorld <= 0 ||
-        (observation.surfaceLayerId != null && !/^[a-z0-9][a-z0-9_-]{0,127}$/.test(observation.surfaceLayerId))) {
+        (observation.surfaceLayerId != null && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(observation.surfaceLayerId))) {
       throw new Error('Invalid semantic landmark metadata or evidence radius.');
     }
+    // Validate each calibration before reading viewId or deciding that a
+    // single-view group is merely incomplete. Malformed camera data must never
+    // be silently hidden by the later depth-coverage rejection.
+    const ray = makeRay(observation);
     const key = JSON.stringify([observation.avatarId, observation.formId, observation.poseId, observation.landmarkId]);
     const group = groups.get(key) ?? [];
-    if (group.some(item => item.camera.viewId === observation.camera.viewId)) {
+    const seenViews = viewsByLandmark.get(key) ?? new Set<string>();
+    if (seenViews.has(observation.camera.viewId)) {
       throw new Error('A landmark may have only one observation per calibrated view.');
     }
+    seenViews.add(observation.camera.viewId);
+    viewsByLandmark.set(key, seenViews);
     if (group.length && (group[0].avatarId !== observation.avatarId ||
         group[0].formId !== observation.formId || group[0].poseId !== observation.poseId ||
         group[0].partId !== observation.partId ||
         group[0].surfaceLayerId !== observation.surfaceLayerId ||
-        Math.abs(group[0].radiusWorld - observation.radiusWorld) > 1e-8)) {
+        Math.abs(group[0].radiusWorld - observation.radiusWorld) >
+          Math.max(group[0].radiusWorld, observation.radiusWorld) * 1e-8)) {
       throw new Error('Observations for one landmark must share part, layer and radius metadata.');
     }
     group.push(observation);
     groups.set(key, group);
+    const groupRays = raysByGroup.get(key) ?? [];
+    groupRays.push(ray);
+    raysByGroup.set(key, groupRays);
   }
 
   const report: LandmarkTriangulationReport = { seeds: [], rejected: [] };
@@ -235,7 +289,17 @@ export function triangulateLandmarkSeeds(
       report.rejected.push({ ...identity, reason: 'At least two calibrated views are required for depth.' });
       continue;
     }
-    const rays = group.map(makeRay);
+    const frameIds = group.map(item => item.camera.coordinateFrameId);
+    if (frameIds.some(value => value !== undefined) &&
+        (frameIds.some(value => value === undefined) || new Set(frameIds).size !== 1)) {
+      report.rejected.push({ ...identity, reason: 'Camera observations do not share one explicit coordinate frame.' });
+      continue;
+    }
+    const rays = raysByGroup.get(JSON.stringify([identity.avatarId, identity.formId, identity.poseId, identity.landmarkId]));
+    if (!rays || rays.length !== group.length) {
+      report.rejected.push({ ...identity, reason: 'Validated camera-ray evidence is incomplete.' });
+      continue;
+    }
     const result = triangulate(rays);
     if (!result) {
       report.rejected.push({ ...identity, reason: 'Camera rays do not provide a stable triangulation.' });
@@ -244,7 +308,7 @@ export function triangulateLandmarkSeeds(
     // A ray intersection behind any camera is geometrically invalid even when
     // the infinite lines intersect with a small residual. Enforce cheirality.
     const behindCamera = rays.some(ray =>
-      result.point.clone().sub(ray.origin).dot(ray.direction) <= 1e-8,
+      result.point.clone().sub(ray.origin).dot(ray.direction) <= 0,
     );
     if (behindCamera) {
       report.rejected.push({ ...identity, reason: 'Triangulated landmark lies behind at least one camera.' });
@@ -254,21 +318,37 @@ export function triangulateLandmarkSeeds(
       report.rejected.push({ ...identity, reason: 'Camera baseline is too small for reliable depth.' });
       continue;
     }
+    // Scale the residual tolerance with the semantic evidence radius by default.
+    // Callers can retain an absolute world-unit tolerance through maxRayErrorWorld.
+    const maxError = maxErrorWorld ?? group[0]!.radiusWorld * maxErrorRadiusRatio;
+    if (!Number.isFinite(maxError) || maxError <= 0) {
+      report.rejected.push({ ...identity, reason: 'Evidence radius produces an unusable ray-error tolerance.' });
+      continue;
+    }
     if (result.error > maxError) {
       report.rejected.push({ ...identity, reason: 'Multi-view ray residual exceeds the configured tolerance.' });
       continue;
     }
     const local = result.point.applyMatrix4(worldToMesh);
+    const localRadius = group[0]!.radiusWorld / minScale;
+    let minObservationConfidence = 1;
+    for (const item of group) {
+      minObservationConfidence = Math.min(minObservationConfidence, item.confidence);
+    }
     const confidence = Math.max(0, Math.min(1,
-      Math.min(...group.map(item => item.confidence)) *
+      minObservationConfidence *
       Math.min(1, result.parallax / 15) *
       Math.max(0, 1 - result.error / maxError),
     ));
+    if (![local.x, local.y, local.z, localRadius, confidence].every(Number.isFinite) || localRadius <= 0) {
+      report.rejected.push({ ...identity, reason: 'Triangulated landmark exceeds finite mesh-local numeric bounds.' });
+      continue;
+    }
     report.seeds.push({
       ...identity,
       partId: group[0].partId,
       position: [local.x, local.y, local.z],
-      radius: group[0].radiusWorld / minScale,
+      radius: localRadius,
       surfaceLayerId: group[0].surfaceLayerId ?? null,
       viewCount: group.length,
       reprojectionProxyErrorWorld: result.error,

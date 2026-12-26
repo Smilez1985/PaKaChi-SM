@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCalibratedLandmarkObservations } from '../src/studio-landmark-projection.ts';
+import { createCalibratedLandmarkObservations, createLandmarkCalibrationCoverageReport, createLandmarkTriangulationQualityReport } from '../src/studio-landmark-projection.ts';
 import { validateImageReferenceDocument, type ImageReferenceDocument } from '../src/image-reference.ts';
 
 const hash='a'.repeat(64);
@@ -27,6 +27,13 @@ test('maps confirmed source-pixel landmarks only through matching image-bound vi
  assert.equal(observations.length,2);
  assert.deepEqual(observations.map(item=>[item.camera.viewId,item.x,item.y]),[['front',.2,.2],['side',.6,.2]]);
  assert.ok(observations.every(item=>item.confidence===1&&item.avatarId==='pakachi'&&item.formId==='animal-form'&&item.radiusWorld===.12));
+});
+
+test('rejects a source region assigned to multiple views before resolving landmark observations',()=>{
+ const doc=fixture();
+ doc.views.find(item=>item.id==='side')!.regionIds.push('front-region');
+ assert.throws(()=>createCalibratedLandmarkObservations(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral',radiusWorld:.12}),/invalid-image-reference-document:views/);
+ assert.throws(()=>createLandmarkCalibrationCoverageReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral',radiusWorld:.12}),/invalid-image-reference-document:views/);
 });
 
 test('does not borrow another form or pose calibration and rejects foreign image hashes',()=>{
@@ -60,4 +67,75 @@ test('blocks reconstruction when any landmark or camera calibration violates doc
  const badCamera=fixture();
  badCamera.cameraCalibrations![0]!.cameraToWorld[0]=2;
  assert.throws(()=>createCalibratedLandmarkObservations(badCamera,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral',radiusWorld:.12}),/invalid-image-reference-document:cameraCalibrations/);
+});
+
+
+test('reports per-landmark calibrated view coverage without claiming a valid depth solution',()=>{
+ const doc=fixture();
+ const report=createLandmarkCalibrationCoverageReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral',radiusWorld:.12});
+ assert.equal(report.policy,'read-only');
+ assert.equal(report.automaticCalibrationApplied,false);
+ assert.equal(report.landmarkCount,1);
+ assert.equal(report.calibratedViewCount,2);
+ assert.equal(report.landmarksWithMultiViewCalibration,1);
+ assert.deepEqual(report.items[0],{
+  landmarkId:'eye-left',partId:'head',viewIds:['front','side'],
+  calibratedViewIds:['front','side'],missingCalibrationViewIds:[],hasMultiViewCalibration:true,
+ });
+ doc.cameraCalibrations=doc.cameraCalibrations!.slice(0,1);
+ const partial=createLandmarkCalibrationCoverageReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral',radiusWorld:.12});
+ assert.equal(partial.calibratedViewCount,1);
+ assert.equal(partial.landmarksWithOneCalibratedView,1);
+ assert.equal(partial.landmarksWithMultiViewCalibration,0);
+ assert.deepEqual(partial.items[0]!.missingCalibrationViewIds,['side']);
+});
+
+test('reports read-only triangulation quality, low view coverage and missing observations',()=>{
+ const doc=fixture();
+ doc.cameraCalibrations![1]!.fx=.5;
+ doc.cameraCalibrations![1]!.cx=.8;
+ const quality=createLandmarkTriangulationQualityReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'});
+ assert.equal(quality.policy,'read-only');
+ assert.equal(quality.automaticCalibrationApplied,false);
+ assert.equal(quality.triangulatedPositionsExported,false);
+ assert.equal(quality.readyCount,1);
+ assert.equal(quality.rejectedCount,0);
+ assert.equal(quality.items[0]!.status,'ready');
+ assert.ok(quality.items[0]!.parallaxDegrees!>=quality.thresholds.minParallaxDegrees);
+ assert.ok(quality.items[0]!.rayErrorWorld!<=quality.thresholds.maxRayErrorWorld);
+ assert.equal(quality.items[0]!.viewIds.length,2);
+ assert.equal(quality.partialCalibrationCount,0);
+ const oneView=fixture();oneView.cameraCalibrations=oneView.cameraCalibrations!.slice(0,1);
+ const rejected=createLandmarkTriangulationQualityReport(oneView,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'});
+ assert.equal(rejected.rejectedCount,1);
+ assert.equal(rejected.items[0]!.status,'rejected');
+ assert.equal(rejected.partialCalibrationCount,1);
+ assert.deepEqual(rejected.items[0]!.calibratedViewIds,['front']);
+ assert.match(rejected.items[0]!.reason!,/At least two calibrated views/);
+ const none=fixture();none.cameraCalibrations=[];
+ const missing=createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'});
+ assert.equal(missing.missingObservationCount,1);
+ assert.equal(missing.items[0]!.status,'missing-observations');
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{minParallaxDegrees:0}),/Invalid triangulation thresholds/);
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{maxRayErrorWorld:Number.NaN}),/Invalid triangulation thresholds/);
+ const scaled=createLandmarkTriangulationQualityReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{evidenceRadiusWorld:0.004});
+ assert.equal(scaled.thresholds.evidenceRadiusWorld,0.004);
+ assert.ok(Math.abs(scaled.thresholds.maxRayErrorWorld-0.0005)<1e-12);
+ const absolute=createLandmarkTriangulationQualityReport(doc,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{evidenceRadiusWorld:0.004,maxRayErrorWorld:0.02,maxRayErrorRadiusRatio:0.001});
+ assert.equal(absolute.thresholds.maxRayErrorWorld,0.02);
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{maxRayErrorRadiusRatio:0}),/Invalid triangulation thresholds/);
+ assert.throws(()=>createLandmarkTriangulationQualityReport(none,{avatarId:'pakachi',formId:'animal-form',poseId:'neutral'},{evidenceRadiusWorld:0}),/Invalid triangulation thresholds/);
+});
+
+
+test('accepts qualified stable IDs consistently with image-reference documents',()=>{
+ const doc=fixture();
+ doc.avatars[0]!.id='PaKaChi:Avatar.v1';
+ doc.forms[0]!.id='Animal.Form-01';
+ doc.avatars[0]!.formIds=['Animal.Form-01'];
+ doc.landmarks=doc.landmarks!.map(item=>({...item,poseId:'Neutral.Front-01',partId:'Head:Primary'}));
+ doc.cameraCalibrations=doc.cameraCalibrations!.map(item=>({...item,avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01',coordinateFrameId:'PaKaChi:Root.v1'}));
+ const observations=createCalibratedLandmarkObservations(doc,{avatarId:'PaKaChi:Avatar.v1',formId:'Animal.Form-01',poseId:'Neutral.Front-01',radiusWorld:.12});
+ assert.equal(observations.length,2);
+ assert.equal(observations[0]!.camera.coordinateFrameId,'PaKaChi:Root.v1');
 });

@@ -38,6 +38,33 @@ test('selected polygon crop has a transparent interior hole and opaque exterior'
  expect(pixels).toEqual({width:80,height:80,hole:0,outsideHole:255});
 });
 
+test('camera calibration records the explicit shared model coordinate frame',async({page})=>{
+ await mountEditor(page);
+ await page.getByLabel('Camera calibration key').fill('Neutral:Front-01');
+ await page.getByLabel('Shared coordinate frame ID').fill('pakachi:root.v1');
+ for(const [label,value] of [['Position X (Modell-Welteinheiten)','-1'],['Position Y (Modell-Welteinheiten)','0'],['Position Z (Modell-Welteinheiten)','0'],['Rotation X°','0'],['Rotation Y°','0'],['Rotation Z°','0']] as const){
+  await page.getByLabel(label).fill(value);
+ }
+ for(const [label,value] of [['fx (px)','50'],['fy (px)','50'],['cx (px)','50'],['cy (px)','50']] as const){
+  await page.getByLabel(label).fill(value);
+ }
+ await page.getByRole('button',{name:'Source pixels → normalized intrinsics'}).click();
+ await expect(page.getByLabel('fx (norm. Bildbreite)')).toHaveValue('0.5');
+ await expect(page.getByLabel('fy (norm. Bildhöhe)')).toHaveValue('0.5');
+ await page.getByRole('button',{name:'Save calibration'}).click();
+ const calibration=await page.evaluate(async()=> (await (window as any).__imageReferenceEditor.reference()).cameraCalibrations[0]);
+ expect(calibration.coordinateFrameId).toBe('pakachi:root.v1');
+ expect(calibration.poseId).toBe('Neutral:Front-01');
+ expect(calibration.fx).toBe(0.5);expect(calibration.fy).toBe(0.5);expect(calibration.cx).toBe(0.5);expect(calibration.cy).toBe(0.5);
+ await page.getByLabel('Camera calibration key').fill('Neutral:Front-01');
+ await page.getByRole('button',{name:'Check landmark calibration coverage'}).click();
+ await expect(page.locator('fieldset').filter({has:page.getByRole('button',{name:'Check landmark calibration coverage'})})).not.toContainText('invalid-coverage-pose-id');
+ await page.getByRole('button',{name:'Check triangulation quality'}).click();
+ await expect(page.locator('fieldset').filter({has:page.getByRole('button',{name:'Check triangulation quality'})})).not.toContainText('invalid-triangulation-pose-id');
+ expect(calibration.formId).toBe('form-1');
+ expect(calibration.viewId).toBe('view-1');
+});
+
 test('a hole vertex can be moved in the editor and remains attached to its region',async({page})=>{
  await mountEditor(page);
  const canvas=page.locator('canvas.image-reference-canvas');
@@ -376,4 +403,152 @@ test('editor corrects individual material-boundary vertices in source pixels',as
  await page.mouse.up();
  const document=await page.evaluate(async()=> (window as any).__imageReferenceEditor.reference());
  expect(document.observations[0].points[0]).toMatchObject({x:25,y:35});
+});
+
+
+test('composite form-pair crop extracts independently confirmed forms and preserves source provenance',async({page})=>{
+ await page.route('**/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  const sourceCanvas=document.createElement('canvas');sourceCanvas.width=400;sourceCanvas.height=200;
+  const context=sourceCanvas.getContext('2d')!;
+  context.fillStyle='#173b25';context.fillRect(0,0,200,200);
+  context.fillStyle='#204080';context.fillRect(200,0,200,200);
+  const blob=await new Promise<Blob>(resolve=>sourceCanvas.toBlob((value:Blob|null)=>resolve(value!),'image/png'));
+  const source=new File([blob],'pakachi-composite.png',{type:'image/png'});
+  const digest=await crypto.subtle.digest('SHA-256',await source.arrayBuffer());
+  const hash=Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join('');
+  const reference={
+   format:'pakachi-image-reference',version:1,source:{sha256:hash,width:400,height:200},
+   regions:[
+    {id:'animal-region',label:'Tierform',kind:'view',status:'confirmed',geometry:{type:'polygon',points:[{x:10,y:10},{x:190,y:10},{x:190,y:190},{x:10,y:190}],holes:[[{x:80,y:80},{x:80,y:110},{x:110,y:110},{x:110,y:80}]]}},
+    {id:'work-region',label:'Arbeitsform',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:210,y:10,width:180,height:180}},
+   ],
+   views:[{id:'animal-view',label:'Tierform frontal',regionIds:['animal-region']},{id:'work-view',label:'Arbeitsform frontal',regionIds:['work-region']}],
+   forms:[{id:'animal-form',label:'Tierform',viewIds:['animal-view']},{id:'work-form',label:'Arbeitsform',viewIds:['work-view']}],
+   avatars:[{id:'pakachi',label:'PaKaChi',formIds:['animal-form','work-form']}],
+  };
+  const {cropImageReferenceFormPair}=await import('../../src/image-reference-crop.ts');
+  const pair=await cropImageReferenceFormPair(source,reference as any,'pakachi',[
+   {formId:'animal-form',regionId:'animal-region'},{formId:'work-form',regionId:'work-region'}
+  ]);
+  const bitmaps=await Promise.all(pair.crops.map(file=>createImageBitmap(file)));
+  const sample=(bitmap:ImageBitmap,x:number,y:number)=>{
+   const target=document.createElement('canvas');target.width=bitmap.width;target.height=bitmap.height;
+   const ctx=target.getContext('2d')!;ctx.drawImage(bitmap,0,0);return Array.from(ctx.getImageData(x,y,1,1).data);
+  };
+  const result={plan:pair.plan,manifests:pair.manifests,crops:pair.crops.map((file,index)=>({name:file.name,type:file.type,width:bitmaps[index]!.width,height:bitmaps[index]!.height,center:sample(bitmaps[index]!,10,10),hole:index===0?sample(bitmaps[index]!,85,85):null}))};
+  bitmaps.forEach(bitmap=>bitmap.close());
+  return result;
+ });
+ expect(result.plan.forms.map(form=>form.form.id)).toEqual(['animal-form','work-form']);
+ expect(result.manifests.map(manifest=>manifest.selection.form.id)).toEqual(['animal-form','work-form']);
+ expect(result.manifests.every(manifest=>/^[a-f0-9]{64}$/.test(manifest.selection.crop.sha256))).toBe(true);
+ expect(result.crops.map(crop=>({type:crop.type,width:crop.width,height:crop.height}))).toEqual([
+  {type:'image/png',width:180,height:180},{type:'image/png',width:180,height:180}
+ ]);
+ expect(Number(result.crops[0].center[1])).toBeGreaterThan(Number(result.crops[0].center[0]));
+ expect(Number(result.crops[0]?.hole?.[3])).toBe(0);
+ expect(Number(result.crops[1].center[2])).toBeGreaterThan(Number(result.crops[1].center[0]));
+});
+
+test('composite form-pair crop rejects a different source image even with matching dimensions',async({page})=>{
+ await page.route('**/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
+ await page.goto('/');
+ const error=await page.evaluate(async()=>{
+  const sourceCanvas=document.createElement('canvas');sourceCanvas.width=20;sourceCanvas.height=20;
+  const context=sourceCanvas.getContext('2d')!;context.fillStyle='#111';context.fillRect(0,0,20,20);
+  const blob=await new Promise<Blob>(resolve=>sourceCanvas.toBlob((value:Blob|null)=>resolve(value!),'image/png'));
+  const source=new File([blob],'different.png',{type:'image/png'});
+  const reference={format:'pakachi-image-reference',version:1,source:{sha256:'0'.repeat(64),width:20,height:20},regions:[
+   {id:'animal',label:'Animal',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:0,y:0,width:8,height:18}},
+   {id:'work',label:'Work',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:12,y:0,width:8,height:18}},
+  ],views:[{id:'av',label:'Animal',regionIds:['animal']},{id:'wv',label:'Work',regionIds:['work']}],
+  forms:[{id:'af',label:'Animal',viewIds:['av']},{id:'wf',label:'Work',viewIds:['wv']}],avatars:[{id:'a',label:'PaKaChi',formIds:['af','wf']}]};
+  const {cropImageReferenceFormPair}=await import('../../src/image-reference-crop.ts');
+  try{await cropImageReferenceFormPair(source,reference as any,'a',[{formId:'af',regionId:'animal'},{formId:'wf',regionId:'work'}]);return 'unexpected-success';}
+  catch(error){return (error as Error).message;}
+ });
+ expect(error).toBe('image-reference-source-hash-mismatch');
+});
+
+
+test('image-reference editor exposes explicit same-avatar form-pair crops to the generation host',async({page})=>{
+ await page.route('**/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  const canvas=document.createElement('canvas');canvas.width=400;canvas.height=200;
+  const context=canvas.getContext('2d')!;context.fillStyle='#173b25';context.fillRect(0,0,200,200);context.fillStyle='#204080';context.fillRect(200,0,200,200);
+  const blob=await new Promise<Blob>(resolve=>canvas.toBlob((value:Blob|null)=>resolve(value!),'image/png'));
+  const source=new File([blob],'pakachi-pair.png',{type:'image/png'});
+  const digest=await crypto.subtle.digest('SHA-256',await source.arrayBuffer());
+  const hash=Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join('');
+  const initial={
+   format:'pakachi-image-reference',version:1,source:{sha256:hash,width:400,height:200},
+   regions:[
+    {id:'animal-region',label:'Tierform',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:10,y:10,width:180,height:180}},
+    {id:'work-region',label:'Arbeitsform',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:210,y:10,width:180,height:180}},
+   ],
+   views:[{id:'animal-view',label:'Tierform frontal',regionIds:['animal-region']},{id:'work-view',label:'Arbeitsform frontal',regionIds:['work-region']}],
+   forms:[{id:'animal-form',label:'Tierform',viewIds:['animal-view']},{id:'work-form',label:'Arbeitsform',viewIds:['work-view']}],
+   avatars:[{id:'pakachi',label:'PaKaChi',formIds:['animal-form','work-form']}],
+  };
+  const {mountImageReferenceEditor}=await import('../../src/image-reference-editor.ts');
+  const host=document.createElement('div');document.body.append(host);
+  const editor=mountImageReferenceEditor(host,source,()=> 'en',()=>{},initial as any);
+  const pair=await editor.selectedFormPairPackage('pakachi',[
+   {formId:'animal-form',regionId:'animal-region'},{formId:'work-form',regionId:'work-region'}
+  ]);
+  const result={avatar:pair.plan.avatar.id,forms:pair.manifests.map(item=>item.selection.form.id),regionIds:pair.manifests.map(item=>item.selection.regionId),sourceHashes:pair.manifests.map(item=>item.source.sha256),cropHashes:pair.manifests.map(item=>item.selection.crop.sha256),sizes:pair.crops.map(file=>file.size),types:pair.crops.map(file=>file.type)};
+  editor.dispose();return result;
+ });
+ expect(result).toMatchObject({avatar:'pakachi',forms:['animal-form','work-form'],regionIds:['animal-region','work-region'],types:['image/png','image/png']});
+ expect(result.sourceHashes[0]).toBe(result.sourceHashes[1]);
+ expect(result.sourceHashes[0]).toMatch(/^[a-f0-9]{64}$/);
+ expect(result.cropHashes.every(hash=>/^[a-f0-9]{64}$/.test(hash))).toBe(true);
+ expect(result.cropHashes[0]).not.toBe(result.cropHashes[1]);
+ expect(result.sizes.every(size=>size>0)).toBe(true);
+});
+
+
+test('reference editor reports calibrated landmark views and missing coverage per correspondence',async({page})=>{
+ await page.route('**/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
+ await page.goto('/');
+ await page.evaluate(async()=>{
+  const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;
+  const context=canvas.getContext('2d')!;context.fillStyle='#202020';context.fillRect(0,0,100,100);
+  const blob=await new Promise<Blob>(resolve=>canvas.toBlob((value:Blob|null)=>resolve(value!),'image/png'));
+  const source=new File([blob],'coverage.png',{type:'image/png'});
+  const digest=await crypto.subtle.digest('SHA-256',await source.arrayBuffer());
+  const sourceHash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('');
+  const initial={format:'pakachi-image-reference',version:1,source:{sha256:sourceHash,width:100,height:100},
+   regions:[
+    {id:'front-region',label:'Front region',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:0,y:0,width:45,height:100}},
+    {id:'side-region',label:'Side region',kind:'view',status:'confirmed',geometry:{type:'rectangle',x:55,y:0,width:45,height:100}}
+   ],
+   views:[{id:'front',label:'Front',regionIds:['front-region']},{id:'side',label:'Side',regionIds:['side-region']}],
+   forms:[{id:'animal-form',label:'Animal',viewIds:['front','side']}],
+   avatars:[{id:'pakachi',label:'PaKaChi',formIds:['animal-form']}],
+   landmarks:[
+    {id:'eye-front',correspondenceId:'left-eye',regionId:'front-region',partId:'head',poseId:'neutral',x:20,y:25,radiusPx:5},
+    {id:'eye-side',correspondenceId:'left-eye',regionId:'side-region',partId:'head',poseId:'neutral',x:70,y:25,radiusPx:5}
+   ],
+   cameraCalibrations:[{id:'front-calibration',sourceImageSha256:sourceHash,avatarId:'pakachi',formId:'animal-form',poseId:'neutral',viewId:'front',fx:1,fy:1,cx:.5,cy:.5,cameraToWorld:[1,0,0,0,0,1,0,0,0,0,1,0,-1,0,0,1]}]
+  };
+  const {mountImageReferenceEditor}=await import('../../src/image-reference-editor.ts');
+  const host=document.createElement('div');document.body.append(host);
+  mountImageReferenceEditor(host,source,()=> 'en',()=>{},initial as any);
+ });
+ await page.getByLabel('Camera calibration key').fill('neutral');
+ await page.getByRole('button',{name:'Check landmark calibration coverage'}).click();
+ const panel=page.locator('fieldset').filter({has:page.getByRole('button',{name:'Check landmark calibration coverage'})});
+ await expect(panel).toContainText('Landmarks: 1');
+ await expect(panel).toContainText('one view: 1');
+ await expect(panel).toContainText('calibrated: Front');
+ await expect(panel).toContainText('missing: Side');
+ await expect(panel).toContainText('Insufficient multi-view calibration');
+ await page.getByRole('button',{name:'Check triangulation quality'}).click();
+ await expect(panel).toContainText('rejected 1');
+ await expect(panel).toContainText('At least two calibrated views are required for depth.');
+ await expect(panel).toContainText('no 3D points are exported');
 });

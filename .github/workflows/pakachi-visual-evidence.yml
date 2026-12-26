@@ -1,0 +1,75 @@
+name: PaKaChi rigged visual evidence
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/pakachi-visual-evidence.yml'
+      - 'scripts/prepare-pakachi.mjs'
+      - 'tests/pakachi-color-cleanup.test.mjs'
+      - 'scripts/pakachi-rig-config.mjs'
+      - 'scripts/pakachi-paws.mjs'
+      - 'scripts/pakachi-pose-corrections.mjs'
+      - 'src/sparse-morph-glb.ts'
+      - 'src/viewer.ts'
+      - 'src/figure-glb.ts'
+      - 'public/model-zoo/pakachi-drafts/**'
+      - 'tests/e2e/pakachi-rig.spec.ts'
+      - 'tests/pakachi-rig.test.ts'
+      - 'playwright.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pakachi-visual-evidence-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Verify isolated colour cleanup and material boundaries
+        run: node --test tests/pakachi-color-cleanup.test.mjs
+      - name: Prepare both original PaKaChi rigged forms
+        run: npm run prepare:pakachi -- --if-needed
+      - name: Verify rigged anatomy and wrist attachment
+        run: node --test tests/pakachi-rig.test.ts
+      - name: Record exact rigged asset fingerprints
+        run: |
+          mkdir -p visual-evidence
+          node --input-type=module -e '
+            import {readFileSync,writeFileSync} from "node:fs";
+            import {createHash} from "node:crypto";
+            const forms=["animal","humanoid"];
+            const assets=forms.map(form=>{
+              const path="public/model-zoo/pakachi-rigged/"+form+".glb";
+              const bytes=readFileSync(path);
+              return {form,path,bytes:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")};
+            });
+            writeFileSync("visual-evidence/pakachi-rig-assets.json",JSON.stringify({sourceCommit:process.env.GITHUB_SHA,assets},null,2)+"\n");
+            console.log(JSON.stringify(assets));
+          '
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Render both rigged forms and capture visual views
+        run: npx playwright test tests/e2e/pakachi-rig.spec.ts
+      - name: Preserve hash-bound visual evidence
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pakachi-rigged-visual-evidence
+          path: |
+            test-results/pakachi-*.png
+            visual-evidence/pakachi-rig-assets.json
+            playwright-report/
+          retention-days: 14
+          if-no-files-found: warn

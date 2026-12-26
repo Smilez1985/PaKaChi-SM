@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {parseProject} from '../src/studio-data.ts';
+import {parseProject,copyStudioDeformationReviews,validStudioDeformationSnapshots} from '../src/studio-data.ts';
 import type {StudioProject} from '../src/studio-data.ts';
 import {verifyImageReferenceSourceAsset} from '../src/image-reference.ts';
 import type {ImageReferenceDocument} from '../src/image-reference.ts';
@@ -121,3 +121,54 @@ test('project rejects a proportion observation that measures a landmark against 
  same.observations=[{id:'obs-self',kind:'proportion',regionId:'region-front',fromLandmarkId:'landmark-face',toLandmarkId:'landmark-face',ratio:1}];
  assert.throws(()=>parseProject({...base,imageReference:same}),/Bildreferenzdaten/);
 });
+
+const deformationReview = {
+ id:'review-1',avatarId:'panda',formId:'form-animal',form:'animal' as const,poseId:'front-neutral',meshId:'mesh-head',
+ sourceAssetSha256:'a'.repeat(64),sourceImageSha256:'b'.repeat(64),sourceGeometrySha256:'c'.repeat(64),proposalSha256:'d'.repeat(64),
+ decision:'accepted' as const,reviewer:'user' as const,reviewedAt:'2026-12-05T21:00:00.000Z'
+};
+test('project round-trip preserves audit-only deformation review decisions',()=>{
+ const project={...base,deformationReviews:[deformationReview]};
+ assert.deepEqual(parseProject(JSON.parse(JSON.stringify(project))),project);
+});
+test('project rejects deformation review evidence with stale or malformed provenance',()=>{
+ const wrongHash=structuredClone({...base,deformationReviews:[deformationReview]});wrongHash.deformationReviews![0]!.sourceGeometrySha256='stale';
+ assert.throws(()=>parseProject(wrongHash),/Deformations-Review-Evidenz/);
+ const wrongReviewer=structuredClone({...base,deformationReviews:[deformationReview]});(wrongReviewer.deformationReviews![0] as any).reviewer='automation';
+ assert.throws(()=>parseProject(wrongReviewer),/Deformations-Review-Evidenz/);
+ const invalidTime=structuredClone({...base,deformationReviews:[deformationReview]});invalidTime.deformationReviews![0]!.reviewedAt='yesterday';
+ assert.throws(()=>parseProject(invalidTime),/Deformations-Review-Evidenz/);
+});
+test('project rejects duplicate deformation review ids and oversized review histories',()=>{
+ const duplicate=structuredClone({...base,deformationReviews:[deformationReview,{...deformationReview,decision:'rejected'}]});
+ assert.throws(()=>parseProject(duplicate),/Deformations-Review-Evidenz/);
+ const oversized={...base,deformationReviews:Array.from({length:1025},(_,i)=>({...deformationReview,id:'review-'+i}))};
+ assert.throws(()=>parseProject(oversized),/Deformations-Review-Evidenz/);
+});
+
+test('reconstructed Studio projects retain a detached copy of audit-only deformation reviews',()=>{
+ const source:Pick<StudioProject,'deformationReviews'>={deformationReviews:[deformationReview]};
+ const copied=copyStudioDeformationReviews(source);
+ assert.deepEqual(copied,source);
+ assert.notEqual(copied.deformationReviews,source.deformationReviews);
+ assert.notEqual(copied.deformationReviews![0],source.deformationReviews![0]);
+ copied.deformationReviews![0]!.decision='rejected';
+ assert.equal(source.deformationReviews![0]!.decision,'accepted');
+ assert.deepEqual(copyStudioDeformationReviews({}),{});
+});
+
+const deformationSnapshot={reviewId:'review-1',avatarId:'panda',formId:'form-animal',form:'animal' as const,poseId:'front-neutral',meshId:'mesh-head',sourceAssetSha256:'a'.repeat(64),sourceImageSha256:'b'.repeat(64),sourceGeometrySha256:'c'.repeat(64),proposalSha256:'d'.repeat(64),snapshotSha256:'e'.repeat(64),vertexCount:3,sourcePositions:[[0,0,0],[1,0,0],[2,0,0]] as [number,number,number][],proposedPositions:[[0,0,0],[1.1,0,0],[2,0,0]] as [number,number,number][]};
+test('project round-trip preserves bounded geometry snapshots linked to audit reviews',()=>{
+ const project={...base,deformationReviews:[deformationReview],deformationSnapshots:[deformationSnapshot]};assert.equal(validStudioDeformationSnapshots(project.deformationSnapshots,project.deformationReviews),true);assert.deepEqual(parseProject(JSON.parse(JSON.stringify(project))),project);
+ assert.throws(()=>parseProject({...project,deformationSnapshots:[{...deformationSnapshot,reviewId:'missing'}]}),/Geometrie-Snapshots/);assert.throws(()=>parseProject({...project,deformationSnapshots:[{...deformationSnapshot,sourceGeometrySha256:'f'.repeat(64)}]}),/Geometrie-Snapshots/);
+ const oversized={...deformationSnapshot,vertexCount:50001,sourcePositions:Array.from({length:50001},()=>[0,0,0]),proposedPositions:Array.from({length:50001},()=>[0,0,0])};assert.equal(validStudioDeformationSnapshots([oversized],[deformationReview]),false);
+});
+test('project import rejects a missing or substituted snapshot when a review pins its digest',()=>{
+ const pinnedReview={...deformationReview,snapshotSha256:deformationSnapshot.snapshotSha256};
+ assert.throws(()=>parseProject({...base,deformationReviews:[pinnedReview]}),/Geometrie-Snapshots/);
+ const substituted={...deformationSnapshot,snapshotSha256:'f'.repeat(64)};
+ assert.throws(()=>parseProject({...base,deformationReviews:[pinnedReview],deformationSnapshots:[substituted]}),/Geometrie-Snapshots/);
+ const intact={...base,deformationReviews:[pinnedReview],deformationSnapshots:[deformationSnapshot]};
+ assert.deepEqual(parseProject(intact),intact);
+});
+test('project reconstruction deep-copies both review records and geometry snapshots',()=>{const copied=copyStudioDeformationReviews({deformationReviews:[deformationReview],deformationSnapshots:[deformationSnapshot]});assert.deepEqual(copied.deformationSnapshots,[deformationSnapshot]);assert.notEqual(copied.deformationSnapshots![0],deformationSnapshot);});
