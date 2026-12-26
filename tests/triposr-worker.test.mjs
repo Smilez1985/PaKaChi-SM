@@ -85,14 +85,16 @@ test('stop escalates to SIGKILL when a real worker ignores SIGTERM',{skip:proces
  const executable=join(dir,'worker');
  let worker,pid;
  try{
-  await writeFile(executable,'#!'+process.execPath+'\nprocess.on("SIGTERM",()=>{});process.stdin.resume();console.log(JSON.stringify({type:"ready",pid:process.pid}));\n');
+  await writeFile(executable,'#!'+process.execPath+'\nprocess.on("SIGTERM",()=>{});process.stdin.resume();setInterval(()=>{},1000);console.log(JSON.stringify({type:"ready",pid:process.pid}));\n');
   await chmod(executable,0o700);
   worker=createTripoSRWorker({python:executable,repo:dir,assets:dir,workspace:dir,startupTimeout:3000});
   const ready=await worker.start();
   pid=ready.pid;
   assert.ok(Number.isInteger(pid)&&pid>0);
   assert.equal(worker.running,true);
+  const started=Date.now();
   await worker.stop();
+  assert.ok(Date.now()-started>=6000,'worker exited before SIGKILL escalation');
   assert.equal(worker.running,false);
   assert.equal(worker.isolation,null);
   assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
