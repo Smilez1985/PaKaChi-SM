@@ -79,7 +79,7 @@ export function createTripoSRWorker({python,repo,assets,workspace,device='cpu',o
     current.once('exit',finish);
     const graceTimer=setTimeout(()=>{
      if(child===current)stopProcess('SIGTERM');
-     forceTimer=setTimeout(()=>{if(child===current)stopProcess('SIGKILL');},1500);
+     forceTimer=setTimeout(()=>{current.kill('SIGKILL');},1500);
      forceTimer.unref?.();
     },5000);
     graceTimer.unref?.();
