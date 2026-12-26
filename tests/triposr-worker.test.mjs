@@ -19,6 +19,7 @@ test('failed isolation configuration leaves the worker stopped and retryable',as
   await assert.rejects(worker.start(),/Unknown TripoSR network mode/);
   assert.equal(worker.state,'stopped');
   assert.equal(worker.running,false);
+  assert.equal(worker.isolation,null);
   await assert.rejects(worker.start(),/Unknown TripoSR network mode/);
   assert.equal(worker.state,'stopped');
  }finally{
