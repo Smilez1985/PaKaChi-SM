@@ -54,7 +54,7 @@ test('Linux network namespace is inherited by a spawned child', {skip:process.en
   "const interfaces=fs.readdirSync('/sys/class/net');",
   "const ipv4=fs.readFileSync('/proc/net/route','utf8').trim().split('\\n').slice(1);",
   "const ipv6=fs.readFileSync('/proc/net/ipv6_route','utf8').trim().split('\\n').filter(Boolean);",
-  "if(interfaces.some(x=>x!=='lo')||ipv4.length||ipv6.some(x=>!x.includes('00000000000000000000000000000000 00')))process.exit(2);"
+  "if(interfaces.some(x=>x!=='lo')||ipv4.length||ipv6.some(x=>{const f=x.trim().split(/\\s+/);return f.at(-1)!=='lo'||(f[1]==='00'&&(parseInt(f[8],16)&0x200)===0);}))process.exit(2);"
  ].join('');
  const parentScript="const {spawnSync}=require('node:child_process');const r=spawnSync(process.execPath,['-e',"+JSON.stringify(childScript)+"],{stdio:'inherit'});process.exit(r.status===0?0:1);";
  const result=spawnSync('unshare',['--net','--',process.execPath,'-e',parentScript],{encoding:'utf8',timeout:15000});
