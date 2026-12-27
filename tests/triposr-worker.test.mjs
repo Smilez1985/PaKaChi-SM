@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {readlinkSync} from 'node:fs';
 import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -53,7 +54,7 @@ test('legacy launcher is explicit and does not probe',()=>{
 
 test('Linux network namespace is inherited by a spawned child', {skip:process.env.PAKACHI_TEST_TRIPOSR_NAMESPACE!=='1'?'requires explicit Linux namespace integration environment':false},()=>{
  assert.equal(process.platform,'linux','namespace integration requires Linux');
- const hostNamespace=readFileSync('/proc/self/ns/net','utf8').trim();
+ const hostNamespace=readlinkSync('/proc/self/ns/net');
  const childScript=String.raw`
   const fs=require('node:fs');
   const actual=fs.readlinkSync('/proc/self/ns/net');
