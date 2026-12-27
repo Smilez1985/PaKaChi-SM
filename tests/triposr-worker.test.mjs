@@ -53,17 +53,28 @@ test('legacy launcher is explicit and does not probe',()=>{
 
 test('Linux network namespace is inherited by a spawned child', {skip:process.env.PAKACHI_TEST_TRIPOSR_NAMESPACE!=='1'?'requires explicit Linux namespace integration environment':false},()=>{
  assert.equal(process.platform,'linux','namespace integration requires Linux');
- const childScript=[
-  "const fs=require('node:fs');",
-  "const interfaces=fs.readdirSync('/sys/class/net');",
-  "const ipv4=fs.readFileSync('/proc/net/route','utf8').trim().split('\\n').slice(1);",
-  "const ipv6=fs.readFileSync('/proc/net/ipv6_route','utf8').trim().split('\\n').filter(Boolean);",
-  "if(interfaces.some(x=>x!=='lo')||ipv4.length||ipv6.some(x=>{const f=x.trim().split(/\\s+/);return f.at(-1)!=='lo'||(f[1]==='00'&&(parseInt(f[8],16)&0x200)===0);}))process.exit(2);"
- ].join('');
- const parentScript="const {spawnSync}=require('node:child_process');const r=spawnSync(process.execPath,['-e',"+JSON.stringify(childScript)+"],{stdio:'inherit'});process.exit(r.status===0?0:1);";
- const result=spawnSync('unshare',['--net','--',process.execPath,'-e',parentScript],{encoding:'utf8',timeout:15000});
+ const hostNamespace=readFileSync('/proc/self/ns/net','utf8').trim();
+ const childScript=String.raw`
+  const fs=require('node:fs');
+  const actual=fs.readlinkSync('/proc/self/ns/net');
+  if(actual!==process.env.PAKACHI_EXPECTED_NETNS||actual===process.env.PAKACHI_HOST_NETNS)process.exit(2);
+ `;
+ const parentScript=String.raw`
+  const fs=require('node:fs');
+  const {spawnSync}=require('node:child_process');
+  const expected=fs.readlinkSync('/proc/self/ns/net');
+  if(expected===process.env.PAKACHI_HOST_NETNS)process.exit(3);
+  const result=spawnSync(process.execPath,['-e',${JSON.stringify(childScript)}],{
+   env:{...process.env,PAKACHI_EXPECTED_NETNS:expected},stdio:'inherit'
+  });
+  process.exit(result.status===0?0:1);
+ `;
+ const result=spawnSync('unshare',['--net','--',process.execPath,'-e',parentScript],{
+  encoding:'utf8',timeout:15000,
+  env:{...process.env,PAKACHI_HOST_NETNS:hostNamespace}
+ });
  assert.ifError(result.error);
- assert.equal(result.status,0,result.stderr||'namespace child retained unexpected network interfaces or routes');
+ assert.equal(result.status,0,result.stderr||'network namespace was not isolated or inherited by the child');
 });
 
 test('Linux namespace has no route for reserved TCP, UDP and DNS destinations',{skip:process.env.PAKACHI_TEST_TRIPOSR_NAMESPACE!=='1'?'requires explicit Linux namespace integration environment':false},()=>{
