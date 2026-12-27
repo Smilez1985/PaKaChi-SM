@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-- 2026-12-27: Local-First-Fernzugang dokumentiert; Caddy/DuckDNS und Secure MCP Tunnel als optionale Wege, lokale Nutzung ohne öffentliche URL. Playwright-Wurzelfix für eingeklappten Remote-Bereich durch Verify-CI #52093811817 bestätigt. Research-Protokoll für Generatoren, Rigging und Morph-Korrespondenz ergänzt; keine neuen Modellbenchmarks durchgeführt.
+- 2026-12-27: Local-First-Fernzugang dokumentiert; Caddy als vorhandener, optionaler Reverse Proxy auf separatem Host; DuckDNS als unabhängiger DDNS-Dienst; lokaler Vollbetrieb ohne beide. Split DNS für LAN-Zugriff dokumentiert. Playwright-Wurzelfix für eingeklappten Remote-Bereich durch Verify-CI #52093811817 bestätigt. Research-Protokoll für Generatoren, Rigging und Morph-Korrespondenz ergänzt; keine neuen Modellbenchmarks durchgeführt.
 
 ### Added
 - Zustandsabhängiger TripoSR-Worker-Schalter in der lokalen Laufzeitverwaltung: „Worker starten“ lädt Modell/Assets vor und hält den persistenten JSONL-Worker bereit; bei aktivem Worker wechselt dieselbe Schaltfläche auf „Worker stoppen“. Stop wird während eines aktiven Generierungsauftrags bzw. bei belegtem Worker verweigert; der Prozess erhält ein vollständiges JSONL-Stop-Signal und bekommt bis zu fünf Sekunden zum geordneten Beenden, bevor ein Signal-Fallback greift. Status wird über die lokale Session-/CSRF-geschützte API gemeldet. Unit-/UI-Regressionen ergänzt; CI-Ausführung steht aus. Stand: 2026-12-21.

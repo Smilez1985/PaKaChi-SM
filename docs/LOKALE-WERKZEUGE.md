@@ -39,9 +39,9 @@ Blender/Python unter **Programme und GPU prüfen** mit ihren tatsächlichen Prog
 
 `npm run dev` bleibt der Entwicklungs-Webserver ohne lokale Programme. Für diese Werkzeuge den lokalen Start verwenden. Port und Datenordner lassen sich direkt mit `node server/local.mjs --port 8787 --directory /absoluter/pfad --open` wählen, nachdem die Anwendung gebaut wurde.
 
-## Vorhandenen Caddy mit DuckDNS verwenden
+## Optionalen Reverse Proxy anbinden
 
-Du brauchst keine weitere öffentliche Portfreigabe. Trage deine bestehende HTTPS-Adresse ein, zum Beispiel `https://deinname.duckdns.org/pakachi/mcp`. Mit **Caddy-Abschnitt erstellen** erhältst du die passenden MCP- und OAuth-Routen für deinen vorhandenen Siteblock. Caddy, DuckDNS und die bestehende Routerweiterleitung bleiben unter deiner Verwaltung.
+PaKaChi funktioniert vollständig ohne Reverse Proxy und ohne Dynamic-DNS-Dienst. Dieser Abschnitt ist ausschließlich für Betreiber gedacht, die bereits einen Reverse Proxy besitzen. PaKaChi installiert Caddy nicht, startet ihn nicht und verwaltet weder dessen Konfiguration noch DNS, Zertifikate oder Router. Dein vorhandener Caddy kann auf einem separaten Gerät (beispielsweise einem Raspberry Pi) weiterlaufen. DuckDNS ist ein unabhängiger Dynamic-DNS-Dienst, der einen Namen auf die aktuelle öffentliche IP aktualisiert; er ist keine PaKaChi-Abhängigkeit. Das optionale Caddy-DuckDNS-DNS-Provider-Modul wird nur benötigt, wenn Caddy selbst DNS-01-Challenges über DuckDNS lösen soll.
 
 | Standort von Caddy | PaKaChi-Listener | Interne Adresse im Caddy-Abschnitt |
 | --- | --- | --- |
@@ -49,11 +49,15 @@ Du brauchst keine weitere öffentliche Portfreigabe. Trage deine bestehende HTTP
 | Auf einem anderen LAN-Rechner | Auch im LAN | Interne IP des PaKaChi-Rechners, z. B. `192.168.1.20:8787` |
 | Caddy im Container | Vom Container erreichbarer Listener | Aus dem Container erreichbare Hostadresse und Port; Container-Loopback ist nicht der Windows-Host |
 
-Bei LAN-Betrieb nur den erforderlichen internen Zugriff vom Proxy erlauben. Die Verwaltung unter `/api/local/` und die Oberfläche werden vom erzeugten Abschnitt nicht weitergeleitet und zusätzlich vom Dienst auf direkte Loopback-Anfragen beschränkt. Auch bei LAN-Listener die Anwendung am PaKaChi-Rechner über `127.0.0.1` öffnen.
+Bei Caddy auf einem separaten Gerät muss PaKaChi zusätzlich auf einer LAN-Schnittstelle erreichbar sein (nicht nur `127.0.0.1`); den Listener entsprechend auf LAN-Bindung konfigurieren und die Firewall auf den Proxy-Rechner begrenzen. Im Caddy-Upstream muss die feste LAN-IP des PaKaChi-PCs mit Port stehen, niemals `127.0.0.1` – diese Adresse würde auf dem Raspberry Pi selbst zeigen. Oberfläche und lokale Verwaltung nicht ins LAN oder Internet freigeben.
 
 Der Abschnitt enthält MCP, OAuth-Registrierung, Anmeldung, Token, Widerruf, die wartende Verbindungsanfrage und beide erforderlichen Well-known-Metadatenpfade. Bei bereits vorhandenen `handle`-/`route`-Regeln die Zuordnung in den bestehenden Siteblock einpassen. PaKaChi ändert oder lädt deinen Caddy nicht selbst neu.
 
 Die HTTPS-MCP-Adresse im externen MCP-Client beziehungsweise in ChatGPT als eigenen MCP-Server eintragen. Der Client verwendet OAuth mit PKCE. Eine neue Anmeldung erscheint unter **Verbindungsanfragen** mit Clientname und Rücksprungadresse. Dort erlauben oder ablehnen. Es gibt keine automatische Freigabe. Nach Neustart oder Abschalten sind erteilte Tokens ungültig; nach Änderung der öffentlichen Adresse erneut verbinden. Öffentlich erreichbar ist damit noch kein angemeldeter Zugriff.
+
+## Alternative: Secure MCP Tunnel
+
+Der Secure MCP Tunnel ist ein unabhängiger alternativer Fernzugang. Er ist ebenfalls nicht erforderlich, wenn PaKaChi lokal verwendet wird oder bereits ein eigener Reverse Proxy vorhanden ist.
 
 ## Secure MCP Tunnel innerhalb PaKaChi bedienen
 
