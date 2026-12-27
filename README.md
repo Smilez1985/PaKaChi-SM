@@ -21,7 +21,7 @@ npm run local -- --open
 
 Die angezeigte Adresse öffnen, normalerweise `http://127.0.0.1:8787`. `npm run dev` bleibt für die Webentwicklung verfügbar. Unter Windows übernimmt **Start-Windows.cmd** den Start. Ein EXE-Installer ist noch nicht vorhanden. Der archivierte Bildplayer lässt sich separat über `public/legacy/pakachi/index.html` öffnen.
 
-**Lokale Werkzeuge** konfiguriert Blender/Python, GPU-Prüfung, Dateien, Rechenaufträge, Caddy/DuckDNS, den offiziellen Secure MCP Tunnel und optionale ACP-Agenten. Dein vorhandener Reverse Proxy genügt; der Tunnel verbindet sich ausgehend. [Einrichten und verbinden](docs/LOKALE-WERKZEUGE.md).
+**Lokale Werkzeuge** konfiguriert Blender/Python, GPU-Prüfung, Dateien, Rechenaufträge, optionale ACP-Agenten. Die lokale Nutzung benötigt weder Caddy noch DuckDNS, öffentliche URL, Portfreigabe oder Tunnel. Caddy/DuckDNS und Secure MCP Tunnel sind alternative, ausdrücklich konfigurierte Fernzugänge. [Einrichten und verbinden](docs/LOKALE-WERKZEUGE.md).
 
 ## Player und Studio
 
@@ -63,7 +63,7 @@ Assistent, 3D-Generator und Rigging-Dienst haben unabhängig wählbare Profile u
 
 Ein Zustand wie `idle`, `talking`, `thinking` oder `working` bleibt bis zur nächsten Anforderung aktiv. Moves sind gespeicherte einmalige oder wiederholte Bewegungen. Verfügbar sind die Fähigkeiten des ausgewählten Avatars.
 
-MQTT und MCP sind zunächst ausgeschaltet. Für lokale Programme und den Zugang über Caddy oder Secure MCP Tunnel den [integrierten MCP-Arbeitsplatz](docs/LOKALE-WERKZEUGE.md) verwenden. Der Python-MCP-Server mit MQTT bleibt als getrennter Steuerungsweg verfügbar. Während der Studio-Bearbeitung werden externe Wiedergabebefehle abgewiesen. [Python-MCP](docs/PYTHON-MCP.md) · [Steuerungsprotokoll](docs/ANSTEUERUNG.md) · [Studio über MCP](docs/MCP-STUDIO.md).
+MQTT und MCP sind zunächst ausgeschaltet. Für lokale Programme sowie optional den Zugang über Caddy oder Secure MCP Tunnel den [integrierten MCP-Arbeitsplatz](docs/LOKALE-WERKZEUGE.md) verwenden. Der Python-MCP-Server mit MQTT bleibt als getrennter Steuerungsweg verfügbar. Während der Studio-Bearbeitung werden externe Wiedergabebefehle abgewiesen. [Python-MCP](docs/PYTHON-MCP.md) · [Steuerungsprotokoll](docs/ANSTEUERUNG.md) · [Studio über MCP](docs/MCP-STUDIO.md).
 
 ## Entwicklung
 
