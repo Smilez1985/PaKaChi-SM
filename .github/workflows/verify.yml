@@ -39,6 +39,10 @@ jobs:
       - run: npm ci
       - run: npm run audit:dependencies
       - run: npm test
+      - name: Linux TripoSR network namespace integration (required)
+        run: |
+          sudo unshare --net -- true
+          sudo env PATH="$PATH" PAKACHI_TEST_TRIPOSR_NAMESPACE=1 node --test tests/triposr-worker.test.mjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
