@@ -28,7 +28,15 @@ export function connectionDetails(publicUrl,localUrl){
 }
 export function caddySnippet(publicUrl,upstream='127.0.0.1:8787'){
  if(!publicUrl)return '';
- settingsSchema.parse({publicUrl});if(!/^(?:127\.0\.0\.1|localhost|[a-zA-Z0-9._-]+):[0-9]{1,5}$/.test(upstream))throw Error('Ungültiger interner Upstream.');
+ settingsSchema.parse({publicUrl});
+ if(typeof upstream!=='string'||upstream!==upstream.trim()||upstream.length>255)throw Error('Ungültiger interner Upstream.');
+ const authority=/^(.+):([0-9]{1,5})$/.exec(upstream);
+ if(!authority)throw Error('Ungültiger interner Upstream.');
+ const port=Number(authority[2]);
+ if(!Number.isInteger(port)||port<1||port>65535)throw Error('Ungültiger interner Upstream.');
+ let target;
+ try{target=new URL('http://'+upstream);}catch{throw Error('Ungültiger interner Upstream.');}
+ if(target.username||target.password||target.pathname!=='/'||target.search||target.hash||! /^(?:localhost|[a-z0-9._-]+|\\[[0-9a-f:.]+\\])$/i.test(target.hostname))throw Error('Ungültiger interner Upstream.');
  const {resource,prefix}=connectionDetails(publicUrl,'');
  const routes=[resource.pathname,`${prefix}/authorize`,`${prefix}/token`,`${prefix}/register`,`${prefix}/revoke`,`${prefix}/oauth-wait/*`,'/.well-known/oauth-protected-resource'+resource.pathname,'/.well-known/oauth-authorization-server'+prefix];
  return `# In deinen vorhandenen Caddy-Siteblock für ${resource.hostname} einfügen.\n# Bei Caddy auf einem anderen Rechner: interne PaKaChi-IP statt 127.0.0.1.\n@pakachi_mcp path ${routes.join(' ')}\nhandle @pakachi_mcp {\n    reverse_proxy ${upstream} {\n        flush_interval -1\n    }\n}\n# /api/local und die Verwaltungsoberfläche werden nicht weitergeleitet.\n`;

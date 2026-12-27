@@ -84,7 +84,10 @@ test('assets reject traversal, symlink escapes, malformed or conflicting chunks 
  await assert.rejects(()=>f.app.assets.upload({name:'input.txt',uploadId:a.uploadId,offset:1,data:'eA=='}),/Konflikt/);
  const finished=await f.app.assets.upload({name:'input.txt',uploadId:a.uploadId,offset:a.nextOffset,data:Buffer.from('world').toString('base64'),final:true});assert.equal(Buffer.from((await f.app.assets.read(finished.asset.id)).data,'base64').toString(),'hello world');
  const file=await f.app.assets.file(finished.asset.id);await rm(file);let symlinkCreated=false;try{await symlink(join(f.directory,'settings.json'),file);symlinkCreated=true;}catch(error){if(!['EPERM','EACCES'].includes(error.code))throw error;t.diagnostic('Symlink-Sicherheitsfall mangels Windows-Symlink-Berechtigung nicht ausgeführt.');}if(symlinkCreated)await assert.rejects(()=>f.app.assets.read(finished.asset.id),/außerhalb/);
- assert.throws(()=>caddySnippet('https://example.com/mcp','host:8787\nroute'),/Upstream/);
+ assert.equal(caddySnippet('https://example.com/mcp','192.168.1.20:8787').includes('reverse_proxy 192.168.1.20:8787'),true);
+ assert.equal(caddySnippet('https://example.com/mcp','pakachi-pc.lan:8787').includes('reverse_proxy pakachi-pc.lan:8787'),true);
+ assert.equal(caddySnippet('https://example.com/mcp','[::1]:8787').includes('reverse_proxy [::1]:8787'),true);
+ for(const invalid of ['host:0','host:65536','host:99999','host:8787/path','user@host:8787','host:8787\\nroute','host:8787\\r\\nroute','host:8787 '])assert.throws(()=>caddySnippet('https://example.com/mcp',invalid),/Upstream/);
 });
 
 test('long jobs are cancellable, cannot overlap compute work, and preserve interruption status',async t=>{
