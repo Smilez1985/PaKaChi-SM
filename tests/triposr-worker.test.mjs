@@ -66,18 +66,22 @@ test('Linux network namespace is inherited by a spawned child', {skip:process.en
  assert.equal(result.status,0,result.stderr||'namespace child retained unexpected network interfaces or routes');
 });
 
-test('Linux namespace blocks external TCP, UDP and DNS socket attempts',{skip:process.env.PAKACHI_TEST_TRIPOSR_NAMESPACE!=='1'?'requires explicit Linux namespace integration environment':false},()=>{
+test('Linux namespace has no route for reserved TCP, UDP and DNS destinations',{skip:process.env.PAKACHI_TEST_TRIPOSR_NAMESPACE!=='1'?'requires explicit Linux namespace integration environment':false},()=>{
  assert.equal(process.platform,'linux');
  const script=String.raw`
- const net=require('node:net'),dgram=require('node:dgram'),dns=require('node:dns').promises;
- const targets=[['1.1.1.1',443],['2606:4700:4700::1111',443]];
- const tcp=(host,port)=>new Promise(resolve=>{const s=net.connect({host,port});s.setTimeout(1500);s.on('connect',()=>{s.destroy();resolve(false);});s.on('error',()=>resolve(true));s.on('timeout',()=>{s.destroy();resolve(true);});});
- const udp=()=>new Promise(resolve=>{const s=dgram.createSocket('udp4');s.on('error',()=>{s.close();resolve(true);});s.send(Buffer.from([0]),53,'1.1.1.1',e=>{s.close();resolve(Boolean(e));});});
- Promise.all([...targets.map(x=>tcp(...x)),udp(),dns.lookup('example.com',{all:true}).then(()=>false,()=>true)]).then(results=>{if(results.some(x=>!x))process.exitCode=2;});
+ const fs=require('node:fs'),net=require('node:net'),dgram=require('node:dgram'),dns=require('node:dns').promises;
+ const routes=fs.readFileSync('/proc/net/route','utf8').trim().split('\n').slice(1);
+ if(routes.length)throw Error('unexpected IPv4 route');
+ const host='192.0.2.1';
+ const tcp=()=>new Promise((resolve,reject)=>{const s=net.connect({host,port:443});s.setTimeout(1500,()=>{s.destroy();reject(Error('TCP timeout is not proof of isolation'));});s.once('connect',()=>{s.destroy();reject(Error('TCP unexpectedly connected'));});s.once('error',e=>{s.destroy();if(['ENETUNREACH','EHOSTUNREACH'].includes(e.code))resolve();else reject(e);});});
+ // A successful UDP send callback means only local queue acceptance, not delivery.
+ const udp=()=>new Promise((resolve,reject)=>{const s=dgram.createSocket('udp4');s.once('error',e=>{s.close();if(['ENETUNREACH','EHOSTUNREACH'].includes(e.code))resolve();else reject(e);});s.send(Buffer.from([0]),53,host,e=>{s.close();if(e&&!['ENETUNREACH','EHOSTUNREACH'].includes(e.code))reject(e);else resolve();});});
+ const resolver=new dns.Resolver({timeout:500,tries:1});resolver.setServers([host]);
+ Promise.all([tcp(),udp(),resolver.resolve4('example.test').then(()=>{throw Error('DNS unexpectedly resolved');},e=>{if(!['ETIMEOUT','ECONNREFUSED','ENOTFOUND','ESERVFAIL'].includes(e.code))throw e;})]).catch(e=>{console.error(e);process.exitCode=2;});
  `;
  const result=spawnSync('unshare',['--net','--',process.execPath,'-e',script],{encoding:'utf8',timeout:15000});
  assert.ifError(result.error);
- assert.equal(result.status,0,result.stderr||'external socket attempt unexpectedly succeeded');
+ assert.equal(result.status,0,result.stderr||'reserved network route test failed');
 });
 
 test('stop escalates to SIGKILL when a real worker ignores SIGTERM',{skip:process.platform==='win32'?'requires POSIX executable and signals':false,timeout:15000},async()=>{
