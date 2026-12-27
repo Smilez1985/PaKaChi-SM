@@ -10,7 +10,9 @@ import {ModelSwitchHistory} from './model-switch-history.ts';
 import {mountGenerationPanel} from './generation-panel.ts';
 import type {ProjectRevision} from './ai-jobs.ts';
 import {verifyImageReferenceSourceAsset} from './image-reference.ts';
+import {verifyStudioDeformationSnapshots} from './studio-deformation-review.ts';
 import type {ImageReferenceDocument} from './image-reference.ts';
+import {validateImageReferenceFormPairManifests} from './image-reference-crop.ts';
 import type {ImageReferenceGenerationManifest} from './image-reference-crop.ts';
 import type {Cluster2DSemanticCatalog} from './cluster-2d-classifier.ts';
 import {mountAssistantPanel} from './assistant-panel.ts';
@@ -20,14 +22,16 @@ import {mountClusterFormComparison} from './cluster-form-comparison-panel.ts';
 import './style.css';
 import {mountOptions,translate} from './options.ts';
 import { StudioEditor, encodeModel, decodeModel } from './studio-editor.ts';
-import { parseProject } from './studio-data.ts';
+import { parseProject, emptyStudio, copyStudioDeformationReviews } from './studio-data.ts';
 import type { StudioProject } from './studio-data.ts';
+import {selectStudioForm} from './studio-form-model-pair.ts';
+import {prepareDraftRigPair} from './draft-rig-pair.ts';
 import { StateMachine, STATES } from './control.ts';
 import { mountAgentPanel } from './agent-panel.ts';
 import { availableMoves, importedAvatar, parseCatalog, catalogChoices } from './catalog.ts';
 import type { Avatar, Move } from './catalog.ts';
 import { Playback } from './playback.ts';
-import { disposeModel, parseModel, modelBounds, Viewer } from './viewer.ts';
+import { disposeModel, parseModel, modelBounds, validateRenderableModel, validateRenderableAnimations, Viewer } from './viewer.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <aside class="rail">
@@ -46,7 +50,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div id="message" role="status" aria-live="polite">Model Zoo wird geladen …</div>
     <div class="workspace">
       <section class="stage-panel" aria-label="Avatar-Vorschau">
-        <div class="stage-top"><span class="pill" id="model-type">3D · TESTAVATAR</span><button id="reset-camera" class="text-button">Ansicht zurücksetzen ↺</button></div>
+        <div class="stage-top"><span class="pill" id="model-type">3D · TESTAVATAR</span><button id="form-switch" class="text-button" hidden>Zur anderen Form wechseln</button><button id="form-rig-pair" class="text-button" hidden>Beide Formen riggen</button><button id="reset-camera" class="text-button">Ansicht zurücksetzen ↺</button></div>
         <div class="view-tools"><label>Ansicht<select id="view-side"><option value="">Frei drehen</option><option value="front">Vorne</option><option value="back">Hinten</option><option value="left">Links</option><option value="right">Rechts</option><option value="top">Oben</option><option value="bottom">Unten</option></select></label><button id="view-roll-left" title="Ansicht 90 Grad nach links rollen">↶ 90°</button><button id="view-roll-right" title="Ansicht 90 Grad nach rechts rollen">↷ 90°</button></div><div id="viewport"></div><iframe id="legacy-frame" class="legacy-frame" title="PaKaChi Originalplayer mit Tierform und Arbeitsform"></iframe>
         <div class="stage-caption"><div><h2 id="avatar-name">Wird geladen …</h2><p id="avatar-description"></p></div><span class="live-badge" id="activity">Bereit</span></div>
         <p class="camera-help">Mitte halten: frei drehen · rechts ziehen: verschieben · Mausrad: zoomen</p>
@@ -99,6 +103,7 @@ function selectAvatar(id:string){
 let loaded: Avatar | null = null;
 let studio = false;
 let modelEpoch=0;
+let pairRigging=false;
 function generationTarget():ProjectRevision {const info=editor?.inspect();return info?{session:info.session,revision:info.revision}:{session:`model-${modelEpoch}`,revision:0};}
 let editor: StudioEditor | null = null;
 type ModelSnapshot={kind:'original'}|{kind:'project';project:StudioProject;dirty:boolean;identity:Pick<Avatar,'id'|'model'|'rigVersion'>};
@@ -106,6 +111,51 @@ const modelHistory=new ModelSwitchHistory<ModelSnapshot>(value=>JSON.stringify(v
 function captureModel():ModelSnapshot|null {
   if(editor&&loaded)return {kind:'project',project:editor.exportProject(),dirty:editor.dirty,identity:{id:loaded.id,model:loaded.model,rigVersion:loaded.rigVersion}};
   return original?{kind:'original'}:null;
+}
+function renderFormSwitch(){
+ const button=el<HTMLButtonElement>('form-switch'),rigButton=el<HTMLButtonElement>('form-rig-pair'),pair=editor?.exportProject().formModels;
+ const formSelect=el<HTMLDivElement>('studio-editor').querySelector<HTMLSelectElement>('#cluster-current-form');if(pair&&formSelect)formSelect.value=pair.activeForm;
+ button.hidden=!pair||!loaded||original;button.disabled=busy||!pair;
+ rigButton.hidden=!pair||!loaded||original;rigButton.disabled=busy||pairRigging||!pair;
+ rigButton.textContent=pairRigging?(options.language==='de'?'Beide Formen werden geriggt …':'Rigging both forms …'):(options.language==='de'?'Beide Formen riggen':'Rig both forms');
+ if(pair){const target=pair.activeForm==='animal'?pair.humanoid:pair.animal;button.textContent=options.language==='de'?(pair.activeForm==='animal'?'Tierform aktiv · Arbeitsform anzeigen':'Arbeitsform aktiv · Tierform anzeigen'):(pair.activeForm==='animal'?'Animal active · show work form':'Work form active · show animal form');button.title=target.label;rigButton.title=options.language==='de'?'Erstellt zwei getrennte, prüfpflichtige Rig-Entwürfe.':'Creates two separate draft rigs that require review.';}
+}
+async function rigBothForms(){
+ if(busy||pairRigging||!editor||!loaded||original)return;
+ if(editor.interactionActive){message('Bewegung zuerst beenden, bevor beide Formen geriggt werden.',true);return;}
+ const sourceEditor=editor,sourceAvatar=loaded,current=sourceEditor.exportProject(),pair=current.formModels;
+ if(!pair)return;
+ const expected=generationTarget(),controller=new AbortController();
+ pairRigging=true;busy=true;fetchController?.abort();fetchController=controller;syncPlayback();renderCatalog();renderFormSwitch();
+ message(options.language==='de'?'Rig-Entwürfe für Tier- und Arbeitsform werden getrennt erstellt …':'Preparing separate animal and work-form draft rigs …');
+ let handedOff=false;
+ const valid=()=>{const now=generationTarget();return !controller.signal.aborted&&editor===sourceEditor&&loaded===sourceAvatar&&!sourceEditor.interactionActive&&now.session===expected.session&&now.revision===expected.revision;};
+ try{
+  const result=await prepareDraftRigPair(pair,controller.signal,current.semanticCatalog);
+  if(!valid())throw new Error('Studio-Projekt wurde während der Rig-Erstellung geändert.');
+  const active=result.formModels[result.formModels.activeForm];
+  const next=parseProject({...current,model:active.model,studio:active.studio??emptyStudio(),generationReference:active.generationReference,formModels:result.formModels,clusterSkinAnatomyProposals:{animal:result.skinAnatomy.animal.report,humanoid:result.skinAnatomy.humanoid.report}});
+  if(fetchController===controller)fetchController=null;
+  busy=false;
+  const accepted=await loadAvatar(undefined,undefined,next,valid,{confirm:true});handedOff=true;
+  if(accepted)message(options.language==='de'?`Beide Rig-Entwürfe erstellt: Tierform ${result.reports.animal.bones} Knochen, Arbeitsform ${result.reports.humanoid.bones} Knochen. Anatomie-Vorschläge: Tier ${result.skinAnatomy.animal.report.classified} sicher / ${result.skinAnatomy.animal.report.ambiguous+result.skinAnatomy.animal.report.unmapped} offen, Arbeit ${result.skinAnatomy.humanoid.report.classified} sicher / ${result.skinAnatomy.humanoid.report.ambiguous+result.skinAnatomy.humanoid.report.unmapped} offen. Im Studio prüfen; keine automatische Übernahme.`:`Both draft rigs created: animal ${result.reports.animal.bones} bones, work form ${result.reports.humanoid.bones} bones. Anatomy proposals: animal ${result.skinAnatomy.animal.report.classified} confident / ${result.skinAnatomy.animal.report.ambiguous+result.skinAnatomy.animal.report.unmapped} unresolved, work ${result.skinAnatomy.humanoid.report.classified} confident / ${result.skinAnatomy.humanoid.report.ambiguous+result.skinAnatomy.humanoid.report.unmapped} unresolved. Review in Studio; nothing is auto-applied.`);
+ }catch(error){message((options.language==='de'?'Rig-Erstellung abgebrochen oder fehlgeschlagen: ':'Rig preparation failed: ')+(error instanceof Error?error.message:String(error)),true);}
+ finally{
+  pairRigging=false;
+  if(!handedOff){busy=false;if(fetchController===controller)fetchController=null;syncPlayback();renderCatalog();}
+  renderFormSwitch();
+ }
+}
+async function switchForm(){
+ if(busy||!editor||!loaded)return;
+ if(editor.interactionActive){message('Bewegung zuerst beenden, bevor die Form gewechselt wird.',true);return;}
+ try{
+  const current=editor.exportProject(),pair=current.formModels;if(!pair)return;
+  const targetForm=pair.activeForm==='animal'?'humanoid':'animal',selection=selectStudioForm(pair,targetForm),target=pair[targetForm];
+  const next=parseProject({...current,model:selection.model,studio:selection.studio??emptyStudio(),generationReference:selection.generationReference,formModels:selection.formModels});
+  const accepted=await loadAvatar(undefined,undefined,next,()=>!editor?.interactionActive,{confirm:true});
+  if(accepted){message((options.language==='de'?'Form gewechselt: ':'Form switched: ')+target.label);renderFormSwitch();}
+ }catch(error){message((options.language==='de'?'Formwechsel nicht möglich: ':'Could not switch form: ')+(error instanceof Error?error.message:String(error)),true);}
 }
 function renderModelHistory(){
   const blocked=busy||!!editor?.interactionActive;
@@ -259,7 +309,7 @@ function showOriginal(remember=true): boolean {
   original = true; modelEpoch++; machine.unbind();
   el('avatar-name').textContent='PaKaChi Original';
   el('avatar-description').textContent='Panda-KI-Chimera · Tierform und Arbeitsform · 72 Transformationsbilder';
-  el('model-type').textContent='ORIGINAL · 2D';
+  el('model-type').textContent='ORIGINAL · 2D';el<HTMLButtonElement>('form-switch').hidden=true;
   renderMoves([]);syncPlayback();
   el('legacy-frame').parentElement!.classList.add('legacy');
   const frame = el<HTMLIFrameElement>('legacy-frame');
@@ -284,6 +334,8 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     if (!viewer) throw new Error('3D benötigt WebGL2/Hardwarebeschleunigung. Der Originalplayer bleibt verfügbar.');
     if(!project&&!file&&avatar?.project){project=await loadCatalogProject(avatar,import.meta.env.BASE_URL,fetchController.signal);if(token!==request||!valid())return false;}
     if(project?.imageReference?.source.asset&&!await verifyImageReferenceSourceAsset(project.imageReference))throw new Error('Das eingebettete Quellbild ist beschädigt oder stimmt nicht mit seinem SHA-256-Hash überein.');
+    if(project?.deformationSnapshots?.length&&!await verifyStudioDeformationSnapshots(project.deformationSnapshots))throw new Error('Mindestens ein gespeicherter Deformations-Snapshot ist beschädigt oder stimmt nicht mit seinem SHA-256-Inhalt überein. Das Projekt wurde nicht übernommen.');
+    if(token!==request||!valid())return false;
     let buffer: ArrayBuffer;
     if (project) {buffer = decodeModel(project.model);if(buffer.byteLength>50*1024*1024)throw new Error("Das enthaltene Modell ist größer als 50 MB.");}
     else if (file) {
@@ -300,9 +352,9 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     if (token !== request||!valid()) { return false; }
     const next: Avatar = project ? {...project.avatar,id:restore.identity?.id??avatar?.id??'local-import',model:restore.identity?.model??avatar?.model??'',rigVersion:restore.identity?.rigVersion??avatar?.rigVersion??'studio-1'} : file ? importedAvatar(file.name, gltf.animations.map(c => c.name)) : avatar!;
     const moves = availableMoves(next, gltf.animations.map(c => c.name));
-    // Validate visible geometry before replacing a working avatar.
-    const hasMesh = gltf.scene.getObjectsByProperty('isMesh', true).length > 0;
-    if (!hasMesh) { throw new Error('Das Modell enthält keine sichtbare Geometrie.'); }
+    // Validate all vertex and morph data before replacing a working avatar.
+    validateRenderableModel(gltf.scene);
+    validateRenderableAnimations(gltf.scene,gltf.animations);
     // Check studio/model compatibility before replacing the current avatar.
     let bones=0, meshes=0;gltf.scene.traverse(n=>{if(n.type==='Bone')bones++;if('isMesh' in n)meshes++;});
     if(bones>256 || project && (project.studio.boneRest.length!==bones+(project.studio.boneInsertions?.length??0) || project.studio.points.some(p=>p.mesh!==undefined && p.mesh>=meshes))) {throw new Error('Studio-Daten passen nicht zum Modell oder das Modell hat mehr als 256 Gelenke.');}
@@ -311,7 +363,7 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     if(editor?.interactionActive)throw new Error('Studio-Bewegung zuerst beenden.');
     const before=restore.remember!==false?captureModel():null;if(before)commitHistory=modelHistory.checkpoint(before);
     const semanticCatalog=project?.semanticCatalog??restore.semanticCatalog;
-    const projectSource = {format:'pakachi-studio' as const,version:1 as const,model:project?.model ?? encodeModel(buffer),avatar:{...next,moves},...(semanticCatalog?{semanticCatalog:structuredClone(semanticCatalog)}:{}),...(project?.imageReference?{imageReference:project.imageReference}:restore.imageReference?{imageReference:restore.imageReference}:{}),...(project?.generationReference?{generationReference:project.generationReference}:restore.generationReference?{generationReference:restore.generationReference}:{})};
+    const projectSource = {format:'pakachi-studio' as const,version:1 as const,model:project?.model ?? encodeModel(buffer),avatar:{...next,moves},...(semanticCatalog?{semanticCatalog:structuredClone(semanticCatalog)}:{}),...(project?.clusterFormManifests?{clusterFormManifests:structuredClone(project.clusterFormManifests)}:{}),...(project?.formModels?{formModels:structuredClone(project.formModels)}:{}),...copyStudioDeformationReviews(project??{}),...(project?.imageReference?{imageReference:project.imageReference}:restore.imageReference?{imageReference:restore.imageReference}:{}),...(project?.generationReference?{generationReference:project.generationReference}:restore.generationReference?{generationReference:restore.generationReference}:{})};
     parsed=undefined; // Ownership passes to the candidate, including preparation failures.
     const prepared=candidate=prepareAvatar({model:gltf,avatar:next,moves,source:projectSource,data:project?.studio,studio,speed:Number(el<HTMLSelectElement>('speed').value),dirty:restore.dirty??false,skeleton:el<HTMLInputElement>('skeleton').checked,resume:resumeBase,changed:refreshCapabilities,feedback:text=>message(text),playbackChanged:syncPlayback});
     // No await between the final target check and publication of the prepared candidate.
@@ -319,14 +371,14 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
     const previous={viewer,editor,playback,loaded,original,modelEpoch};
     prepared.viewer.onFrame=viewer.onFrame;
     const restoreBinding=machine.checkpointBinding();
-    const restoreUI=checkpointElements(['viewport','studio-editor','moves','capabilities','move-count','avatar-cards','avatar-select','avatar-count','avatar-name','avatar-description','model-type','player-controls','studio-controls','legacy-controls','pause','timeline','activity','model-undo','model-redo','model-history-note','message'].map(id=>el(id)));
+    const restoreUI=checkpointElements(['viewport','studio-editor','moves','capabilities','move-count','avatar-cards','avatar-select','avatar-count','avatar-name','avatar-description','model-type','player-controls','studio-controls','legacy-controls','pause','timeline','activity','model-undo','model-redo','model-history-note','form-switch','message'].map(id=>el(id)));
     const legacyStage=el('legacy-frame').parentElement!,wasLegacy=legacyStage.classList.contains('legacy');
     const cleanupErrors=installAtomically(()=>{
       viewer=prepared.viewer as Viewer;editor=prepared.editor;playback=prepared.playback;loaded={...next,moves};original=false;modelEpoch++;
       el('viewport').replaceChildren(prepared.stage);el('studio-editor').replaceChildren(prepared.editorHost);
       legacyStage.classList.remove('legacy');el('player-controls').hidden=studio;el('studio-controls').hidden=!studio;el('legacy-controls').hidden=true;
       renderCatalog();el('avatar-name').textContent=next.name;el('avatar-description').textContent=next.description;
-      el('model-type').textContent=next.id.startsWith('saved-')?'3D · EIGENER AVATAR':next.id==='local-import'?'3D · EIGENER IMPORT':'3D · KATALOGAVATAR';
+      el('model-type').textContent=next.id.startsWith('saved-')?'3D · EIGENER AVATAR':next.id==='local-import'?'3D · EIGENER IMPORT':'3D · KATALOGAVATAR';renderFormSwitch();
       const states=Object.fromEntries(Object.entries(next.states??{}).filter(([,id])=>moves.some(m=>m.id===id)));
       machine.bind({capability:{id:next.id,name:next.name,moves,states:Object.keys(states)},setState:state=>playback!.setBaseMove(states[state]),playMove:id=>{playback!.play(id);}},prepared.initialState);
       refreshCapabilities();
@@ -357,6 +409,7 @@ async function loadAvatar(avatar?: Avatar, file?: File, project?: StudioProject,
 async function boot(): Promise<void> {
   el('model-undo').onclick=()=>{void travelModel('undo');};el('model-redo').onclick=()=>{void travelModel('redo');};
   window.addEventListener('pakachi-options',renderModelHistory);
+  window.addEventListener('pakachi-options',renderFormSwitch);
   const zoo=zooPanel=mountLocalZoo(el('local-zoo-host'),{
     ready:()=>!busy&&!editor?.interactionActive,canSave:()=>!!editor,target:()=>!editor?.interactionActive?generationTarget():null,
     capture:()=>!busy&&editor&&!editor.interactionActive?editor.exportProject():null,
@@ -366,7 +419,7 @@ async function boot(): Promise<void> {
   },()=>options.language);
   window.addEventListener('pakachi-options',renderCatalog);
   const agents = mountAgentPanel(rpc);
-  const formComparison = mountClusterFormComparison(el('form-comparison-host'), () => editor?.exportProject().semanticCatalog);
+  const formComparison = mountClusterFormComparison(el('form-comparison-host'), () => editor?.exportProject().semanticCatalog, () => editor?.exportProject().clusterFormManifests, pair => editor?.setClusterFormManifests(pair));
   const runtime=mountLocalRuntimePanel(el<HTMLButtonElement>('runtime-open'),{connectPlayer:agents.connectLocal,importModel:async file=>{if(busy)return false;const loaded=await loadAvatar(undefined,file);if(loaded)changeView(true);return loaded;}},()=>options.language);
   mountAssistantPanel(document.querySelector('.agent-panel')!,rpc,()=>options.language,localStorage,undefined,(id,poses,session,revision)=>{if(busy||!editor)throw Error('Studio nicht verfügbar.');return editor.previewSequence(id,poses,session,revision);},(id,corrected,session,revision)=>{if(busy||!editor)throw Error('Studio nicht verfügbar.');const current=editor.inspect();if(current.session!==session||current.revision!==revision)throw Error('Studio-Stand hat sich geändert.');return editor.previewAutomaticSkinCorrection(id,corrected);});
   generationPanel=mountGenerationPanel(el('generation-host'),{
@@ -376,6 +429,46 @@ async function boot(): Promise<void> {
       if(busy)return Promise.resolve(false);
       const guard=()=>{const now=generationTarget();return valid()&&studio&&!editor?.interactionActive&&now.session===expected.session&&now.revision===expected.revision;};
       return loadAvatar(undefined,new File([Uint8Array.from(bytes).buffer],'3D-Entwurf.glb',{type:'model/gltf-binary'}),undefined,guard,{imageReference:reference,generationReference,semanticCatalog});
+    },
+    adoptPair:async(bytes,expected,valid,reference,manifests,forms,semanticCatalog)=>{
+      if(busy||!editor)return false;
+      validateImageReferenceFormPairManifests(reference,manifests,forms);
+      const guard=()=>{const now=generationTarget();return valid()&&studio&&!editor?.interactionActive&&now.session===expected.session&&now.revision===expected.revision;};
+      let animal:Awaited<ReturnType<typeof parseModel>>|undefined,humanoid:Awaited<ReturnType<typeof parseModel>>|undefined;
+      try{
+        animal=await parseModel(bytes[0].slice().buffer);
+        humanoid=await parseModel(bytes[1].slice().buffer);
+        if(!guard())return false;
+        // Both forms must pass the same full geometry preflight before project construction.
+        validateRenderableModel(animal.scene);
+        validateRenderableModel(humanoid.scene);
+        validateRenderableAnimations(animal.scene,animal.animations);
+        validateRenderableAnimations(humanoid.scene,humanoid.animations);
+        const avatarId=manifests[0].selection.avatar.id;
+        if(manifests[1].selection.avatar.id!==avatarId||manifests[0].selection.form.id!==forms[0].formId||manifests[1].selection.form.id!==forms[1].formId)throw new Error('form-pair-provenance-mismatch');
+        const current=editor.exportProject();
+        const animalModel=encodeModel(bytes[0].slice().buffer),humanoidModel=encodeModel(bytes[1].slice().buffer);
+        const paired=parseProject({
+          ...current,
+          model:animalModel,
+          avatar:{...current.avatar,id:avatarId,name:manifests[0].selection.avatar.label,moves:[],defaultMove:undefined,states:undefined},
+          studio:emptyStudio(),
+          imageReference:reference,
+          generationReference:manifests[0],
+          semanticCatalog:semanticCatalog??current.semanticCatalog,
+          clusterFormManifests:undefined,
+          formModels:{
+            avatarId,activeForm:'animal',
+            animal:{formId:forms[0].formId,label:forms[0].label,model:animalModel,generationReference:manifests[0]},
+            humanoid:{formId:forms[1].formId,label:forms[1].label,model:humanoidModel,generationReference:manifests[1]},
+          },
+        });
+        if(!guard())return false;
+        return await loadAvatar(undefined,undefined,paired,guard,{confirm:true});
+      }finally{
+        if(animal)disposeModel(animal.scene);
+        if(humanoid)disposeModel(humanoid.scene);
+      }
     },
   },()=>options.language,localStorage);
   try { viewer = new Viewer(el('viewport')); }
@@ -393,6 +486,8 @@ async function boot(): Promise<void> {
   el('player-tab').onclick = () => changeView(false);
   el('studio-tab').onclick = () => changeView(true);
   el('back-player').onclick = () => changeView(false);
+  el('form-switch').onclick=()=>{void switchForm();};
+  el('form-rig-pair').onclick=()=>{void rigBothForms();};
   el('reset-camera').onclick = () => {viewer?.resetCamera();el<HTMLSelectElement>('view-side').value='';};
   el('view-side').onchange=()=>viewer?.setView(el<HTMLSelectElement>('view-side').value);
   el('view-roll-left').onclick=()=>viewer?.rollView(90);

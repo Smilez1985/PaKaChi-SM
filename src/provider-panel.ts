@@ -8,7 +8,7 @@ type Language='de'|'en';
 const labels:Record<ProviderRole,[string,string]>={assistant:['Assistent','Assistant'],generation:['3D-Generator','3D generator'],rigging:['Rigging-Dienst','Rigging service']};
 const defaultEndpoints:Partial<Record<typeof ADAPTERS[number],string>>={anthropic:'https://api.anthropic.com',ollama:'http://localhost:11434',lmstudio:'http://localhost:1234/v1'};
 const adapterNames=['OpenAI-compatible','Ollama','LM Studio','3D','Rigging','Anthropic'];
-export function mountProviderPanel(host:HTMLElement,language:()=>Language,storage:Pick<Storage,'getItem'|'setItem'>):()=>void {
+export function mountProviderPanel(host:HTMLElement,language:()=>Language,storage:Pick<Storage,'getItem'|'setItem'>,discover?:typeof import('./provider-discovery.ts').discoverModels):()=>void {
   const loaded=readProviderConfig(storage);let config=loaded.config;
   const t=(de:string,en:string)=>language()==='de'?de:en;
   host.dataset.userText=''; // Localize explicitly; preserve profile names and draft input on language changes.
@@ -38,7 +38,7 @@ export function mountProviderPanel(host:HTMLElement,language:()=>Language,storag
   field(preset,'Anbietervorlage einsetzen','Apply provider preset');
   field(name,'Profilname','Profile name');field(adapter,'Schnittstelle','Interface');field(endpoint,'API-Basisadresse (ohne Zugangsdaten)','API base URL (without credentials)');field(model,'Modell-ID','Model ID');
   const discoveryHost=document.createElement('div');form.append(discoveryHost);
-  const discovery=mountDiscoveryPanel(discoveryHost,()=>({adapter:adapter.value as typeof ADAPTERS[number],endpoint:endpoint.value}),language,id=>{model.value=id;});
+  const discovery=mountDiscoveryPanel(discoveryHost,()=>({adapter:adapter.value as typeof ADAPTERS[number],endpoint:endpoint.value}),language,id=>{model.value=id;},discover);
   // Keep an endpoint draft per interface; selecting another provider must not send to the previous one.
   const profileDrafts=new Map<string,{name:string;adapter:string;endpoint:string;model:string}>();
   const endpointDrafts=new Map<string,string>();const drafts=new Map<string,{model:string;token:string}>();let previousAdapter=adapter.value;let previousEndpoint=endpoint.value;

@@ -21,7 +21,7 @@ export function extractBundle(bytes,platform=process.platform){
  if(!files.has('tunnel-client'+exe)||!files.has('cloudflared'+exe))throw Error('Offizielle Tunnel-Binärdateien fehlen.');return files;
 }
 async function bytesOf(response,max){if(!response.ok)throw Error('Download fehlgeschlagen.');if(Number(response.headers.get('content-length'))>max)throw Error('Download zu groß.');const chunks=[];let size=0;for await(const chunk of response.body){size+=chunk.length;if(size>max)throw Error('Download zu groß.');chunks.push(Buffer.from(chunk));}return Buffer.concat(chunks);}
-export function createTunnel(settings,{fetcher=fetch,launch=launchProcess}={}){
+export function createTunnel(settings,{gateway,healthFetcher=fetch,launch=launchProcess}={}){
  const root=join(settings.root,'tunnel'),installed=join(root,'installed.json');let child=null,installing=false,state='stopped',log='',lastError=null,healthUrl=null,apiKey=process.env.CONTROL_PLANE_API_KEY??'',originKey='';
  const safe=text=>[apiKey,originKey,settings.token].filter(Boolean).reduce((v,key)=>v.split(key).join('[redacted]'),String(text));
  const append=text=>{log=(log+safe(text)).slice(-16000);};
@@ -39,12 +39,13 @@ export function createTunnel(settings,{fetcher=fetch,launch=launchProcess}={}){
    const platform={win32:'windows',linux:'linux',darwin:'darwin'}[process.platform],arch={x64:'amd64',arm64:'arm64'}[process.arch];let staging;
    try{
     if(!platform||!arch)throw Error('Betriebssystem oder Architektur nicht unterstützt.');
-    const metadata=JSON.parse((await bytesOf(await fetcher('https://api.github.com/repos/openai/tunnel-client/releases/latest',{headers:{Accept:'application/vnd.github+json','User-Agent':'PaKaChi-SM'},signal:AbortSignal.timeout(30000)}),2*1024*1024)).toString('utf8'));
+    if(!gateway?.fetchTunnelReleaseMetadata||!gateway?.downloadTunnelRelease)throw Error('Gateway nicht verfügbar; direkter Netzwerkzugriff ist gesperrt.');
+    const metadata=JSON.parse((await bytesOf(await gateway.fetchTunnelReleaseMetadata(),2*1024*1024)).toString('utf8'));
     if(!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(metadata.tag_name))throw Error('Unbekanntes Release-Format.');
     const name=`tunnel-client-${metadata.tag_name}-${platform}-${arch}.zip`,asset=metadata.assets.find(a=>a.name===name);
     const url=`https://github.com/openai/tunnel-client/releases/download/${metadata.tag_name}/${name}`;
     if(!asset||asset.browser_download_url!==url||!/^sha256:[a-f0-9]{64}$/.test(asset.digest??''))throw Error('Verifiziertes offizielles Release fehlt.');
-    const bytes=await bytesOf(await fetcher(url,{signal:AbortSignal.timeout(120000)}),80*1024*1024);const sha=createHash('sha256').update(bytes).digest('hex');if('sha256:'+sha!==asset.digest)throw Error('Release-Prüfsumme stimmt nicht.');
+    const bytes=await bytesOf(await gateway.downloadTunnelRelease({tag:metadata.tag_name,platform,arch}),80*1024*1024);const sha=createHash('sha256').update(bytes).digest('hex');if('sha256:'+sha!==asset.digest)throw Error('Release-Prüfsumme stimmt nicht.');
     const files=extractBundle(bytes);await mkdir(root,{recursive:true,mode:0o700});staging=join(root,'install-'+randomUUID());await mkdir(staging,{mode:0o700});
     for(const [name,data] of files){await writeFile(join(staging,name),data,{mode:0o700,flag:'wx'});}
     const destination=join(root,metadata.tag_name);let existing;try{existing=JSON.parse(await readFile(installed,'utf8'));}catch{/* first install */}
@@ -65,7 +66,7 @@ export function createTunnel(settings,{fetcher=fetch,launch=launchProcess}={}){
    let version=null;try{version=(await binary()).record.version;}catch{/* not installed */}
    if(child){try{
     const value=(await readFile(join(root,'health-url'),'utf8')).trim(),u=new URL(value);if(u.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(u.hostname)||u.username||u.password||u.search||u.hash)throw Error('Ungültige lokale Diagnoseadresse.');
-    healthUrl=u.origin;const r=await fetcher(healthUrl+'/readyz',{signal:AbortSignal.timeout(1500)});state=r.ok?'ready':'starting';
+    healthUrl=u.origin;const r=await healthFetcher(healthUrl+'/readyz',{signal:AbortSignal.timeout(1500)});state=r.ok?'ready':'starting';
    }catch{state='starting';}}
    return {state,version,installing,keyConfigured:!!apiKey,healthUrl,error:lastError,log:safe(log)};
   },

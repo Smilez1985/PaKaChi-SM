@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createImageReferenceCameraTransform,isValidImageReferenceCameraTransform,addImageReferenceRelation,removeImageReferenceRelation,suggestImageReferenceRelations,checkImageReferenceReadiness,validateImageReferenceDocument,editImageReferenceRectangle,reorderImageReferenceRegions,moveImageReferenceRectangle,resizeImageReferenceRectangle,isValidImageReferencePolygon,isValidImageReferencePolygonWithHoles,moveImageReferencePolygonVertex,moveImageReferencePolygonHoleVertex,splitImageReferencePolygon,splitImageReferenceRegion,simplifyImageReferencePolygon} from '../src/image-reference.ts';
+import {createImageReferenceCameraTransform,isValidImageReferenceCameraTransform,normalizeImageReferencePixelIntrinsics,addImageReferenceRelation,removeImageReferenceRelation,suggestImageReferenceRelations,checkImageReferenceReadiness,validateImageReferenceDocument,editImageReferenceRectangle,reorderImageReferenceRegions,moveImageReferenceRectangle,resizeImageReferenceRectangle,isValidImageReferencePolygon,isValidImageReferencePolygonWithHoles,moveImageReferencePolygonVertex,moveImageReferencePolygonHoleVertex,splitImageReferencePolygon,splitImageReferenceRegion,simplifyImageReferencePolygon} from '../src/image-reference.ts';
 import type {ImageReferenceDocument,ImageReferenceRegion} from '../src/image-reference.ts';
 
 const base=():ImageReferenceDocument=>({
@@ -64,6 +64,38 @@ test('rejects shared regions and ambiguous confidence values',()=>{
  assert.ok(issues.some(x=>x.message.includes('bereits Ansicht')));
  assert.ok(issues.some(x=>x.path==='regions[0].confidence'));
  assert.ok(issues.some(x=>x.path==='regions[0].confidenceEvidence'));
+});
+
+test('rejects duplicate landmark correspondences inside one view across detail crops',()=>{
+ const d=base();
+ d.regions.push({id:'r-face-detail',label:'Gesichtsdetail',kind:'detail',status:'confirmed',geometry:{type:'rectangle',x:20,y:20,width:80,height:80}});
+ d.views[0]!.regionIds.push('r-face-detail');
+ d.landmarks=[
+  {id:'eye-main',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'neutral',x:100,y:100,radiusPx:4},
+  {id:'eye-detail',correspondenceId:'left-eye',regionId:'r-face-detail',partId:'head',poseId:'neutral',x:110,y:105,radiusPx:4},
+ ];
+ const issues=validateImageReferenceDocument(d);
+ assert.ok(issues.some(issue=>issue.path==='landmarks[1].correspondenceId'&&issue.message.includes('innerhalb einer Pose und Ansicht')));
+});
+
+test('rejects landmark correspondences that span anatomical parts across views',()=>{
+ const d=base();
+ d.landmarks=[
+  {id:'eye-front',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'neutral',x:100,y:100,radiusPx:4},
+  {id:'eye-side',correspondenceId:'left-eye',regionId:'r-animal-side',partId:'ear',poseId:'neutral',x:600,y:100,radiusPx:4},
+ ];
+ const issues=validateImageReferenceDocument(d);
+ assert.ok(issues.some(issue=>issue.path==='landmarks[1].partId'&&issue.message.includes('mehreren anatomischen Parts')));
+});
+
+test('scopes landmark correspondence identity by form and pose',()=>{
+ const d=base();
+ d.landmarks=[
+  {id:'animal-eye-neutral',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'neutral',x:100,y:100,radiusPx:4},
+  {id:'animal-eye-blink',correspondenceId:'left-eye',regionId:'r-animal-front',partId:'head',poseId:'blink',x:100,y:100,radiusPx:4},
+  {id:'work-eye-neutral',correspondenceId:'left-eye',regionId:'r-work',partId:'head',poseId:'neutral',x:900,y:100,radiusPx:4},
+ ];
+ assert.deepEqual(validateImageReferenceDocument(d),[]);
 });
 
 test('requires every detected region to be linked or explicitly ignored',()=>{
@@ -268,7 +300,7 @@ test('stores and validates explicit source-pixel 2D landmarks with stable semant
  assert.ok(validateImageReferenceDocument(dangling).some(issue=>issue.path==='landmarks[0].regionId'));
  const duplicate=structuredClone(d);duplicate.landmarks![0]!.id='r-animal-front';
  assert.ok(validateImageReferenceDocument(duplicate).some(issue=>issue.path==='landmarks[0].id'));
- const invalidSemantic=structuredClone(d);invalidSemantic.landmarks![0]!.partId='Head';
+ const invalidSemantic=structuredClone(d);invalidSemantic.landmarks![0]!.partId='Head/Primary';
  assert.ok(validateImageReferenceDocument(invalidSemantic).some(issue=>issue.path==='landmarks[0].partId'));
 });
 
@@ -296,4 +328,17 @@ test('builds explicit camera-to-world transforms with documented Euler order',()
 test('rejects non-finite camera transform editor inputs',()=>{
  assert.throws(()=>createImageReferenceCameraTransform({translation:{x:0,y:Number.NaN,z:0},rotationDegrees:{x:0,y:0,z:0}}),/invalid-camera-transform-input/);
  assert.throws(()=>createImageReferenceCameraTransform({translation:{x:0,y:0,z:0},rotationDegrees:{x:0,y:0,z:Number.POSITIVE_INFINITY}}),/invalid-camera-transform-input/);
+});
+
+test('normalizes measured camera intrinsics using independent source image dimensions',()=>{
+ assert.deepEqual(normalizeImageReferencePixelIntrinsics({fxPx:800,fyPx:600,cxPx:400,cyPx:300,imageWidth:1600,imageHeight:1200}),{fx:0.5,fy:0.5,cx:0.25,cy:0.25});
+ assert.deepEqual(normalizeImageReferencePixelIntrinsics({fxPx:1200,fyPx:900,cxPx:1600,cyPx:900,imageWidth:1600,imageHeight:1800}),{fx:0.75,fy:0.5,cx:1,cy:0.5});
+});
+
+test('rejects invalid pixel intrinsics and image dimensions without producing normalized values',()=>{
+ const valid={fxPx:50,fyPx:50,cxPx:50,cyPx:50,imageWidth:100,imageHeight:100};
+ for(const patch of [
+  {imageWidth:0},{imageHeight:-1},{fxPx:0},{fyPx:-1},{cxPx:-1},{cxPx:101},{cyPx:-1},{cyPx:101},
+  {fxPx:Number.NaN},{fyPx:Number.POSITIVE_INFINITY},{cxPx:Number.NaN},{cyPx:Number.NEGATIVE_INFINITY},
+ ]) assert.throws(()=>normalizeImageReferencePixelIntrinsics({...valid,...patch}),/invalid-image-reference-pixel-intrinsics/);
 });

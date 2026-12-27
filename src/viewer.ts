@@ -52,6 +52,149 @@ export async function parseModel(buffer: ArrayBuffer): Promise<GLTF> {
   return gltf;
 }
 
+/** Reject malformed animation clips and tracks before they can enter a project. */
+export function validateRenderableAnimations(root:THREE.Object3D,clips:THREE.AnimationClip[]):{clips:number;tracks:number;keyframes:number}{
+ let tracks=0,keyframes=0;
+ const clipNames=new Set<string>();
+ for(let clipIndex=0;clipIndex<clips.length;clipIndex++){
+  const clip=clips[clipIndex];
+  if(!clip||typeof clip.name!=='string'||!clip.name.trim()||clipNames.has(clip.name))throw new Error(`form-model-invalid-animation-name-${clipIndex}`);
+  clipNames.add(clip.name);
+  if(!Number.isFinite(clip.duration)||clip.duration<0)throw new Error(`form-model-invalid-animation-duration-${clipIndex}`);
+  if(!Array.isArray(clip.tracks)||clip.tracks.length===0)throw new Error(`form-model-empty-animation-${clipIndex}`);
+  const boundProperties=new Set<string>();
+  const boundMorphTargets=new Map<string,Set<number>|null>();
+  for(let trackIndex=0;trackIndex<clip.tracks.length;trackIndex++){
+   const track=clip.tracks[trackIndex],label=`${clipIndex}-${trackIndex}`;
+   if(typeof track.name!=='string'||!track.name.trim())throw new Error(`form-model-invalid-animation-track-name-${label}`);
+   let binding:ReturnType<typeof THREE.PropertyBinding.parseTrackName>;
+   try{binding=THREE.PropertyBinding.parseTrackName(track.name);}catch{throw new Error(`form-model-invalid-animation-track-binding-${label}`);}
+   // PropertyBinding.findNode resolves names by first match. Reject ambiguous names
+   // before accepting a track, otherwise a valid-looking animation can bind the wrong bone.
+   let namedMatches=0;
+   if(binding.nodeName===root.name)namedMatches=1;
+   else{
+    root.traverse(candidate=>{if(candidate.name===binding.nodeName)namedMatches++;});
+    // findNode checks names before UUIDs. A child named like the root UUID would
+    // therefore shadow the UUID lookup and silently redirect the animation.
+    if(binding.nodeName===root.uuid){
+     if(namedMatches>0)throw new Error(`form-model-animation-target-ambiguous-${label}`);
+     namedMatches=1;
+    }
+   }
+   if(namedMatches>1)throw new Error(`form-model-animation-target-ambiguous-${label}`);
+   const resolvedNode=THREE.PropertyBinding.findNode(root,binding.nodeName);
+   if(!resolvedNode)throw new Error(`form-model-animation-target-missing-${label}`);
+   const node=resolvedNode as THREE.Object3D;
+   const property=binding.propertyName;
+   if(property!=='position'&&property!=='quaternion'&&property!=='scale'&&property!=='morphTargetInfluences')throw new Error(`form-model-animation-property-unsupported-${label}`);
+   let propertyTarget:number|null=null;
+   let expectedSize=property==='quaternion'?4:3;
+   if(property==='morphTargetInfluences'){
+    if(!(node instanceof THREE.Mesh)||!node.morphTargetInfluences)throw new Error(`form-model-animation-morph-target-missing-${label}`);
+    const target=binding.propertyIndex;
+    if(target!==undefined&&target!==null){
+     const dictionary=node.morphTargetDictionary;
+     const targetIndex=typeof target==='number'?target:dictionary&&String(target) in dictionary?dictionary[String(target)]:/^\d+$/.test(String(target))?Number(target):-1;
+     if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=node.morphTargetInfluences.length)throw new Error(`form-model-animation-morph-name-missing-${label}`);
+     propertyTarget=targetIndex;
+     expectedSize=1;
+    }else expectedSize=node.morphTargetInfluences.length;
+    const previous=boundMorphTargets.get(node.uuid);
+    if(previous===null||propertyTarget===null&&previous!==undefined||propertyTarget!==null&&previous?.has(propertyTarget))throw new Error(`form-model-animation-duplicate-binding-${label}`);
+    if(propertyTarget===null)boundMorphTargets.set(node.uuid,null);
+    else{const targets=previous??new Set<number>();targets.add(propertyTarget);boundMorphTargets.set(node.uuid,targets);}
+   }else{
+    if(binding.propertyIndex!==undefined&&binding.propertyIndex!==null)throw new Error(`form-model-animation-property-index-invalid-${label}`);
+    const bindingKey=JSON.stringify([node.uuid,property]);
+    if(boundProperties.has(bindingKey))throw new Error(`form-model-animation-duplicate-binding-${label}`);
+    boundProperties.add(bindingKey);
+   }
+   const storedValueSize=track.getValueSize();
+   const isCubicSpline=(track as unknown as {createInterpolant?:{isInterpolantFactoryMethodGLTFCubicSpline?:boolean}}).createInterpolant?.isInterpolantFactoryMethodGLTFCubicSpline===true;
+   if(storedValueSize!==expectedSize*(isCubicSpline?3:1))throw new Error(`form-model-animation-value-size-${label}`);
+   const valueSize=expectedSize;
+   const times=track.times,values=track.values;
+   if(times.length===0||values.length===0||values.length%(times.length*valueSize)!==0)throw new Error(`form-model-animation-keyframe-shape-${label}`);
+   const valueMultiplier=values.length/(times.length*valueSize);
+   // glTF CUBICSPLINE stores in-tangent, value and out-tangent for each key.
+   if(valueMultiplier!==1&&valueMultiplier!==3)throw new Error(`form-model-animation-keyframe-shape-${label}`);
+   let previous=-Infinity;
+   for(let i=0;i<times.length;i++){
+    const time=times[i];
+    if(!Number.isFinite(time)||time<0||time<=previous||time>clip.duration+1e-5)throw new Error(`form-model-animation-invalid-time-${label}`);
+    previous=time;
+   }
+   for(let i=0;i<values.length;i++)if(!Number.isFinite(values[i]))throw new Error(`form-model-animation-non-finite-value-${label}`);
+   if(property==='quaternion'){
+    for(let i=0;i<times.length;i++){
+     const offset=(i*valueMultiplier+(valueMultiplier===3?1:0))*4;
+     const x=values[offset],y=values[offset+1],z=values[offset+2],w=values[offset+3];
+     const length=Math.hypot(x,y,z,w);
+     if(!Number.isFinite(length)||Math.abs(length-1)>1e-2)throw new Error(`form-model-animation-invalid-quaternion-${label}`);
+    }
+   }
+   tracks++;keyframes+=times.length;
+  }
+ }
+ return {clips:clips.length,tracks,keyframes};
+}
+
+/** Reject malformed generated geometry before it can enter a project. */
+export function validateRenderableModel(root:THREE.Object3D):{meshes:number;triangles:number;vertices:number}{
+ let meshes=0,triangles=0,vertices=0;
+ const validateAttribute=(attribute:THREE.BufferAttribute|THREE.InterleavedBufferAttribute,label:string,expectedCount:number)=>{
+  if(attribute.count!==expectedCount||attribute.itemSize<1||attribute.itemSize>4)throw new Error(`form-model-invalid-${label}-attribute`);
+  for(let i=0;i<attribute.count;i++)for(let component=0;component<attribute.itemSize;component++){
+   if(!Number.isFinite(attribute.getComponent(i,component)))throw new Error(`form-model-non-finite-${label}`);
+  }
+ };
+ root.traverse(object=>{
+  if(!(object instanceof THREE.Mesh))return;
+  meshes++;
+  const geometry=object.geometry,position=geometry.getAttribute('position');
+  if(!position||position.itemSize<3||position.count<3)throw new Error('form-model-invalid-position-attribute');
+  validateAttribute(position,'position',position.count);
+  for(const [name,attribute] of Object.entries(geometry.attributes)){
+   if(name==='position')continue;
+   validateAttribute(attribute as THREE.BufferAttribute|THREE.InterleavedBufferAttribute,name,position.count);
+  }
+  for(const [name,targets] of Object.entries(geometry.morphAttributes) as [string,(THREE.BufferAttribute|THREE.InterleavedBufferAttribute)[]][]){
+   for(let targetIndex=0;targetIndex<targets.length;targetIndex++){
+    validateAttribute(targets[targetIndex] as THREE.BufferAttribute|THREE.InterleavedBufferAttribute,`morph-${name}-${targetIndex}`,position.count);
+   }
+  }
+  const skinIndex=geometry.getAttribute('skinIndex'),skinWeight=geometry.getAttribute('skinWeight');
+  if(object instanceof THREE.SkinnedMesh){
+   const bones=new Set<THREE.Bone>();root.traverse(node=>{if(node instanceof THREE.Bone)bones.add(node);});
+   const skeleton=object.skeleton;
+   if(!skinIndex||!skinWeight||skinIndex.itemSize!==4||skinWeight.itemSize!==4)throw new Error('form-model-invalid-skin-attributes');
+   if(skeleton.bones.length===0||skeleton.bones.length>256||skeleton.boneInverses.length!==skeleton.bones.length)throw new Error('form-model-invalid-skeleton');
+   if(skeleton.bones.some(bone=>!bones.has(bone)))throw new Error('form-model-skeleton-bone-outside-root');
+   for(const inverse of skeleton.boneInverses)for(const value of inverse.elements)if(!Number.isFinite(value))throw new Error('form-model-invalid-bone-inverse');
+   for(let i=0;i<position.count;i++){
+    let total=0;
+    for(let component=0;component<4;component++){
+     const boneIndex=skinIndex.getComponent(i,component),weight=skinWeight.getComponent(i,component);
+     if(!Number.isInteger(boneIndex)||boneIndex<0||boneIndex>=skeleton.bones.length)throw new Error('form-model-invalid-skin-index');
+     if(!Number.isFinite(weight)||weight<0)throw new Error('form-model-invalid-skin-weight');
+     total+=weight;
+    }
+    if(!Number.isFinite(total)||total<=0||Math.abs(total-1)>1e-3)throw new Error('form-model-unnormalized-skin-weight');
+   }
+   for(const value of object.bindMatrix.elements)if(!Number.isFinite(value))throw new Error('form-model-invalid-bind-matrix');
+   for(const value of object.bindMatrixInverse.elements)if(!Number.isFinite(value))throw new Error('form-model-invalid-bind-matrix-inverse');
+  }else if(skinIndex||skinWeight)throw new Error('form-model-skin-attributes-without-skinned-mesh');
+  const index=geometry.getIndex(),elementCount=index?.count??position.count;
+  if(elementCount<3||elementCount%3!==0)throw new Error('form-model-invalid-triangle-count');
+  if(index)for(let i=0;i<index.count;i++)if(!Number.isInteger(index.getX(i))||index.getX(i)<0||index.getX(i)>=position.count)throw new Error('form-model-invalid-triangle-index');
+  triangles+=elementCount/3;vertices+=position.count;
+ });
+ if(meshes===0||triangles===0)throw new Error('form-model-has-no-visible-mesh');
+ modelBounds(root);
+ return {meshes,triangles,vertices};
+}
+
 export function modelBounds(root:THREE.Object3D):THREE.Box3 {
   root.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
   if(!Number.isFinite(size.length())||size.length()===0)throw new Error('Das Modell enthält keine sichtbare Geometrie.');
@@ -157,8 +300,22 @@ export class Viewer {
   showSkeleton(visible: boolean): void { if (this.skeleton){this.skeleton.visible = visible;if(visible)this.refreshSkeleton();} }
   resetCamera(): void {
     this.camera.up.set(0,1,0);
-    this.camera.position.set(3.2, 2.1, 5.5);
-    this.controls.target.copy(modelCenter(this.model));
+    const target=modelCenter(this.model);
+    let distance=6.5;
+    if(this.model){
+      this.model.updateWorldMatrix(true,true);
+      const bounds=new THREE.Box3().setFromObject(this.model,true);
+      if(!bounds.isEmpty()){
+        const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+        const verticalHalf=THREE.MathUtils.degToRad(this.camera.fov/2);
+        const horizontalHalf=Math.atan(Math.tan(verticalHalf)*Math.max(.1,this.camera.aspect));
+        const limitingHalf=Math.max(.05,Math.min(verticalHalf,horizontalHalf));
+        distance=Math.max(.5,sphere.radius/Math.sin(limitingHalf)*1.12);
+      }
+    }
+    const direction=new THREE.Vector3(3.2,2.1,5.5).normalize();
+    this.camera.position.copy(target).addScaledVector(direction,distance);
+    this.controls.target.copy(target);
     this.controls.setCamera(this.camera);
     this.controls.setGizmosVisible(false);
     this.controls.update();

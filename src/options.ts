@@ -1,4 +1,5 @@
 import {mountProviderPanel} from './provider-panel.ts';
+import {discoverModelsViaGateway} from './local-gateway-client.ts';
 export interface Options {language:'de'|'en';invertMiddleRotation:boolean}
 export function readOptions(storage?:Pick<Storage,'getItem'>):Options {
   try{const value=JSON.parse((storage??localStorage).getItem('pakachi-options-v1')??'{}');return {language:value.language==='en'?'en':'de',invertMiddleRotation:value.invertMiddleRotation===true};}catch{return {language:'de',invertMiddleRotation:false};}
@@ -264,6 +265,6 @@ export function mountOptions():void {
   const apply=()=>updateOptions({language:language.value==='en'?'en':'de',invertMiddleRotation:invert.checked});language.onchange=apply;invert.onchange=apply;
   document.getElementById('options-open')!.onclick=()=>dialog.showModal();dialog.querySelector<HTMLButtonElement>('#options-close')!.onclick=()=>dialog.close();
   const providers=document.createElement('section');providers.className='provider-settings';dialog.insertBefore(providers,dialog.querySelector('#options-close'));
-  mountProviderPanel(providers,()=>options.language,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)});
+  mountProviderPanel(providers,()=>options.language,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},discoverModelsViaGateway);
   document.documentElement.lang=options.language;translateRoot(document.body);
 }

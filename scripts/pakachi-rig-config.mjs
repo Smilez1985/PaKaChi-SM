@@ -6,7 +6,7 @@ export const characterForms={
   Pelvis:[.22,-.105,.065],Spine:[.225,.005,.065],Chest:[.235,.135,.075],Neck:[.235,.21,.075],Head:[.225,.315,.10],Jaw:[.235,.255,.19],
   LeftEar:[.285,.445,.11],RightEar:[.015,.35,.105],
   LeftShoulder:[.325,.145,.075],LeftElbow:[.355,-.005,.08],LeftWrist:[.40,-.155,.042],LeftHand:[.405,-.195,.049],
-  RightShoulder:[.105,.145,.08],RightElbow:[.085,-.005,.10],RightWrist:[.095,-.155,.19],RightHand:[.095,-.195,.19],
+  RightShoulder:[.105,.145,.08],RightElbow:[.085,-.005,.10],RightWrist:[.095,-.155,.19],RightHand:[.095,-.178,.19],
   LeftHip:[.30,-.115,.065],LeftKnee:[.305,-.28,.095],LeftAnkle:[.295,-.40,.165],LeftFoot:[.30,-.445,.17],
   RightHip:[.13,-.115,.065],RightKnee:[.12,-.28,.095],RightAnkle:[.105,-.40,.21],RightFoot:[.105,-.445,.21],
   TailBase:[.105,-.19,-.065],Tail1:[-.025,-.25,-.10],Tail2:[-.18,-.22,-.105],Tail3:[-.325,-.105,-.10],TailTip:[-.40,.025,-.09],

@@ -87,10 +87,10 @@ export function createGenerationService({token,origin='http://127.0.0.1:5173',..
  };
 }
 async function main(){
- const {values:v}=parseArgs({options:{repo:{type:'string'},python:{type:'string',default:'python'},output:{type:'string',default:'generated'},device:{type:'string',default:'cuda:0'},resolution:{type:'string',default:'256'},timeout:{type:'string',default:'1800'},port:{type:'string',default:'8766'},origin:{type:'string',default:'http://127.0.0.1:5173'}}});
+ const {values:v}=parseArgs({options:{repo:{type:'string'},assets:{type:'string'},python:{type:'string',default:'python'},output:{type:'string',default:'generated'},device:{type:'string',default:'cuda:0'},resolution:{type:'string',default:'256'},timeout:{type:'string',default:'1800'},port:{type:'string',default:'8766'},origin:{type:'string',default:'http://127.0.0.1:5173'}}});
  const port=Number(v.port),timeout=Number(v.timeout),resolution=Number(v.resolution);
  if(!Number.isInteger(port)||port<1||port>65535||!Number.isInteger(timeout)||timeout<1||timeout>3600||!Number.isInteger(resolution)||resolution<64||resolution>512||!['cpu','cuda:0'].includes(v.device))throw new Error('Invalid service options.');
- const service=createGenerationService({...v,timeout,resolution,token:process.env.PAKACHI_GENERATION_TOKEN});
+ const service=createGenerationService({...v,modelAssetsDir:v.assets,timeout,resolution,token:process.env.PAKACHI_GENERATION_TOKEN});
  console.log('PaKaChi generation service:',await service.listen(port),'— model triposr; no inference until POST /generate.');
  for(const event of ['SIGINT','SIGTERM'])process.once(event,()=>{void service.close();});
 }

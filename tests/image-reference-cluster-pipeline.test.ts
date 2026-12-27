@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createUnclassifiedClusterManifest } from '../src/cluster-inventory.ts';
-import { proposeClusterManifestFromImageReference } from '../src/image-reference-cluster-pipeline.ts';
+import { proposeClusterManifestFromImageReference, proposeClusterManifestsFromImageReference } from '../src/image-reference-cluster-pipeline.ts';
+import { createClusterLandmarkTriangulationPreview, acceptClusterLandmarkPreviewItem } from '../src/cluster-landmark-preview.ts';
 import type { ImageReferenceDocument, ImageReferenceCameraCalibration } from '../src/image-reference.ts';
 
 const imageHash = 'a'.repeat(64);
@@ -14,7 +15,7 @@ function calibration(viewId: string, position: Vector3): ImageReferenceCameraCal
   const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), cameraAim.clone().sub(position).normalize());
   return {
     id: 'cal-' + viewId, sourceImageSha256: imageHash, avatarId: 'pakachi',
-    formId: 'animal-form', poseId: 'neutral', viewId, fx: 1, fy: 1, cx: .5, cy: .5,
+    formId: 'animal-form', poseId: 'neutral', viewId, coordinateFrameId: 'avatar-root', fx: 1, fy: 1, cx: .5, cy: .5,
     cameraToWorld: new Matrix4().compose(position, rotation, new Vector3(1, 1, 1)).toArray(),
   };
 }
@@ -56,8 +57,8 @@ function fixture() {
 test('bridges confirmed image-reference landmarks through calibrated multi-view triangulation into a candidate', () => {
   const { meshId, current, imageReference, positions } = fixture();
   const result = proposeClusterManifestFromImageReference({
-    current, sourceAssetSha256: assetHash, meshId, positions, indices: null,
-    meshWorld: new Matrix4().toArray(), imageReference,
+    current, sourceAssetSha256: assetHash, targetForm: 'animal', meshId, positions, indices: null,
+    meshWorld: new Matrix4().toArray(), meshCoordinateFrameId: 'avatar-root', imageReference,
     identity: { avatarId: 'pakachi', formId: 'animal-form', poseId: 'neutral', radiusWorld: 1 },
   }, '2026-11-23T13:01:00.000Z');
   assert.equal(result.observations.length, 2);
@@ -67,15 +68,36 @@ test('bridges confirmed image-reference landmarks through calibrated multi-view 
     'image-space downward pixel coordinates must reconstruct positive camera/world Y');
   assert.equal(result.classifiedTriangles, 1);
   assert.equal(result.candidate?.assignments[0]?.partId, 'torso');
+  assert.deepEqual(result.candidate?.assignments[0]?.landmarkIds, ['torso-center']);
+  const preview = createClusterLandmarkTriangulationPreview(current, result.candidate!, {
+    avatarId: 'pakachi', formId: 'animal-form', sourceImageSha256: imageHash,
+  });
+  assert.equal(preview.policy, 'review-only');
+  assert.equal(preview.automaticAssignmentsApplied, false);
+  assert.equal(preview.items.length, 1);
+  assert.deepEqual(preview.items[0]!.landmarkIds, ['torso-center']);
+  const accepted = acceptClusterLandmarkPreviewItem(current, preview, meshId, 0);
+  assert.equal(accepted.assignments[0]!.origin, 'user');
+  assert.equal(accepted.assignments[0]!.policy, 'locked');
+  assert.deepEqual(accepted.overrides[0]!.operation.type === 'assign-triangle' ? accepted.overrides[0]!.operation.landmarkIds : [], ['torso-center']);
   assert.equal(current.assignments[0]?.partId, null, 'source manifest must remain unchanged');
+});
+
+test('refuses to map a reference form onto the wrong target model form', () => {
+  const { meshId, current, imageReference, positions } = fixture();
+  assert.throws(() => proposeClusterManifestFromImageReference({
+    current, sourceAssetSha256: assetHash, targetForm: 'humanoid', meshId, positions, indices: null,
+    meshWorld: new Matrix4().toArray(), meshCoordinateFrameId: 'avatar-root', imageReference,
+    identity: { avatarId: 'pakachi', formId: 'animal-form', poseId: 'neutral', radiusWorld: 1 },
+  }), /does not match the target model form/);
 });
 
 test('refuses a one-view source instead of inventing depth or a candidate', () => {
   const { meshId, current, imageReference, positions } = fixture();
   imageReference.cameraCalibrations = imageReference.cameraCalibrations!.slice(0, 1);
   const result = proposeClusterManifestFromImageReference({
-    current, sourceAssetSha256: assetHash, meshId, positions, indices: null,
-    meshWorld: new Matrix4().toArray(), imageReference,
+    current, sourceAssetSha256: assetHash, targetForm: 'animal', meshId, positions, indices: null,
+    meshWorld: new Matrix4().toArray(), meshCoordinateFrameId: 'avatar-root', imageReference,
     identity: { avatarId: 'pakachi', formId: 'animal-form', poseId: 'neutral', radiusWorld: 1 },
   });
   assert.equal(result.candidate, null);
@@ -87,8 +109,43 @@ test('rejects missing explicit avatar/form/pose calibration rather than borrowin
   const { meshId, current, imageReference, positions } = fixture();
   imageReference.cameraCalibrations = imageReference.cameraCalibrations!.map(item => ({ ...item, formId: 'work-form' }));
   assert.throws(() => proposeClusterManifestFromImageReference({
-    current, sourceAssetSha256: assetHash, meshId, positions, indices: null,
-    meshWorld: new Matrix4().toArray(), imageReference,
+    current, sourceAssetSha256: assetHash, targetForm: 'animal', meshId, positions, indices: null,
+    meshWorld: new Matrix4().toArray(), meshCoordinateFrameId: 'avatar-root', imageReference,
     identity: { avatarId: 'pakachi', formId: 'animal-form', poseId: 'neutral', radiusWorld: 1 },
   }), /invalid-image-reference-document:cameraCalibrations/);
 });
+
+test('refuses camera-to-mesh triangulation when coordinate-frame identity is missing or different', () => {
+  const { meshId, current, imageReference, positions } = fixture();
+  assert.throws(() => proposeClusterManifestFromImageReference({
+    current, sourceAssetSha256: assetHash, targetForm: 'animal', meshId, positions, indices: null,
+    meshWorld: new Matrix4().toArray(), meshCoordinateFrameId: 'scene-root', imageReference,
+    identity: { avatarId: 'pakachi', formId: 'animal-form', poseId: 'neutral', radiusWorld: 1 },
+  }), /coordinate frames are missing or do not match/);
+  imageReference.cameraCalibrations = imageReference.cameraCalibrations!.map(item => ({ ...item, coordinateFrameId: undefined }));
+  assert.throws(() => proposeClusterManifestFromImageReference({
+    current, sourceAssetSha256: assetHash, targetForm: 'animal', meshId, positions, indices: null,
+    meshWorld: new Matrix4().toArray(), meshCoordinateFrameId: 'avatar-root', imageReference,
+    identity: { avatarId: 'pakachi', formId: 'animal-form', poseId: 'neutral', radiusWorld: 1 },
+  }), /coordinate frames are missing or do not match/);
+});
+
+test('builds one review-only candidate across multiple exact mesh bindings without mutating the source manifest', () => {
+  const { meshId, current, imageReference, positions } = fixture();
+  const secondMeshId = 'mesh-' + assetHash + '-walk1-mesh1-primitive0';
+  current.meshes.push({ ...current.meshes[0]!, id: secondMeshId, sourceMeshIndex: 1, sourceMeshName: 'Body detail' });
+  current.assignments.push({ ...current.assignments[0]!, meshId: secondMeshId });
+  const result = proposeClusterManifestsFromImageReference({
+    current, sourceAssetSha256: assetHash, targetForm: 'animal', meshCoordinateFrameId: 'avatar-root', imageReference,
+    identity: { avatarId: 'pakachi', formId: 'animal-form', poseId: 'neutral', radiusWorld: 1 },
+    meshes: [
+      { meshId, positions, indices: null, meshWorld: new Matrix4().toArray() },
+      { meshId: secondMeshId, positions, indices: null, meshWorld: new Matrix4().toArray() },
+    ],
+  });
+  assert.equal(result.meshResults.length, 2);
+  assert.ok(result.meshResults.every(item => item.triangulation.seeds.length === 1));
+  assert.equal(result.candidate?.assignments.filter(item => item.partId === 'torso').length, 2);
+  assert.ok(current.assignments.every(item => item.partId === null), 'source manifest must remain unmodified');
+});
+

@@ -151,7 +151,7 @@ export function attachPaws(root,map,paws,landmarks){
   const bone=map.get(paw.name),center=vec(paw.center),cut=vec(paw.cut);
   const palm=shape(bone,paw.name+'_palm',paw.standing?center:vec(paw.cut),[paw.width*.49,paw.standing?paw.height*.53:.020,paw.standing?paw.depth*.49:.018],shell);palm.userData.pawPart='palm';
   shape(bone,paw.name+'_pad',center.clone().add(new T.Vector3(0,paw.standing?0:-paw.height*.46,paw.standing?paw.depth*.43:0)),[paw.width*.31,paw.standing?paw.height*.32:.004,paw.standing?.003:paw.depth*.29],pad);
-  if(paw.standing){const cuff=new T.Mesh(new T.CylinderGeometry(.029,.029,.017,24,1,false),mechanism);cuff.name=paw.name+'_wrist_rim';cuff.scale.z=1.55;cuff.position.copy(cut).sub(vec(landmarks[paw.name]));bone.add(cuff);}
+  if(paw.standing){const wrist=map.get(paw.name.replace('Hand','Wrist'));if(!wrist)throw Error('Missing wrist joint for '+paw.name);const cuff=new T.Mesh(new T.CylinderGeometry(.029,.029,.017,24,1,false),mechanism);cuff.name=paw.name+'_wrist_rim';cuff.scale.z=1.55;wrist.add(cuff);}
   for(const digit of paw.digits){
    const end=vec(digit.end),middle=vec(landmarks[digit.second]);segment(digit.first,middle,digit.radius,digit.first+'_shell');segment(digit.second,end,digit.radius*.88,digit.second+'_shell');
    const tip=shape(map.get(digit.second),digit.second+'_green_tip',end,[digit.radius*.66,digit.radius*.55,digit.radius*.7],green);tip.userData.pawPart='tip';

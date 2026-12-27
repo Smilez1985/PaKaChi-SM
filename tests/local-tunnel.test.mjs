@@ -21,9 +21,10 @@ test('tunnel installation verifies official release digest and manages secret-fr
  const root=await mkdtemp(join(tmpdir(),'pakachi-tunnel-'));t.after(()=>rm(root,{recursive:true,force:true}));const settings=await createSettings(root);await settings.update({...settings.value,enabled:true,tunnelId:'tunnel_testing'});
  const ext=process.platform==='win32'?'.exe':'',bytes=zip([['tunnel-client'+ext,'client'],['cloudflared'+ext,'proxy']]),version='v0.0.20',platform={win32:'windows',linux:'linux',darwin:'darwin'}[process.platform],arch={x64:'amd64',arm64:'arm64'}[process.arch],name=`tunnel-client-${version}-${platform}-${arch}.zip`,url=`https://github.com/openai/tunnel-client/releases/download/${version}/${name}`;
  let digest='sha256:'+createHash('sha256').update(bytes).digest('hex'),finish,last,ready=false;
- const fetcher=async address=>{if(address.endsWith('/releases/latest'))return Response.json({tag_name:version,assets:[{name,browser_download_url:url,digest}]});if(address===url)return new Response(bytes);if(address==='http://127.0.0.1:43123/readyz')return new Response('',{status:ready?200:503});throw Error('unexpected URL '+address);};
+ const gateway={fetchTunnelReleaseMetadata:async()=>Response.json({tag_name:version,assets:[{name,browser_download_url:url,digest}]}),downloadTunnelRelease:async input=>{assert.deepEqual(input,{tag:version,platform,arch});return new Response(bytes);}};
+ const healthFetcher=async address=>{if(address==='http://127.0.0.1:43123/readyz')return new Response('',{status:ready?200:503});throw Error('unexpected local health URL '+address);};
  const launch=(command,args,options)=>{last={command,args,options};if(args[0]==='doctor')return {done:Promise.resolve({code:0,stdout:options.env.CONTROL_PLANE_API_KEY,stderr:''})};const done=new Promise(resolve=>{finish=resolve;});return {done,stop(){finish({code:0,stopped:true});}};};
- const tunnel=createTunnel(settings,{fetcher,launch});const installed=await tunnel.install();assert.equal(installed.version,version);assert.equal(await readFile(join(root,'tunnel',version,'cloudflared'+ext),'utf8'),'proxy');
+ const tunnel=createTunnel(settings,{gateway,healthFetcher,launch});const installed=await tunnel.install();assert.equal(installed.version,version);assert.equal(await readFile(join(root,'tunnel',version,'cloudflared'+ext),'utf8'),'proxy');
  tunnel.setKey('runtime-secret-for-test');await tunnel.start('http://127.0.0.1:8787');assert.deepEqual(last.args.slice(0,2),['run','--config']);assert.equal(last.options.env.PAKACHI_TUNNEL_MCP_AUTH,'Bearer '+settings.token);
  const configText=await readFile(last.args[2],'utf8'),config=JSON.parse(configText);assert.ok(!configText.includes('runtime-secret-for-test'));assert.ok(!configText.includes(settings.token));assert.equal(config.mcp.server_urls[0].url,'http://127.0.0.1:8787/mcp');assert.equal(config.control_plane.api_key,'env:CONTROL_PLANE_API_KEY');assert.equal((await tunnel.status()).state,'starting');
  await writeFile(config.health.url_file,'http://127.0.0.1:43123');ready=true;assert.equal((await tunnel.status()).state,'ready');await tunnel.stop();assert.equal((await tunnel.status()).state,'stopped');
@@ -34,4 +35,9 @@ test('process logging redacts credentials split across real stdout and stderr ch
  const key='a-private-runtime-key',seen=[];const source='process.stdout.write("a-private-");process.stderr.write("a-private-");setTimeout(()=>{process.stdout.end("runtime-key ✅");process.stderr.end("runtime-key");},30)';
  const result=await launchProcess(process.execPath,['-e',source],{secrets:[key],onData:text=>seen.push(text)}).done;
  assert.equal(result.code,0);assert.equal(result.stdout,'[redacted] ✅');assert.equal(result.stderr,'[redacted]');assert.ok(!seen.join('').includes(key));
+});
+
+test('tunnel installer fails closed when no Gateway capability is provided',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'pakachi-tunnel-no-gateway-'));t.after(()=>rm(root,{recursive:true,force:true}));const settings=await createSettings(root);await settings.update({...settings.value,enabled:true,tunnelId:'tunnel_testing'});
+ const tunnel=createTunnel(settings,{healthFetcher:async()=>{throw Error('must-not-connect');}});await assert.rejects(tunnel.install(),/Gateway nicht verfügbar/);
 });

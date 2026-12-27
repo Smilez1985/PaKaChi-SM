@@ -3,7 +3,7 @@ import {parseProviderConfig} from './ai-providers.ts';
 import type {ProviderProfile} from './ai-providers.ts';
 
 export type ProviderConnection=Pick<ProviderProfile,'adapter'|'endpoint'>;
-export type DiscoveryErrorCode='invalid-endpoint'|'unsupported-adapter'|'insecure-token'|'invalid-token'|'unauthorized'|'not-found'|'rate-limited'|'http-error'|'invalid-response'|'response-too-large'|'network'|'timeout'|'cancelled';
+export type DiscoveryErrorCode='invalid-endpoint'|'unsupported-adapter'|'insecure-token'|'invalid-token'|'unauthorized'|'not-found'|'rate-limited'|'http-error'|'invalid-response'|'response-too-large'|'network'|'timeout'|'cancelled'|'gateway-unavailable'|'gateway-blocked';
 export class DiscoveryError extends Error {
   readonly code:DiscoveryErrorCode;
   constructor(code:DiscoveryErrorCode){super(code);this.code=code;}
