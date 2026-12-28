@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- 2026-12-28: Offizielle Research-Vorauswahl für Bild-zu-3D und KI-Rigging ergänzt. TRELLIS.2, Step1X-3D und SkinTokens/TokenRig werden anhand Upstream-Angaben eingeordnet; Morph-Kompatibilität bleibt ein separates Freigabe-Gate. Keine Modellgewichte geladen und keine Benchmark- oder CI-Läufe gestartet (Dokumentationsänderung).
+
 - 2026-12-27: Local-First-Fernzugang dokumentiert; Caddy als vorhandener, optionaler Reverse Proxy auf separatem Host; DuckDNS als unabhängiger DDNS-Dienst; lokaler Vollbetrieb ohne beide. Split DNS für LAN-Zugriff dokumentiert. Playwright-Wurzelfix für eingeklappten Remote-Bereich durch Verify-CI #52093811817 bestätigt. Research-Protokoll für Generatoren, Rigging und Morph-Korrespondenz ergänzt; keine neuen Modellbenchmarks durchgeführt.
 
 ### Added
