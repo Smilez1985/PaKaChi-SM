@@ -1,7 +1,7 @@
 /** Read-only structural fingerprint of candidate GLBs; no visual acceptance is implied. */
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 
 export function inspectGLB(bytes) {
   const b = Buffer.from(bytes);
@@ -49,6 +49,6 @@ async function main() {
   for (const path of paths) artifacts.push({path, ...inspectGLB(await readFile(path))});
   console.log(JSON.stringify({schema: 'pakachi-generator-glb-fingerprint-v1', visualReferenceScore: null, morphCompatibility: 'not measured', artifacts}, null, 2));
 }
-if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   main().catch(error => { console.error(error.message); process.exitCode = 1; });
 }
