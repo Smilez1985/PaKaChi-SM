@@ -62,6 +62,53 @@ function bindMatrices(bytes) {
   return result;
 }
 
+
+// Read POSITION data only for embedded FLOAT/VEC3 accessors. A position-based
+// bijection is accepted only when every coordinate is unique on both meshes;
+// coincident seam vertices are ambiguous and therefore remain unknown.
+function vertexPositions(bytes) {
+  const b = Buffer.from(bytes);
+  const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
+  const bh = 20 + b.readUInt32LE(12), start = bh + 8;
+  const length = start <= b.length && b.readUInt32LE(bh + 4) === 0x004e4942 ? b.readUInt32LE(bh) : 0;
+  const out = [];
+  for (const mesh of json.meshes || []) for (const primitive of mesh.primitives || []) {
+    const a = json.accessors?.[primitive.attributes?.POSITION], v = json.bufferViews?.[a?.bufferView];
+    if (!a || a.componentType !== 5126 || a.type !== 'VEC3' || a.sparse || !Number.isSafeInteger(a.count) || a.count < 1 || !v || v.buffer !== 0 || !Number.isSafeInteger(v.byteLength)) return null;
+    const vo=v.byteOffset??0, ao=a.byteOffset??0, stride=v.byteStride??12;
+    if (![vo,ao,stride].every(Number.isSafeInteger) || vo<0 || ao<0 || stride<12 || stride%4 || (vo+ao)%4 || vo+v.byteLength>length || ao+(a.count-1)*stride+12>v.byteLength) return null;
+    const points=[];
+    for(let i=0;i<a.count;i++){
+      const p=[0,1,2].map(j=>b.readFloatLE(start+vo+ao+i*stride+j*4));
+      if(!p.every(Number.isFinite)) return null;
+      points.push(p);
+    }
+    out.push(points);
+  }
+  return out.length ? out : null;
+}
+function compareVertexCorrespondence(left, right) {
+  const a=vertexPositions(left), b=vertexPositions(right);
+  if(!a || !b || a.length!==b.length) return {result:null, map:null, status:'unknown'};
+  const ac=a.flat(), bc=b.flat();
+  if(ac.length!==bc.length) return {result:false,map:null,status:'different-vertex-count'};
+  if(ac.every((p,i)=>p.length===bc[i].length && p.every((v,j)=>v===bc[i][j]))) {
+    const map=ac.map((_,i)=>i);
+    return {result:true,map,status:'exact-order'};
+  }
+  const key=p=>p.map(v=>Object.is(v,-0)?'0':String(v)).join(',');
+  const am=new Map(), bm=new Map();
+  for(let i=0;i<ac.length;i++){const k=key(ac[i]);if(am.has(k))return {result:null,map:null,status:'ambiguous-duplicate-position'};am.set(k,i);}
+  for(let i=0;i<bc.length;i++){const k=key(bc[i]);if(bm.has(k))return {result:null,map:null,status:'ambiguous-duplicate-position'};bm.set(k,i);}
+  if(am.size!==bm.size || [...am.keys()].some(k=>!bm.has(k))) return {result:false,map:null,status:'different-position-set'};
+  const map=ac.map(p=>bm.get(key(p)));
+  return {result:true,map,status:'unique-position-bijection'};
+}
+function remapIndexLayout(layout, map) {
+  if(!layout || !map) return null;
+  return layout.map(p=>({mode:p.mode,vertices:p.vertices,indices:p.indices.map(i=>map[i])}));
+}
+
 export function comparePair(left, right) {
   const a = inspectGLB(left), b = inspectGLB(right);
   const known = (x,y) => x !== null && y !== null;
@@ -70,11 +117,17 @@ export function comparePair(left, right) {
   const rig = named(a) && named(b) ? eq(a.jointNames,b.jointNames) : null;
   const meshes = a.primitives.length && b.primitives.length ? eq(a.primitives,b.primitives) : null;
   const hierarchy = named(a) && named(b) ? eq(a.jointHierarchy,b.jointHierarchy) : null;
-  const topology = eq(indexLayout(left),indexLayout(right));
+  const leftIndices=indexLayout(left), rightIndices=indexLayout(right);
+  const topology = eq(leftIndices,rightIndices);
+  const correspondence=compareVertexCorrespondence(left,right);
+  const mappedTopology = correspondence.result === true
+    ? eq(remapIndexLayout(leftIndices,correspondence.map),rightIndices) : null;
   const bindPose = rig === true ? eq(bindMatrices(left),bindMatrices(right)) : null;
   return {schema:'pakachi-generator-pair-v1', left:a.sha256, right:b.sha256,
     sharedRig:rig, primitiveLayout:meshes, hierarchyCompatibility:hierarchy,
-    bindPoseCompatibility:bindPose, topologyCompatibility:topology, vertexCorrespondence:null,
+    bindPoseCompatibility:bindPose, topologyCompatibility:topology,
+    vertexCorrespondence:{status:correspondence.status, compatible:correspondence.result},
+    correspondenceTopologyCompatibility:mappedTopology,
     visualReferenceMatch:null, seamlessMorphReady:false};
 }
 async function main(){
