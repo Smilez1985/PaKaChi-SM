@@ -108,6 +108,34 @@ function compareVertexCorrespondence(left, right) {
   }
   return {result:true,map:maps,status:exact?'exact-order':remapped?'unique-position-bijection':'exact-order'};
 }
+// Explicit producer-attested vertex IDs; never infer identity from coordinates.
+// IDs are scoped by a stable namespace per primitive and must be unique.
+function vertexIds(bytes) {
+  const b=Buffer.from(bytes);
+  const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString('utf8'));
+  const out=[];
+  for(const mesh of j.meshes||[]) for(const p of mesh.primitives||[]) {
+    const e=p.extras?.pakachiVertexIdentity, pos=j.accessors?.[p.attributes?.POSITION];
+    if(!e || typeof e.namespace!=='string' || !e.namespace.trim() ||
+       !Array.isArray(e.ids) || !pos || e.ids.length!==pos.count || !e.ids.length ||
+       !e.ids.every(Number.isSafeInteger) || new Set(e.ids).size!==e.ids.length) return null;
+    out.push(e);
+  }
+  return out.length ? out : null;
+}
+function compareVertexIds(left,right) {
+  const a=vertexIds(left), b=vertexIds(right);
+  if(!a || !b || a.length!==b.length) return {status:'unknown',compatible:null,map:null};
+  const map=[];
+  for(let i=0;i<a.length;i++) {
+    if(a[i].namespace!==b[i].namespace) return {status:'unknown',compatible:null,map:null};
+    const rightIds=new Map(b[i].ids.map((id,n)=>[id,n]));
+    if(a[i].ids.length!==b[i].ids.length || a[i].ids.some(id=>!rightIds.has(id)))
+      return {status:'different-id-set',compatible:false,map:null};
+    map.push(a[i].ids.map(id=>rightIds.get(id)));
+  }
+  return {status:'explicit-id-bijection',compatible:true,map};
+}
 function remapIndexLayout(layout, map) {
   if(!layout || !map) return null;
   return layout.map((p,primitive)=>({mode:p.mode,vertices:p.vertices,indices:p.indices.map(i=>map[primitive]?.[i])}));
@@ -126,13 +154,15 @@ export function comparePair(left, right) {
   const correspondence=compareVertexCorrespondence(left,right);
   // Coordinate matches are geometric evidence only. They do not establish persistent
   // vertex identity across independently generated or differently posed forms.
-  const mappedTopology = null;
+  const identity = compareVertexIds(left,right);
+  const mappedTopology = identity.compatible === true
+    ? eq(remapIndexLayout(leftIndices,identity.map),rightIndices) : null;
   const bindPose = rig === true ? eq(bindMatrices(left),bindMatrices(right)) : null;
   return {schema:'pakachi-generator-pair-v1', left:a.sha256, right:b.sha256,
     sharedRig:rig, primitiveLayout:meshes, hierarchyCompatibility:hierarchy,
     bindPoseCompatibility:bindPose, topologyCompatibility:topology,
     positionComparison:{status:correspondence.status, compatible:correspondence.result},
-    vertexCorrespondence:{status:'unknown', compatible:null},
+    vertexCorrespondence:{status:identity.status, compatible:identity.compatible},
     correspondenceTopologyCompatibility:mappedTopology,
     visualReferenceMatch:null, seamlessMorphReady:false};
 }
