@@ -9,8 +9,9 @@ export function comparePair(left, right) {
   const named = x => x.uniqueSkinJoints > 0 && x.unnamedSkinJoints === 0 && new Set(x.jointNames).size === x.jointNames.length;
   const rig = named(a) && named(b) ? eq(a.jointNames,b.jointNames) : null;
   const meshes = a.primitives.length && b.primitives.length ? eq(a.primitives,b.primitives) : null;
+  const hierarchy = named(a) && named(b) ? eq(a.jointHierarchy,b.jointHierarchy) : null;
   return {schema:'pakachi-generator-pair-v1', left:a.sha256, right:b.sha256,
-    sharedRig:rig, primitiveLayout:meshes, hierarchyCompatibility:null,
+    sharedRig:rig, primitiveLayout:meshes, hierarchyCompatibility:hierarchy,
     bindPoseCompatibility:null, topologyCompatibility:null, vertexCorrespondence:null,
     visualReferenceMatch:null, seamlessMorphReady:false};
 }
