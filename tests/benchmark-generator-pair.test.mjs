@@ -39,7 +39,7 @@ test('exact index sequence is independent of integer encoding',()=>{
  assert.equal(comparePair(indexed([0,1,2]),indexed([0,2,1])).topologyCompatibility,false);
  assert.equal(comparePair(indexed([0,1,2]),indexed([0,1,7])).topologyCompatibility,null);
  assert.equal(comparePair(glb({asset:{version:'2.0'}}),indexed([0,1,2])).topologyCompatibility,null);
- assert.equal(comparePair(indexed([0,1,2]),indexed([0,1,2])).vertexCorrespondence,null);
+ assert.deepEqual(comparePair(indexed([0,1,2]),indexed([0,1,2])).vertexCorrespondence,{status:'unknown',compatible:null});
 });
 
 function bound(values, options={}) {
@@ -71,18 +71,20 @@ test('vertex correspondence detects exact order and unique positional remapping'
  const A=[0,0,0],B=[1,0,0],C=[0,1,0];
  const left=positioned([A,B,C],[0,1,2]);
  const same=positioned([A,B,C],[0,1,2]);
- assert.deepEqual(comparePair(left,same).vertexCorrespondence,{status:'exact-order',compatible:true});
+ assert.deepEqual(comparePair(left,same).positionComparison,{status:'exact-order',compatible:true});
  const reordered=positioned([B,A,C],[1,0,2]);
  const result=comparePair(left,reordered);
- assert.deepEqual(result.vertexCorrespondence,{status:'unique-position-bijection',compatible:true});
+ assert.deepEqual(result.positionComparison,{status:'unique-position-bijection',compatible:true});
  assert.equal(result.topologyCompatibility,false);
- assert.equal(result.correspondenceTopologyCompatibility,true);
+ assert.deepEqual(result.vertexCorrespondence,{status:'unknown',compatible:null});
+ assert.equal(result.correspondenceTopologyCompatibility,null);
 });
 test('duplicate seam coordinates are ambiguous, not falsely mapped',()=>{
  const points=[[0,0,0],[1,0,0],[0,0,0]];
  const result=comparePair(positioned(points,[0,1,2]),positioned(points,[0,1,2]));
- assert.deepEqual(result.vertexCorrespondence,{status:'exact-order',compatible:true});
+ assert.deepEqual(result.positionComparison,{status:'exact-order',compatible:true});
  const reordered=comparePair(positioned(points,[0,1,2]),positioned([[1,0,0],[0,0,0],[0,0,0]],[1,0,2]));
- assert.deepEqual(reordered.vertexCorrespondence,{status:'ambiguous-duplicate-position',compatible:null});
+ assert.deepEqual(reordered.positionComparison,{status:'ambiguous-duplicate-position',compatible:null});
+ assert.deepEqual(reordered.vertexCorrespondence,{status:'unknown',compatible:null});
  assert.equal(reordered.correspondenceTopologyCompatibility,null);
 });
