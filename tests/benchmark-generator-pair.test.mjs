@@ -88,3 +88,25 @@ test('duplicate seam coordinates are ambiguous, not falsely mapped',()=>{
  assert.deepEqual(reordered.vertexCorrespondence,{status:'unknown',compatible:null});
  assert.equal(reordered.correspondenceTopologyCompatibility,null);
 });
+
+function identified(ids, indices, namespace='shared-source-v1') {
+ const b=indexed(indices); const n=b.readUInt32LE(12); const j=JSON.parse(b.subarray(20,20+n).toString());
+ j.meshes[0].primitives[0].extras={pakachiVertexIdentity:{namespace,ids}};
+ const raw=Buffer.from(JSON.stringify(j)), padded=(raw.length+3)&~3, bin=b.subarray(20+n);
+ const out=Buffer.alloc(20+padded+bin.length,0x20);
+ b.copy(out,0,0,20);out.writeUInt32LE(out.length,8);out.writeUInt32LE(padded,12);raw.copy(out,20);bin.copy(out,20+padded);return out;
+}
+test('explicit namespaced IDs establish identity independently of coordinates',()=>{
+ const a=identified([10,20,30,40],[0,1,2]);
+ const b=identified([20,10,30,40],[1,0,2]);
+ const r=comparePair(a,b);
+ assert.deepEqual(r.vertexCorrespondence,{status:'explicit-id-bijection',compatible:true});
+ assert.equal(r.correspondenceTopologyCompatibility,true);
+ assert.equal(r.seamlessMorphReady,false);
+});
+test('different IDs reject, foreign namespace and duplicates remain unknown',()=>{
+ const a=identified([10,20,30,40],[0,1,2]);
+ assert.deepEqual(comparePair(a,identified([10,20,30,50],[0,1,2])).vertexCorrespondence,{status:'different-id-set',compatible:false});
+ assert.equal(comparePair(a,identified([10,20,30,40],[0,1,2],'foreign')).vertexCorrespondence.compatible,null);
+ assert.equal(comparePair(a,identified([10,10,30,40],[0,1,2])).vertexCorrespondence.compatible,null);
+});
