@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- 2026-12-29 23:57 +01:00: Generator-Paarbenchmark: geometrische Positionsübereinstimmung von belastbarer Vertex-Identität getrennt (`positionComparison` vs. `vertexCorrespondence`). Ohne unabhängige Identitätsevidenz bleiben Korrespondenz und zugeordnete Topologie unbekannt; korrigiert falsche Schlussfolgerungen bei identischen oder umsortierten Koordinaten. Regressionstests angepasst. Verify-CI [#52622201851](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/52622201851) erfolgreich für Test-Commit `2839268`; keine Morph-Freigabe.
+
 - 2026-12-29: Generator-Paarbenchmark prüft Vertex-Korrespondenz anhand eingebetteter FLOAT/VEC3-POSITION-Daten je Primitive: identische Reihenfolge oder eindeutige positionsbasierte Bijektion; doppelte Koordinaten bleiben bei umsortierten Vertices `unknown`. Zusätzlich wird die Index-Topologie mit der ermittelten Abbildung verglichen. Dies ist ein geometrischer Korrespondenzindikator, keine semantische Landmark-, Deformations- oder Morph-Freigabe. Regressionen für exakte Reihenfolge, Umordnung und mehrdeutige Naht-Vertices ergänzt.
 
 - 2026-12-29: Generator-Paarbenchmark um konservativen Topologie- und Bind-Matrixvergleich ergänzt; exakte Indexfolgen und endliche eingebettete FLOAT-MAT4-Bindmatrizen werden mit Fixture-Regressionen geprüft. Fehlende, ungültige oder nicht unterstützte Evidenz bleibt unbekannt; keine Morph-Freigabe. Topologievergleich durch CI #245 bestätigt.
