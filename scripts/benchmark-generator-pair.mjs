@@ -124,13 +124,15 @@ export function comparePair(left, right) {
   const leftIndices=indexLayout(left), rightIndices=indexLayout(right);
   const topology = eq(leftIndices,rightIndices);
   const correspondence=compareVertexCorrespondence(left,right);
-  const mappedTopology = correspondence.result === true
-    ? eq(remapIndexLayout(leftIndices,correspondence.map),rightIndices) : null;
+  // Coordinate matches are geometric evidence only. They do not establish persistent
+  // vertex identity across independently generated or differently posed forms.
+  const mappedTopology = null;
   const bindPose = rig === true ? eq(bindMatrices(left),bindMatrices(right)) : null;
   return {schema:'pakachi-generator-pair-v1', left:a.sha256, right:b.sha256,
     sharedRig:rig, primitiveLayout:meshes, hierarchyCompatibility:hierarchy,
     bindPoseCompatibility:bindPose, topologyCompatibility:topology,
-    vertexCorrespondence:{status:correspondence.status, compatible:correspondence.result},
+    positionComparison:{status:correspondence.status, compatible:correspondence.result},
+    vertexCorrespondence:{status:'unknown', compatible:null},
     correspondenceTopologyCompatibility:mappedTopology,
     visualReferenceMatch:null, seamlessMorphReady:false};
 }
