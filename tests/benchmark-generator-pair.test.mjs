@@ -41,3 +41,20 @@ test('exact index sequence is independent of integer encoding',()=>{
  assert.equal(comparePair(glb({asset:{version:'2.0'}}),indexed([0,1,2])).topologyCompatibility,null);
  assert.equal(comparePair(indexed([0,1,2]),indexed([0,1,2])).vertexCorrespondence,null);
 });
+
+function bound(values, options={}) {
+ const data=Buffer.alloc(values.length*64);
+ values.flat().forEach((v,i)=>data.writeFloatLE(v,i*4));
+ const json={asset:{version:'2.0'},nodes:values.map((_,i)=>({name:'joint'+i})),skins:[{joints:values.map((_,i)=>i),...(options.implicit?{}:{inverseBindMatrices:0})}],...(options.implicit?{}:{buffers:[{byteLength:data.length}],bufferViews:[{buffer:0,byteLength:options.truncated?4:data.length}],accessors:[{bufferView:0,componentType:5126,type:'MAT4',count:values.length}]})};
+ if(options.implicit)return glb(json);
+ const raw=Buffer.from(JSON.stringify(json)), n=(raw.length+3)&~3,b=Buffer.alloc(28+n+data.length,0x20);
+ b.writeUInt32LE(0x46546c67,0);b.writeUInt32LE(2,4);b.writeUInt32LE(b.length,8);b.writeUInt32LE(n,12);b.writeUInt32LE(0x4e4f534a,16);raw.copy(b,20);b.writeUInt32LE(data.length,20+n);b.writeUInt32LE(0x004e4942,24+n);data.copy(b,28+n);return b;
+}
+test('bind matrices compare exact finite values and glTF identity default',()=>{
+ const id=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1], moved=[...id];moved[12]=1;
+ assert.equal(comparePair(bound([id]),bound([id],{implicit:true})).bindPoseCompatibility,true);
+ assert.equal(comparePair(bound([id]),bound([moved])).bindPoseCompatibility,false);
+ assert.equal(comparePair(bound([id]),bound([id],{truncated:true})).bindPoseCompatibility,null);
+ assert.equal(comparePair(bound([id]),bound([[...id.slice(0,15),NaN]])).bindPoseCompatibility,null);
+ assert.equal(comparePair(bound([id]),bound([id,id])).bindPoseCompatibility,null);
+});
