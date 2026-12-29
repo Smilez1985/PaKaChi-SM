@@ -58,3 +58,31 @@ test('bind matrices compare exact finite values and glTF identity default',()=>{
  assert.equal(comparePair(bound([id]),bound([[...id.slice(0,15),NaN]])).bindPoseCompatibility,null);
  assert.equal(comparePair(bound([id]),bound([id,id])).bindPoseCompatibility,null);
 });
+
+
+function positioned(points, indices) {
+ const pos=Buffer.alloc(points.length*12); points.flat().forEach((v,i)=>pos.writeFloatLE(v,i*4));
+ const idx=Buffer.from(indices), pad=Buffer.alloc((4-idx.length%4)%4), bin=Buffer.concat([pos,idx,pad]);
+ const json={asset:{version:'2.0'},buffers:[{byteLength:bin.length}],bufferViews:[{buffer:0,byteOffset:0,byteLength:pos.length},{buffer:0,byteOffset:pos.length,byteLength:idx.length}],accessors:[{bufferView:0,componentType:5126,type:'VEC3',count:points.length},{bufferView:1,componentType:5121,type:'SCALAR',count:indices.length}],meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}]};
+ const raw=Buffer.from(JSON.stringify(json)), n=(raw.length+3)&~3, b=Buffer.alloc(28+n+bin.length,0x20);
+ b.writeUInt32LE(0x46546c67,0);b.writeUInt32LE(2,4);b.writeUInt32LE(b.length,8);b.writeUInt32LE(n,12);b.writeUInt32LE(0x4e4f534a,16);raw.copy(b,20);b.writeUInt32LE(bin.length,20+n);b.writeUInt32LE(0x004e4942,24+n);bin.copy(b,28+n);return b;
+}
+test('vertex correspondence detects exact order and unique positional remapping',()=>{
+ const A=[0,0,0],B=[1,0,0],C=[0,1,0];
+ const left=positioned([A,B,C],[0,1,2]);
+ const same=positioned([A,B,C],[0,1,2]);
+ assert.deepEqual(comparePair(left,same).vertexCorrespondence,{status:'exact-order',compatible:true});
+ const reordered=positioned([B,A,C],[1,0,2]);
+ const result=comparePair(left,reordered);
+ assert.deepEqual(result.vertexCorrespondence,{status:'unique-position-bijection',compatible:true});
+ assert.equal(result.topologyCompatibility,false);
+ assert.equal(result.correspondenceTopologyCompatibility,true);
+});
+test('duplicate seam coordinates are ambiguous, not falsely mapped',()=>{
+ const points=[[0,0,0],[1,0,0],[0,0,0]];
+ const result=comparePair(positioned(points,[0,1,2]),positioned(points,[0,1,2]));
+ assert.deepEqual(result.vertexCorrespondence,{status:'exact-order',compatible:true});
+ const reordered=comparePair(positioned(points,[0,1,2]),positioned([[1,0,0],[0,0,0],[0,0,0]],[1,0,2]));
+ assert.deepEqual(reordered.vertexCorrespondence,{status:'ambiguous-duplicate-position',compatible:null});
+ assert.equal(reordered.correspondenceTopologyCompatibility,null);
+});
