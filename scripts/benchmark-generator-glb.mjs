@@ -31,12 +31,38 @@ export function inspectGLB(bytes) {
     mode: p.mode ?? 4,
     morphTargets: p.targets?.length ?? 0
   }));
+
+  // Build a parent index from the glTF node graph. Invalid/multiple parents or
+  // cycles make hierarchy evidence unknown rather than producing a false match.
+  const parents = new Map();
+  let hierarchyValid = true;
+  nodes.forEach((node, parent) => {
+    for (const child of node.children || []) {
+      if (!Number.isInteger(child) || child < 0 || child >= nodes.length || parents.has(child)) hierarchyValid = false;
+      else parents.set(child, parent);
+    }
+  });
+  const jointHierarchy = hierarchyValid && joints.every(i => Number.isInteger(i) && i >= 0 && i < nodes.length && typeof nodes[i]?.name === 'string' && nodes[i].name.length)
+    ? joints.map(index => {
+      const ancestors = [], seen = new Set([index]);
+      let parent = parents.get(index);
+      while (parent !== undefined) {
+        if (seen.has(parent)) { hierarchyValid = false; break; }
+        seen.add(parent);
+        ancestors.unshift(nodes[parent]?.name ?? null);
+        parent = parents.get(parent);
+      }
+      return {joint: nodes[index].name, ancestors};
+    })
+    : null;
+
   return {
     sha256: createHash('sha256').update(b).digest('hex'),
     bytes: b.length, chunks, binaryChunks: binary,
     meshes: meshes.length, primitives: counts,
     nodes: nodes.length, skins: list('skins').length, uniqueSkinJoints: joints.length,
     jointNames: names, unnamedSkinJoints: names.filter(n => n === null).length,
+    jointHierarchy: hierarchyValid ? jointHierarchy : null,
     materials: list('materials').length, textures: list('textures').length,
     images: list('images').length, animations: list('animations').length
   };
