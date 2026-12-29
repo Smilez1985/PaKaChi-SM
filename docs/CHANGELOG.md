@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- 2026-12-29: Generator-Paarbenchmark prüft Vertex-Korrespondenz anhand eingebetteter FLOAT/VEC3-POSITION-Daten je Primitive: identische Reihenfolge oder eindeutige positionsbasierte Bijektion; doppelte Koordinaten bleiben bei umsortierten Vertices `unknown`. Zusätzlich wird die Index-Topologie mit der ermittelten Abbildung verglichen. Dies ist ein geometrischer Korrespondenzindikator, keine semantische Landmark-, Deformations- oder Morph-Freigabe. Regressionen für exakte Reihenfolge, Umordnung und mehrdeutige Naht-Vertices ergänzt.
+
 - 2026-12-29: Generator-Paarbenchmark um konservativen Topologie- und Bind-Matrixvergleich ergänzt; exakte Indexfolgen und endliche eingebettete FLOAT-MAT4-Bindmatrizen werden mit Fixture-Regressionen geprüft. Fehlende, ungültige oder nicht unterstützte Evidenz bleibt unbekannt; keine Morph-Freigabe. Topologievergleich durch CI #245 bestätigt.
 
 - 2026-12-29: Generator-Paarbenchmark vergleicht zusätzlich die vollständigen Vorfahrenketten benannter Skin-Joints. Mehrfach-Eltern und ungültige Hierarchien bleiben ausdrücklich `unknown`; daraus wird keine Morph-Freigabe abgeleitet. Fixture-Regressionen für passende, abweichende und ungültige Hierarchien ergänzt.
