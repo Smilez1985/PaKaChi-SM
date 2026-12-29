@@ -90,23 +90,27 @@ function vertexPositions(bytes) {
 function compareVertexCorrespondence(left, right) {
   const a=vertexPositions(left), b=vertexPositions(right);
   if(!a || !b || a.length!==b.length) return {result:null, map:null, status:'unknown'};
-  const ac=a.flat(), bc=b.flat();
-  if(ac.length!==bc.length) return {result:false,map:null,status:'different-vertex-count'};
-  if(ac.every((p,i)=>p.length===bc[i].length && p.every((v,j)=>v===bc[i][j]))) {
-    const map=ac.map((_,i)=>i);
-    return {result:true,map,status:'exact-order'};
+  const maps=[];
+  let exact=true, remapped=false;
+  for(let primitive=0;primitive<a.length;primitive++){
+    const ap=a[primitive], bp=b[primitive];
+    if(ap.length!==bp.length) return {result:false,map:null,status:'different-vertex-count'};
+    if(ap.every((p,i)=>p.every((v,j)=>v===bp[i][j]))){maps.push(ap.map((_,i)=>i));continue;}
+    exact=false;
+    const key=p=>p.map(v=>Object.is(v,-0)?'0':String(v)).join(',');
+    const bm=new Map();
+    for(let i=0;i<bp.length;i++){const k=key(bp[i]);if(bm.has(k))return {result:null,map:null,status:'ambiguous-duplicate-position'};bm.set(k,i);}
+    const seen=new Set();
+    const map=[];
+    for(const p of ap){const k=key(p);if(!bm.has(k))return {result:false,map:null,status:'different-position-set'};const i=bm.get(k);if(seen.has(i))return {result:null,map:null,status:'ambiguous-duplicate-position'};seen.add(i);map.push(i);}
+    if(seen.size!==bp.length)return {result:false,map:null,status:'different-position-set'};
+    maps.push(map);remapped=true;
   }
-  const key=p=>p.map(v=>Object.is(v,-0)?'0':String(v)).join(',');
-  const am=new Map(), bm=new Map();
-  for(let i=0;i<ac.length;i++){const k=key(ac[i]);if(am.has(k))return {result:null,map:null,status:'ambiguous-duplicate-position'};am.set(k,i);}
-  for(let i=0;i<bc.length;i++){const k=key(bc[i]);if(bm.has(k))return {result:null,map:null,status:'ambiguous-duplicate-position'};bm.set(k,i);}
-  if(am.size!==bm.size || [...am.keys()].some(k=>!bm.has(k))) return {result:false,map:null,status:'different-position-set'};
-  const map=ac.map(p=>bm.get(key(p)));
-  return {result:true,map,status:'unique-position-bijection'};
+  return {result:true,map:maps,status:exact?'exact-order':remapped?'unique-position-bijection':'exact-order'};
 }
 function remapIndexLayout(layout, map) {
   if(!layout || !map) return null;
-  return layout.map(p=>({mode:p.mode,vertices:p.vertices,indices:p.indices.map(i=>map[i])}));
+  return layout.map((p,primitive)=>({mode:p.mode,vertices:p.vertices,indices:p.indices.map(i=>map[primitive]?.[i])}));
 }
 
 export function comparePair(left, right) {
