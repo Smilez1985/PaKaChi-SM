@@ -7,11 +7,22 @@ function glb(json){
 }
 test('missing evidence stays unknown',()=>{
  const b=glb({asset:{version:'2.0'}}), r=comparePair(b,b);
- assert.equal(r.sharedRig,null); assert.equal(r.primitiveLayout,null); assert.equal(r.seamlessMorphReady,false);
+ assert.equal(r.sharedRig,null); assert.equal(r.primitiveLayout,null); assert.equal(r.hierarchyCompatibility,null); assert.equal(r.seamlessMorphReady,false);
 });
 test('named joint order is compared',()=>{
  const a=glb({asset:{version:'2.0'},nodes:[{name:'root'},{name:'tail'}],skins:[{joints:[0,1]}]});
  const b=glb({asset:{version:'2.0'},nodes:[{name:'root'},{name:'tail'}],skins:[{joints:[1,0]}]});
  assert.equal(comparePair(a,a).sharedRig,true); assert.equal(comparePair(a,b).sharedRig,false);
+});
+test('joint hierarchy matches only when ancestor chains match',()=>{
+ const base={asset:{version:'2.0'},nodes:[{name:'root',children:[1]},{name:'spine',children:[2]},{name:'tail'}],skins:[{joints:[1,2]}]};
+ const changed={asset:{version:'2.0'},nodes:[{name:'root',children:[1,2]},{name:'spine'},{name:'tail'}],skins:[{joints:[1,2]}]};
+ assert.equal(comparePair(glb(base),glb(base)).hierarchyCompatibility,true);
+ assert.equal(comparePair(glb(base),glb(changed)).sharedRig,true);
+ assert.equal(comparePair(glb(base),glb(changed)).hierarchyCompatibility,false);
+});
+test('invalid multi-parent node graph keeps hierarchy unknown',()=>{
+ const malformed={asset:{version:'2.0'},nodes:[{name:'root',children:[2]},{name:'other',children:[2]},{name:'joint'}],skins:[{joints:[2]}]};
+ assert.equal(comparePair(glb(malformed),glb(malformed)).hierarchyCompatibility,null);
 });
 test('invalid input rejects',()=>assert.throws(()=>comparePair(Buffer.alloc(2),Buffer.alloc(2))));
