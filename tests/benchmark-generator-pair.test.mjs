@@ -26,3 +26,18 @@ test('invalid multi-parent node graph keeps hierarchy unknown',()=>{
  assert.equal(comparePair(glb(malformed),glb(malformed)).hierarchyCompatibility,null);
 });
 test('invalid input rejects',()=>assert.throws(()=>comparePair(Buffer.alloc(2),Buffer.alloc(2))));
+
+function indexed(values, componentType=5121) {
+ const size=({5121:1,5123:2,5125:4})[componentType], data=Buffer.alloc((values.length*size+3)&~3);
+ values.forEach((v,i)=>size===1?data.writeUInt8(v,i):size===2?data.writeUInt16LE(v,i*2):data.writeUInt32LE(v,i*4));
+ const json={asset:{version:'2.0'},buffers:[{byteLength:data.length}],bufferViews:[{buffer:0,byteLength:values.length*size}],accessors:[{count:4},{bufferView:0,componentType,type:'SCALAR',count:values.length}],meshes:[{primitives:[{attributes:{POSITION:0},indices:1}]}]};
+ const raw=Buffer.from(JSON.stringify(json)), n=(raw.length+3)&~3, b=Buffer.alloc(20+n+8+data.length,0x20);
+ b.writeUInt32LE(0x46546c67,0);b.writeUInt32LE(2,4);b.writeUInt32LE(b.length,8);b.writeUInt32LE(n,12);b.writeUInt32LE(0x4e4f534a,16);raw.copy(b,20);b.writeUInt32LE(data.length,20+n);b.writeUInt32LE(0x004e4942,24+n);data.copy(b,28+n);return b;
+}
+test('exact index sequence is independent of integer encoding',()=>{
+ assert.equal(comparePair(indexed([0,1,2],5121),indexed([0,1,2],5123)).topologyCompatibility,true);
+ assert.equal(comparePair(indexed([0,1,2]),indexed([0,2,1])).topologyCompatibility,false);
+ assert.equal(comparePair(indexed([0,1,2]),indexed([0,1,7])).topologyCompatibility,null);
+ assert.equal(comparePair(glb({asset:{version:'2.0'}}),indexed([0,1,2])).topologyCompatibility,null);
+ assert.equal(comparePair(indexed([0,1,2]),indexed([0,1,2])).vertexCorrespondence,null);
+});
