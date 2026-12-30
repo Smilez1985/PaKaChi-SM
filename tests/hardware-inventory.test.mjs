@@ -76,3 +76,14 @@ test('dynamic metric failure preserves prior measurements and inventory',async t
  assert.equal(second.probeRefreshed,false);assert.equal(second.dynamic.gpus[0].freeVramBytes,6*GiB);
  assert.equal(first.hardwareFingerprint,second.hardwareFingerprint);
 });
+
+test('validated bootstrap profile avoids redundant full probe',async t=>{
+ const {root,file}=await fixture(t);const seed=profile();let probes=0;
+ const inv=await refreshHardwareInventory({root,file,readSignature:async()=>profile(),initialProfile:seed,probe:async()=>{probes++;throw new Error('must not run');}});
+ assert.equal(probes,0);assert.equal(inv.hardwareFingerprint,(await readHardwareInventory({file})).hardwareFingerprint);
+});
+test('bootstrap profile with a mismatched fingerprint is ignored',async t=>{
+ const {root,file}=await fixture(t);let probes=0;
+ const inv=await refreshHardwareInventory({root,file,readSignature:async()=>profile(),initialProfile:profile({cpu:'wrong'}),probe:async()=>{probes++;return profile();}});
+ assert.equal(probes,1);assert.equal(inv.hardware.cpu,'CPU A');
+});
