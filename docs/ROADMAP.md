@@ -2,7 +2,7 @@
 
 - [x] **Local-First-Fernzugang:** Caddy/DuckDNS im lokalen Arbeitsplatz standardmäßig eingeklappt; lokale Nutzung benötigt keine öffentliche URL oder Tunnel-ID. Playwright prüft geschlossenen Zustand und explizites Öffnen vor Caddy-Konfiguration. Verify-CI [#52093811817](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/52093811817) erfolgreich. Eine Neuinstallation von Caddy oder DuckDNS ist ausdrücklich nicht Teil des Projekts; vorhandene Proxy-Infrastruktur bleibt außerhalb der Kontrolle von PaKaChi.
 - [ ] **Generator-/Rigging-Benchmark nach Research-Protokoll:** Kandidaten anhand offizieller Tier-/Arbeitsform-Referenzen messen; Silhouette, Landmarken, Topologie, Material, Ressourcen und reproduzierbare Artefakte dokumentieren. Keine automatische Übernahme; gemeinsame 59-Bone-Struktur und kompatible Morph-Topologie getrennt prüfen. Siehe [Research](research/3d-generation-and-ai-rigging.md).
-  - [ ] Persistente Vertex-Identität über gemeinsame Mesh-Provenienz oder explizite stabile IDs nachweisen; Koordinatenvergleich bleibt getrennte Evidenz.
+  - [ ] Experimentellen namespaced ID-Vertrag im Produzentenpfad validieren; gemeinsame Herkunft der tatsächlichen PaKaChi-Artefakte nachweisen. Fixture-Prüfung abgeschlossen, reale Provenienz offen; Koordinatenvergleich bleibt getrennte Evidenz.
   - [ ] Topologie anhand nachgewiesener Vertex-Zuordnung vergleichen und mit offiziellen Tier-/Arbeitsform-GLBs reproduzierbar auswerten.
   - [ ] Morph-Freigabe erst nach vollständiger Benchmark- und CI-Abnahme; geometrische Übereinstimmung allein reicht nicht.
 
