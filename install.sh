@@ -17,6 +17,27 @@ if ! command -v git >/dev/null;then
  elif [[ -f /etc/arch-release ]] && command -v pacman >/dev/null;then ask 'Git mit pacman installieren?'||fail 'Git fehlt';install_pkgs pacman -S --needed --noconfirm git
  else fail 'Git fehlt; bitte manuell installieren.';fi
 fi
+src="$(cd "$(dirname "${BASH_SOURCE[0]}")"&&pwd)"
+if [[ -f "$src/package.json" && "$src" == "$dest" ]];then app="$src"
+elif [[ -f "$dest/package.json" ]];then app="$dest";echo 'Bestehende PaKaChi-Installation wird wiederverwendet; kein automatischer git pull.'
+else
+ [[ -z "$(find "$dest" -mindepth 1 -maxdepth 1 -print -quit)" ]]||fail 'Zielordner nicht leer'
+ git clone --branch develop --depth 1 https://github.com/Smilez1985/PaKaChi-SM.git "$dest";app="$dest"
+fi
+# Early hardware bootstrap: the bundled probe uses only Python's standard library.
+hardware_dir="$app/.pakachi/hardware"
+mkdir -p "$hardware_dir"
+probe_script="$app/scripts/hardware/probe.py"
+if ! command -v python3 >/dev/null || ! python3 -c 'import sys;raise SystemExit(sys.version_info < (3,8))' 2>/dev/null;then
+ if [[ -f /etc/debian_version ]] && command -v apt-get >/dev/null;then ask 'Python 3 für die Hardware-Probe mit apt installieren?'||fail 'Python 3 fehlt';install_pkgs apt-get -y install python3
+ elif [[ -f /etc/fedora-release ]] && command -v dnf >/dev/null;then ask 'Python 3 für die Hardware-Probe mit dnf installieren?'||fail 'Python 3 fehlt';install_pkgs dnf -y install python3
+ elif [[ -f /etc/arch-release ]] && command -v pacman >/dev/null;then ask 'Python 3 für die Hardware-Probe mit pacman installieren?'||fail 'Python 3 fehlt';install_pkgs pacman -S --needed --noconfirm python
+ else fail 'Python 3 fehlt; bitte vor der Installation bereitstellen.';fi
+fi
+if [[ -f "$probe_script" ]];then
+ if python3 -I "$probe_script" > "$hardware_dir/inventory.json.tmp";then mv "$hardware_dir/inventory.json.tmp" "$hardware_dir/inventory.json";echo 'Hardware-Inventar erfasst.'
+ else rm -f "$hardware_dir/inventory.json.tmp";echo 'Hardware-Probe fehlgeschlagen; CPU-Fallback bleibt verfügbar.' >&2;fi
+else echo 'PaKaChi-Hardware-Probe fehlt; Inventar wird beim nächsten Start erfasst.' >&2;fi
 node_ok=false
 if command -v node >/dev/null;then major="$(node -p 'Number(process.versions.node.split(".")[0])')";[[ $major -ge 24 ]]&&node_ok=true;fi
 if [[ $node_ok != true ]] && ! command -v curl >/dev/null;then
@@ -38,13 +59,6 @@ if [[ $node_ok != true ]];then
  mkdir -p "$HOME/.local/bin";ln -sfn "$nd/bin/node" "$HOME/.local/bin/node";ln -sfn "$nd/bin/npm" "$HOME/.local/bin/npm";export PATH="$HOME/.local/bin:$nd/bin:$PATH"
 fi
 command -v npm >/dev/null||fail 'npm fehlt'
-src="$(cd "$(dirname "${BASH_SOURCE[0]}")"&&pwd)"
-if [[ -f "$src/package.json" && "$src" == "$dest" ]];then app="$src"
-elif [[ -f "$dest/package.json" ]];then app="$dest";echo 'Bestehende PaKaChi-Installation wird wiederverwendet; kein automatischer git pull.'
-else
- [[ -z "$(find "$dest" -mindepth 1 -maxdepth 1 -print -quit)" ]]||fail 'Zielordner nicht leer'
- git clone --branch develop --depth 1 https://github.com/Smilez1985/PaKaChi-SM.git "$dest";app="$dest"
-fi
 state_script="$app/scripts/installer-state.mjs";state_file="$app/.pakachi/installer-state.json"
 state_json="$(node "$state_script" --file "$state_file" --show)"
 stored_backend="$(node -e 'const s=JSON.parse(process.argv[1]);process.stdout.write(s.backend||"")' "$state_json")"
@@ -60,13 +74,6 @@ node "$state_script" --file "$state_file" --backend "$backend"
 
 trip=''
 if [[ $backend == local ]];then
- probe_script="$app/scripts/hardware-probe-adapter.mjs"
- if [[ -f "$probe_script" ]];then
-  hardware_json="$(node "$probe_script" 2>/dev/null || true)"
-  if [[ -n "$hardware_json" ]];then
-   node -e 'const h=JSON.parse(process.argv[1]);if(!h.available){console.warn("Hardware-Probe nicht verfügbar: "+h.reason+" CPU-Modus bleibt verfügbar.");process.exit(0)}const gib=n=>n==null?"unbekannt":(n/1024**3).toFixed(1);const g=h.triposr.gpu;console.log("Hardware: "+(g?.name||"keine bestätigte CUDA-GPU")+" | RAM "+gib(h.hardware.ramBytes)+" GiB | GPU-VRAM "+gib(g?.vramBytes)+" GiB | TripoSR-Empfehlung: "+h.triposr.recommendedDevice);if(!h.triposr.cudaReady)console.warn("Keine passende NVIDIA-GPU mit mindestens 6 GiB freiem und dediziertem VRAM bestätigt. TripoSR wird lokal im CPU-Modus eingerichtet; das kann deutlich langsamer sein.")' "$hardware_json"
-  else echo 'Hardware-Probe nicht verfügbar; CPU-Modus bleibt verfügbar.' >&2;fi
- else echo 'Hardware-Probe-Adapter fehlt; CPU-Modus bleibt verfügbar.' >&2;fi
  trip="$(node -e 'const s=JSON.parse(process.argv[1]);process.stdout.write(s.tripoRepo||"")' "$state_json")"
  if [[ -z $trip ]];then
   read -r -p 'Pfad zu einer bereits installierten TripoSR-Quelle (leer = PaKaChi richtet sie lokal ein): ' external || true

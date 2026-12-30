@@ -36,15 +36,6 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Run winget @('install','--id','Git.Git','-e','--silent','--accept-package-agreements','--accept-source-agreements')
     Refresh-Path
 }
-$nodeOk = $false
-if (Get-Command node -ErrorAction SilentlyContinue) {
-    $nodeOk = [int]((node -p 'process.versions.node.split(".")[0]').Trim()) -ge 24
-}
-if (-not $nodeOk) {
-    Run winget @('install','--id','OpenJS.NodeJS.24','-e','--silent','--accept-package-agreements','--accept-source-agreements')
-    Refresh-Path
-    if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js wurde installiert. Bitte install.ps1 in einem neuen Terminal erneut ausführen.' }
-}
 $source = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ((Test-Path (Join-Path $source 'package.json')) -and ((Resolve-Path $source).Path -eq (Resolve-Path $InstallPath).Path)) {
     $app = $source
@@ -55,6 +46,38 @@ if ((Test-Path (Join-Path $source 'package.json')) -and ((Resolve-Path $source).
     if ((Get-ChildItem -Force $InstallPath | Measure-Object).Count) { throw 'Zielordner nicht leer.' }
     Run git @('clone','--branch','develop','--depth','1','https://github.com/Smilez1985/PaKaChi-SM.git',$InstallPath)
     $app = $InstallPath
+}
+# Probe bootstrap: only Python + the bundled standard-library probe; Node/npm are not required here.
+$hardwareDir = Join-Path $app '.pakachi\hardware'
+New-Item -ItemType Directory -Force -Path $hardwareDir | Out-Null
+$probeScript = Join-Path $app 'scripts\hardware\probe.py'
+$pythonCmd = $null; $pythonArgs = @()
+if (Get-Command py -ErrorAction SilentlyContinue) { $pythonCmd='py'; $pythonArgs=@('-3') }
+elseif (Get-Command python -ErrorAction SilentlyContinue) { $pythonCmd='python' }
+if (-not $pythonCmd) {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'Python 3 fehlt; winget ist nicht verfügbar.' }
+    Run winget @('install','--id','Python.Python.3.12','-e','--silent','--accept-package-agreements','--accept-source-agreements')
+    Refresh-Path
+    if (Get-Command py -ErrorAction SilentlyContinue) { $pythonCmd='py'; $pythonArgs=@('-3') }
+    elseif (Get-Command python -ErrorAction SilentlyContinue) { $pythonCmd='python' }
+    else { throw 'Python wurde installiert, ist aber noch nicht im PATH. Installer bitte erneut starten.' }
+}
+$probeJson = & $pythonCmd @pythonArgs -I $probeScript
+if ($LASTEXITCODE -eq 0) {
+    try {
+        $inventory = $probeJson | ConvertFrom-Json
+        $inventory | ConvertTo-Json -Depth 12 | Set-Content -Encoding UTF8 (Join-Path $hardwareDir 'inventory.json')
+        Write-Host ('Hardware-Inventar erfasst: ' + $inventory.cpu + ' / ' + $inventory.arch) -ForegroundColor Cyan
+    } catch { Write-Warning ('Hardware-Inventar konnte nicht gelesen werden: ' + $_.Exception.Message) }
+} else { Write-Warning 'Hardware-Probe fehlgeschlagen; Installation wird mit CPU-Fallback fortgesetzt.' }
+$nodeOk = $false
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    $nodeOk = [int]((node -p 'process.versions.node.split(".")[0]').Trim()) -ge 24
+}
+if (-not $nodeOk) {
+    Run winget @('install','--id','OpenJS.NodeJS.24','-e','--silent','--accept-package-agreements','--accept-source-agreements')
+    Refresh-Path
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js wurde installiert. Bitte install.ps1 in einem neuen Terminal erneut ausführen.' }
 }
 $stateScript = Join-Path $app 'scripts\installer-state.mjs'
 $stateFile = Join-Path $app '.pakachi\installer-state.json'
@@ -71,20 +94,6 @@ Run node @($stateScript,'--file',$stateFile,'--backend',$selected)
 $trip = $null
 $externalProvided = $false
 if ($selected -eq 'local') {
-    $probeScript = Join-Path $app 'scripts\hardware-probe-adapter.mjs'
-    if (Test-Path $probeScript) {
-        $probeOutput = (& node $probeScript) -join [Environment]::NewLine
-        try {
-            $hardware = $probeOutput | ConvertFrom-Json
-            if ($hardware.available) {
-                $gpu = if ($hardware.triposr.gpu) { [string]$hardware.triposr.gpu.name } else { 'keine bestätigte CUDA-GPU' }
-                $ramGiB = if ($null -ne $hardware.hardware.ramBytes) { [math]::Round($hardware.hardware.ramBytes / 1GB, 1) } else { 'unbekannt' }
-                $vramGiB = if ($hardware.triposr.gpu -and $null -ne $hardware.triposr.gpu.vramBytes) { [math]::Round($hardware.triposr.gpu.vramBytes / 1GB, 1) } else { 'unbekannt' }
-                Write-Host ("Hardware: {0} | RAM {1} GiB | GPU-VRAM {2} GiB | TripoSR-Empfehlung: {3}" -f $gpu,$ramGiB,$vramGiB,$hardware.triposr.recommendedDevice) -ForegroundColor Cyan
-                if (-not $hardware.triposr.cudaReady) { Write-Warning 'Keine passende NVIDIA-GPU mit mindestens 6 GiB freiem und dediziertem VRAM bestätigt. TripoSR wird lokal im CPU-Modus eingerichtet; das kann deutlich langsamer sein.' }
-            } else { Write-Warning ('Hardware-Probe nicht verfügbar: ' + $hardware.reason + ' CPU-Modus bleibt verfügbar.') }
-        } catch { Write-Warning ('Hardware-Probe-Ausgabe ungültig: ' + $_.Exception.Message + ' CPU-Modus bleibt verfügbar.') }
-    } else { Write-Warning 'Hardware-Probe-Adapter fehlt; CPU-Modus bleibt verfügbar.' }
     $trip = [string]$state.tripoRepo
     if (-not $trip) {
         $external = Read-Host 'Pfad zu einer bereits installierten TripoSR-Quelle (leer = PaKaChi richtet sie lokal ein)'

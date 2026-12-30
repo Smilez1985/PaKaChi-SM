@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""PaKaChi hardware probe: standard library only, no network and no installation."""
+import ctypes, json, os, platform, re, subprocess, sys
+
+def memory():
+    if sys.platform == "win32":
+        class M(ctypes.Structure):
+            _fields_=[("length",ctypes.c_ulong),("load",ctypes.c_ulong),("total",ctypes.c_ulonglong),("avail",ctypes.c_ulonglong),("page",ctypes.c_ulonglong),("availpage",ctypes.c_ulonglong),("virtual",ctypes.c_ulonglong),("availvirtual",ctypes.c_ulonglong),("extended",ctypes.c_ulonglong)]
+        m=M(); m.length=ctypes.sizeof(m)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)): return int(m.total)
+    if sys.platform=="darwin":
+        try:return int(subprocess.run(["sysctl","-n","hw.memsize"],capture_output=True,text=True,timeout=3,check=True).stdout.strip())
+        except (OSError,ValueError,subprocess.SubprocessError):return None
+    try:
+        with open("/proc/meminfo",encoding="ascii") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):return int(line.split()[1])*1024
+    except OSError:pass
+    return None
+
+def gpus():
+    try:r=subprocess.run(["nvidia-smi","--query-gpu=name,memory.total,memory.free,driver_version","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=5,check=True)
+    except (OSError,subprocess.SubprocessError):return []
+    out=[]
+    for line in r.stdout.splitlines():
+        p=[x.strip() for x in line.split(",")]
+        if len(p)!=4:continue
+        def mib(x):return int(x)*1048576 if re.fullmatch(r"\d+",x) else None
+        out.append({"index":len(out),"vendor":"nvidia","name":p[0],"discrete":True,"unified":False,"vramBytes":mib(p[1]),"freeVramBytes":mib(p[2]),"driverVersion":p[3] or None})
+    return out
+
+def main():
+    gpu=gpus(); ram=memory()
+    print(json.dumps({"schema":1,"os":platform.system().lower(),"arch":platform.machine().lower() or "unknown","cpu":platform.processor() or platform.machine() or "unknown","cpuCores":os.cpu_count(),"ramBytes":ram,"gpus":gpu,"supportsCuda":bool(gpu),"supportsRocm":None,"supportsMetal":sys.platform=="darwin","cpuFlags":[],"warnings":[] if ram is not None else ["Systemspeicher nicht ermittelbar."]},separators=(",",":")))
+if __name__=="__main__":main()
