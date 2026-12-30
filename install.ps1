@@ -66,9 +66,9 @@ $probeJson = & $pythonCmd @pythonArgs -I $probeScript
 if ($LASTEXITCODE -eq 0) {
     try {
         $inventory = $probeJson | ConvertFrom-Json
-        $inventoryTemp = Join-Path $hardwareDir 'inventory.json.tmp'
+        $inventoryTemp = Join-Path $hardwareDir 'probe.json.tmp'
         $inventory | ConvertTo-Json -Depth 12 | Set-Content -Encoding UTF8 $inventoryTemp
-        Move-Item -Force $inventoryTemp (Join-Path $hardwareDir 'inventory.json')
+        Move-Item -Force $inventoryTemp (Join-Path $hardwareDir 'probe.json')
         Write-Host ('Hardware-Inventar erfasst: ' + $inventory.cpu + ' / ' + $inventory.arch) -ForegroundColor Cyan
     } catch { Write-Warning ('Hardware-Inventar konnte nicht gelesen werden: ' + $_.Exception.Message) }
 } else { Write-Warning 'Hardware-Probe fehlgeschlagen; Installation wird mit CPU-Fallback fortgesetzt.' }
@@ -83,6 +83,7 @@ if (-not $nodeOk) {
 }
 $stateScript = Join-Path $app 'scripts\installer-state.mjs'
 $stateFile = Join-Path $app '.pakachi\installer-state.json'
+Run node @((Join-Path $app 'scripts\hardware\refresh-inventory.mjs'),'--root',$app)
 $state = (& node $stateScript --file $stateFile --show) | ConvertFrom-Json
 $selected = $Backend
 if (-not $selected) {

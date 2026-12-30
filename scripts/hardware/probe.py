@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PaKaChi hardware probe: standard library only, no network and no installation."""
-import ctypes, json, os, platform, re, subprocess, sys
+import ctypes, json, os, platform, re, shutil, subprocess, sys
 
 def memory():
     if sys.platform == "win32":
@@ -18,18 +18,21 @@ def memory():
     except OSError:pass
     return None
 
-def gpus():
-    try:r=subprocess.run(["nvidia-smi","--query-gpu=uuid,name,memory.total,memory.free,driver_version","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=5,check=True)
-    except (OSError,subprocess.SubprocessError):return []
+def gpus(signature=False):
+    fields="uuid,name,memory.total,driver_version" if signature else "uuid,name,memory.total,memory.free,driver_version"
+    try:r=subprocess.run(["nvidia-smi","--query-gpu="+fields,"--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=5,check=True)
+    except (OSError,subprocess.SubprocessError):
+        if shutil.which('nvidia-smi'):raise
+        return []
     out=[]
     for line in r.stdout.splitlines():
         p=[x.strip() for x in line.split(",")]
-        if len(p)!=5:continue
+        if len(p)!=(4 if signature else 5):raise ValueError('Unvollständige NVIDIA-Messung')
         def mib(x):return int(x)*1048576 if re.fullmatch(r"\d+",x) else None
-        out.append({"index":len(out),"deviceId":p[0] or None,"vendor":"nvidia","name":p[1],"discrete":True,"unified":False,"vramBytes":mib(p[2]),"freeVramBytes":mib(p[3]),"driverVersion":p[4] or None})
+        out.append({"index":len(out),"deviceId":p[0] or None,"vendor":"nvidia","name":p[1],"discrete":True,"unified":False,"vramBytes":mib(p[2]),"freeVramBytes":None if signature else mib(p[3]),"driverVersion":p[3 if signature else 4] or None})
     return out
 
 def main():
-    gpu=gpus(); ram=memory()
+    signature=sys.argv[1:]==['--signature']; gpu=gpus(signature); ram=memory()
     print(json.dumps({"schema":1,"os":platform.system().lower(),"arch":platform.machine().lower() or "unknown","cpu":platform.processor() or platform.machine() or "unknown","cpuCores":os.cpu_count(),"ramBytes":ram,"gpus":gpu,"supportsCuda":None,"supportsRocm":None,"supportsMetal":sys.platform=="darwin","cpuFlags":[],"warnings":[] if ram is not None else ["Systemspeicher nicht ermittelbar."]},separators=(",",":")))
 if __name__=="__main__":main()

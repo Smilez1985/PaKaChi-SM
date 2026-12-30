@@ -3,6 +3,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {statfs,access} from 'node:fs/promises';
 import {join} from 'node:path';
+import {readHardwareInventory} from './hardware/inventory.mjs';
 const exec=promisify(execFile);
 export const GiB=1024**3;
 export function parseNvidia(text){
@@ -13,9 +14,11 @@ export function parseNvidia(text){
   return {uuid,name,totalBytes,freeBytes};
  });
 }
-export async function probeHardware({modelsDir}={}){
- const result={measuredAt:new Date().toISOString(),platform:os.platform(),cpu:os.cpus()[0]?.model??'unbekannt',cpuThreads:os.cpus().length,ramTotalBytes:os.totalmem(),ramFreeBytes:os.freemem(),gpus:[],gpuStatus:'unknown',diskFreeBytes:null,modelsDir:null};
- try{const {stdout}=await exec('nvidia-smi',['--query-gpu=uuid,name,memory.total,memory.free','--format=csv,noheader,nounits'],{timeout:5000,windowsHide:true,maxBuffer:65536});result.gpus=parseNvidia(stdout);if(result.gpus.length)result.gpuStatus='measured-nvidia';}catch{/* Never derive dedicated VRAM from RAM, names or Windows AdapterRAM. */}
+export async function probeHardware({modelsDir,root=process.cwd()}={}){
+ const inv=await readHardwareInventory({root});
+ const result={measuredAt:new Date().toISOString(),platform:inv.hardware.os,cpu:inv.hardware.cpu,cpuThreads:inv.hardware.cpuCores,ramTotalBytes:inv.hardware.ramBytes,ramFreeBytes:os.freemem(),gpus:[],gpuStatus:'unknown',diskFreeBytes:null,modelsDir:null};
+ const metrics=new Map(inv.dynamic.gpus.map(g=>[g.key,g.freeVramBytes]));
+ result.gpus=inv.hardware.gpus.filter(g=>g.vendor==='nvidia').map(g=>({uuid:g.deviceId,name:g.name,totalBytes:g.vramBytes,freeBytes:metrics.get([g.vendor,g.name,g.deviceId??'unknown',g.vramBytes??'unknown'].join('|'))??null}));if(result.gpus.length&&result.gpus.every(g=>g.uuid&&g.totalBytes!=null&&g.freeBytes!=null))result.gpuStatus='measured-nvidia';
  const candidates=modelsDir?[modelsDir]:[process.env.OLLAMA_MODELS,os.platform()==='linux'?'/usr/share/ollama/.ollama/models':null,join(os.homedir(),'.ollama','models')].filter(Boolean);
  for(const dir of candidates){try{await access(dir);const fs=await statfs(dir);const bytes=fs.bavail*fs.bsize;if(Number.isFinite(bytes)&&bytes>=0){result.modelsDir=dir;result.diskFreeBytes=bytes;break;}}catch{}}
  return result;

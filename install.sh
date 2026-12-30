@@ -35,8 +35,8 @@ if ! command -v python3 >/dev/null || ! python3 -c 'import sys;raise SystemExit(
  else fail 'Python 3 fehlt; bitte vor der Installation bereitstellen.';fi
 fi
 if [[ -f "$probe_script" ]];then
- if python3 -I "$probe_script" > "$hardware_dir/inventory.json.tmp";then mv "$hardware_dir/inventory.json.tmp" "$hardware_dir/inventory.json";echo 'Hardware-Inventar erfasst.'
- else rm -f "$hardware_dir/inventory.json.tmp";echo 'Hardware-Probe fehlgeschlagen; CPU-Fallback bleibt verfügbar.' >&2;fi
+ if python3 -I "$probe_script" > "$hardware_dir/probe.json.tmp";then mv "$hardware_dir/probe.json.tmp" "$hardware_dir/probe.json";echo 'Hardware-Inventar erfasst.'
+ else rm -f "$hardware_dir/probe.json.tmp";echo 'Hardware-Probe fehlgeschlagen; CPU-Fallback bleibt verfügbar.' >&2;fi
 else echo 'PaKaChi-Hardware-Probe fehlt; Inventar wird beim nächsten Start erfasst.' >&2;fi
 node_ok=false
 if command -v node >/dev/null;then major="$(node -p 'Number(process.versions.node.split(".")[0])')";[[ $major -ge 24 ]]&&node_ok=true;fi
@@ -59,6 +59,7 @@ if [[ $node_ok != true ]];then
  mkdir -p "$HOME/.local/bin";ln -sfn "$nd/bin/node" "$HOME/.local/bin/node";ln -sfn "$nd/bin/npm" "$HOME/.local/bin/npm";export PATH="$HOME/.local/bin:$nd/bin:$PATH"
 fi
 command -v npm >/dev/null||fail 'npm fehlt'
+node "$app/scripts/hardware/refresh-inventory.mjs" --root "$app" || fail 'Kanonisches Hardware-Inventar konnte nicht aktualisiert werden.'
 state_script="$app/scripts/installer-state.mjs";state_file="$app/.pakachi/installer-state.json"
 state_json="$(node "$state_script" --file "$state_file" --show)"
 stored_backend="$(node -e 'const s=JSON.parse(process.argv[1]);process.stdout.write(s.backend||"")' "$state_json")"
