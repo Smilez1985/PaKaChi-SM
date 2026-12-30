@@ -41,6 +41,8 @@ on:
       - 'tests/local-model-assets.test.mjs'
       - 'scripts/generate-model.mjs'
       - 'scripts/hardware-probe-adapter.mjs'
+      - 'scripts/hardware/**'
+      - 'tests/hardware-inventory.test.mjs'
       - 'scripts/installer-state.mjs'
       - 'scripts/installer-node-dependencies.mjs'
       - 'tests/hardware-probe-adapter.test.mjs'
@@ -114,8 +116,8 @@ jobs:
         run: node --test tests/installer-scripts.test.mjs
       - name: Test local TripoSR discovery and backend selection
         run: node --test tests/local-triposr-discovery.test.mjs
-      - name: Test shared cross-compiler hardware probe adapter
-        run: node --test tests/hardware-probe-adapter.test.mjs
+      - name: Test PaKaChi hardware probe adapter and shared inventory
+        run: node --test tests/hardware-probe-adapter.test.mjs tests/hardware-inventory.test.mjs
       - name: Test centralized provider gateway and SSRF boundary
         run: node --test tests/provider-gateway.test.mjs tests/local-gateway.test.mjs tests/local-gateway-client.test.ts tests/local-tunnel.test.mjs
       - name: Test generation HTTP transport and provenance sidecar
