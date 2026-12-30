@@ -65,7 +65,7 @@ async function atomicWrite(file,value){
 }
 function mergeDynamic(previous,next){
  const byKey=new Map((previous?.gpus??[]).map(gpu=>[gpu.key,gpu]));
- return {sampledAt:next?.sampledAt??new Date().toISOString(),gpus:(next?.gpus??[]).map(gpu=>({key:gpu.key,freeVramBytes:Number.isFinite(gpu.freeVramBytes)&&gpu.freeVramBytes>=0?gpu.freeVramBytes:(byKey.get(gpu.key)?.freeVramBytes??null)}))};
+ return {sampledAt:next?.sampledAt??null,gpus:(next?.gpus??[]).map(gpu=>({key:gpu.key,freeVramBytes:Number.isFinite(gpu.freeVramBytes)&&gpu.freeVramBytes>=0?gpu.freeVramBytes:(byKey.get(gpu.key)?.freeVramBytes??null)}))};
 }
 
 /**
@@ -88,7 +88,7 @@ export async function refreshHardwareInventory({
   if(changed)normalized=normalizeProfile(await probe());
   const finalHardwareFingerprint=digest(normalized.hardware),finalCapabilityFingerprint=digest(normalized.capabilities);
   let dynamicRead=normalized.dynamic;
-  if(readDynamicMetrics){try{dynamicRead=await readDynamicMetrics();}catch{dynamicRead=cached?.dynamic??normalized.dynamic;}}
+  if(readDynamicMetrics){try{dynamicRead=await readDynamicMetrics();}catch{dynamicRead=cached?.dynamic??{sampledAt:null,gpus:normalized.dynamic.gpus.map(g=>({...g,freeVramBytes:null}))};}}
   const inventory={
    schema:INVENTORY_SCHEMA,hardwareFingerprint:finalHardwareFingerprint,capabilityFingerprint:finalCapabilityFingerprint,
    hardware:normalized.hardware,capabilities:normalized.capabilities,

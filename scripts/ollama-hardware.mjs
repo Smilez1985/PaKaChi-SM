@@ -3,7 +3,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {statfs,access} from 'node:fs/promises';
 import {join} from 'node:path';
-import {readHardwareInventory} from './hardware/inventory.mjs';
+import {refreshPaKaChiHardware} from './hardware/refresh-inventory.mjs';
 const exec=promisify(execFile);
 export const GiB=1024**3;
 export function parseNvidia(text){
@@ -15,10 +15,10 @@ export function parseNvidia(text){
  });
 }
 export async function probeHardware({modelsDir,root=process.cwd()}={}){
- const inv=await readHardwareInventory({root});
+ const inv=await refreshPaKaChiHardware({root});
  const result={measuredAt:new Date().toISOString(),platform:inv.hardware.os,cpu:inv.hardware.cpu,cpuThreads:inv.hardware.cpuCores,ramTotalBytes:inv.hardware.ramBytes,ramFreeBytes:os.freemem(),gpus:[],gpuStatus:'unknown',diskFreeBytes:null,modelsDir:null};
  const metrics=new Map(inv.dynamic.gpus.map(g=>[g.key,g.freeVramBytes]));
- result.gpus=inv.hardware.gpus.filter(g=>g.vendor==='nvidia').map(g=>({uuid:g.deviceId,name:g.name,totalBytes:g.vramBytes,freeBytes:metrics.get([g.vendor,g.name,g.deviceId??'unknown',g.vramBytes??'unknown'].join('|'))??null}));if(result.gpus.length&&result.gpus.every(g=>g.uuid&&g.totalBytes!=null&&g.freeBytes!=null))result.gpuStatus='measured-nvidia';
+ result.gpus=inv.hardware.gpus.filter(g=>g.vendor==='nvidia').map(g=>({uuid:g.deviceId,name:g.name,totalBytes:g.vramBytes,freeBytes:metrics.get([g.vendor,g.name,g.deviceId??'unknown',g.vramBytes??'unknown'].join('|'))??null}));if(Date.now()-Date.parse(inv.dynamic.sampledAt)<60000&&result.gpus.length&&result.gpus.every(g=>g.uuid&&g.totalBytes!=null&&g.freeBytes!=null))result.gpuStatus='measured-nvidia';
  const candidates=modelsDir?[modelsDir]:[process.env.OLLAMA_MODELS,os.platform()==='linux'?'/usr/share/ollama/.ollama/models':null,join(os.homedir(),'.ollama','models')].filter(Boolean);
  for(const dir of candidates){try{await access(dir);const fs=await statfs(dir);const bytes=fs.bavail*fs.bsize;if(Number.isFinite(bytes)&&bytes>=0){result.modelsDir=dir;result.diskFreeBytes=bytes;break;}}catch{}}
  return result;

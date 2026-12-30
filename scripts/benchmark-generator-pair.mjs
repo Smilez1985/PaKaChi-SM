@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-import {readHardwareInventory} from './hardware/inventory.mjs';
+import {refreshPaKaChiHardware} from './hardware/refresh-inventory.mjs';
 import {inspectGLB} from './benchmark-generator-glb.mjs';
 
 // Conservative embedded-index fingerprint. Unsupported encodings remain unknown.
@@ -170,7 +170,7 @@ export function comparePair(left, right, benchmarkEnvironment=null) {
 async function main(){
   const [a,b,...rest]=process.argv.slice(2);
   if(!a||!b||rest.length) throw Error('Usage: node scripts/benchmark-generator-pair.mjs <animal.glb> <humanoid.glb>');
-  let environment=null;try{const inv=await readHardwareInventory();environment={hardwareFingerprint:inv.hardwareFingerprint,capabilityFingerprint:inv.capabilityFingerprint};}catch{/* benchmark remains usable without inventory */}
+  let environment=null;try{const inv=await refreshPaKaChiHardware();environment={hardwareFingerprint:inv.hardwareFingerprint,capabilityFingerprint:inv.capabilityFingerprint};}catch{/* benchmark remains usable without inventory */}
   console.log(JSON.stringify(comparePair(await readFile(a),await readFile(b),environment),null,2));
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) main().catch(e=>{console.error(e.message);process.exitCode=1;});
