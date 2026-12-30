@@ -40,7 +40,7 @@ def dynamic_metrics():
     out=[]
     for line in r.stdout.splitlines():
         p=[x.strip() for x in line.split(",")]
-        if len(p)!=4 or not re.fullmatch(r"\\d+",p[2]) or not re.fullmatch(r"\\d+",p[3]):raise ValueError("Unvollständige NVIDIA-Metriken")
+        if len(p)!=4 or not re.fullmatch(r"\d+",p[2]) or not re.fullmatch(r"\d+",p[3]):raise ValueError("Unvollständige NVIDIA-Metriken")
         total=int(p[2])*1048576; free=int(p[3])*1048576
         if free>total:raise ValueError("Ungültiger VRAM")
         out.append({"key":"|".join(["nvidia",p[1],p[0],str(total)]),"freeVramBytes":free})
