@@ -19,17 +19,17 @@ def memory():
     return None
 
 def gpus():
-    try:r=subprocess.run(["nvidia-smi","--query-gpu=name,memory.total,memory.free,driver_version","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=5,check=True)
+    try:r=subprocess.run(["nvidia-smi","--query-gpu=uuid,name,memory.total,memory.free,driver_version","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=5,check=True)
     except (OSError,subprocess.SubprocessError):return []
     out=[]
     for line in r.stdout.splitlines():
         p=[x.strip() for x in line.split(",")]
-        if len(p)!=4:continue
+        if len(p)!=5:continue
         def mib(x):return int(x)*1048576 if re.fullmatch(r"\d+",x) else None
-        out.append({"index":len(out),"vendor":"nvidia","name":p[0],"discrete":True,"unified":False,"vramBytes":mib(p[1]),"freeVramBytes":mib(p[2]),"driverVersion":p[3] or None})
+        out.append({"index":len(out),"deviceId":p[0] or None,"vendor":"nvidia","name":p[1],"discrete":True,"unified":False,"vramBytes":mib(p[2]),"freeVramBytes":mib(p[3]),"driverVersion":p[4] or None})
     return out
 
 def main():
     gpu=gpus(); ram=memory()
-    print(json.dumps({"schema":1,"os":platform.system().lower(),"arch":platform.machine().lower() or "unknown","cpu":platform.processor() or platform.machine() or "unknown","cpuCores":os.cpu_count(),"ramBytes":ram,"gpus":gpu,"supportsCuda":bool(gpu),"supportsRocm":None,"supportsMetal":sys.platform=="darwin","cpuFlags":[],"warnings":[] if ram is not None else ["Systemspeicher nicht ermittelbar."]},separators=(",",":")))
+    print(json.dumps({"schema":1,"os":platform.system().lower(),"arch":platform.machine().lower() or "unknown","cpu":platform.processor() or platform.machine() or "unknown","cpuCores":os.cpu_count(),"ramBytes":ram,"gpus":gpu,"supportsCuda":None,"supportsRocm":None,"supportsMetal":sys.platform=="darwin","cpuFlags":[],"warnings":[] if ram is not None else ["Systemspeicher nicht ermittelbar."]},separators=(",",":")))
 if __name__=="__main__":main()

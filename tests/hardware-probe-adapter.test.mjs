@@ -5,3 +5,6 @@ test('schema validates and keeps RAM and VRAM separate',()=>{const h=parsePaKaCh
 test('missing measurements remain unknown and CPU fallback is safe',()=>{const h=parsePaKaChiHardwareProfile({...profile,ramBytes:null,gpus:[],supportsCuda:null});assert.equal(h.ramBytes,null);assert.equal(h.gpus.length,0);assert.equal(assessTripoSRHardware(h).recommendedDevice,'cpu');});
 test('CUDA requires at least 6 GiB total and free dedicated VRAM',()=>{for(const g of [{vramBytes:4*G,freeVramBytes:4*G},{vramBytes:8*G,freeVramBytes:4*G}])assert.equal(assessTripoSRHardware(parsePaKaChiHardwareProfile({...profile,gpus:[{...profile.gpus[0],...g}]})).recommendedDevice,'cpu');});
 test('unsupported schema is rejected',()=>assert.throws(()=>parsePaKaChiHardwareProfile({...profile,schema:2}),/Schema 1/));
+
+test('GPU UUID is retained as stable device identity',()=>{const h=parsePaKaChiHardwareProfile({...profile,gpus:[{...profile.gpus[0],deviceId:'GPU-1234'}]});assert.equal(h.gpus[0].deviceId,'GPU-1234');assert.equal(parsePaKaChiHardwareProfile(profile).gpus[0].deviceId,null);});
+test('unconfirmed CUDA never enables GPU inference',()=>{assert.equal(assessTripoSRHardware(parsePaKaChiHardwareProfile({...profile,supportsCuda:null})).cudaReady,false);});
