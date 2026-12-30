@@ -150,6 +150,10 @@ Bewertung bleibt in getrennten Dimensionen:
 7. Betrieb: Setup, Modellladezeit, Inferenzzeit, Exportzeit, RAM/VRAM, Fehler und Reproduzierbarkeit;
 8. Lizenz: Modell-, Checkpoint- und Abhängigkeitslizenzen.
 
+### Vertex-Identitätsvertrag (Paarbenchmark)
+
+Das aktuelle experimentelle JSON-Extras-Format liegt auf jedem GLTF-Mesh-Primitive unter `extras.pakachiVertexIdentity`: `{ namespace: string, ids: number[] }`. Namespace nicht leer, IDs sichere ganzzahlige JavaScript-Zahlen, eindeutig innerhalb des Primitive, Anzahl gleich POSITION.count. Reihenfolge der IDs entspricht der POSITION-Reihenfolge. Ein übereinstimmender Namespace behauptet gemeinsame Herkunft und muss vom Produzenten über beide Formen hinweg stabil vergeben werden; unabhängig erzeugte oder nachträglich erfundene IDs sind keine belastbare Evidenz. IDs dürfen bei Sortierung mitwandern. Mehrere Primitive werden derzeit nach Reihenfolge gepaart; Umordnung ist nicht unterstützt. Fehlende/ungültige Daten oder fremder Namespace ergeben unknown, abweichende ID-Mengen im gemeinsamen Namespace false. Mapped topology ist nur bei erfolgreicher ID-Bijection und lesbaren Indizes auswertbar. Der Vergleich prüft deklarierte Struktur, nicht die Wahrhaftigkeit des Produzenten, visuelle Referenztreue, Deformation oder Morph-Freigabe. Dieses Format ist ein experimenteller Benchmark-Vertrag, kein etablierter glTF-Standard und noch keine nachgewiesene Produzentenintegration. Vor produktiver Nutzung sind Produzent, Provenienz und Validierung zu prüfen.
+
 Gleiche 59 Bones beweisen keine Morph-Kompatibilität. Morph wird nur freigegeben, wenn Topologie/Korrespondenz und Zwischenformen separat geprüft sind. Kein Benchmarkscore darf automatisch ein Originalmodell ersetzen.
 
 ### 8. Ergebnisse und Berichte
