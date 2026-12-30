@@ -50,7 +50,9 @@ Nur offene, noch nicht abgeschlossene Benchmark-Arbeiten stehen hier. Fertige Sc
 ### M7 – GLB-Strukturadapter
 - [ ] Vorhandenes `scripts/benchmark-generator-glb.mjs` als read-only Adapter aufrufbar machen und dessen Struktur-Fingerprint in das Run-Schema übernehmen.
 - [ ] Fixture-basierte Regressionen für ungültige GLBs, Mesh-/Joint-/Materialdaten und Hashes ergänzen.
-- [ ] Morph-Kompatibilität ausdrücklich als nicht gemessen ausweisen, solange keine Vertex-/Face-Korrespondenzprüfung implementiert ist.
+- [ ] Morph-Kompatibilität ausdrücklich als nicht gemessen ausweisen, solange keine Vertex-/Face-Korrespondenzprüfung implementiert ist. Deklarierte Vertex-IDs und Indexvergleich allein reichen nicht; Produzentenprovenienz und Zwischenformen separat prüfen.
+- [ ] GLB-Inspektion für beide vorhandenen PaKaChi-Artefakte ausführen: Identitätsmetadaten, Namespaces, Primitive, Indizes und tatsächliche Evidenz erfassen; fehlende IDs nicht synthetisch ergänzen.
+- [ ] Experimentellen ID-Vertrag gegen einen geeigneten Produzentenpfad validieren: stabile gemeinsame Herkunft, IDs beim Export erhalten und umsortierte Primitive sowie unabhängige Kandidaten fail-closed behandeln.
 
 ### M8 – TripoSR-Baseline
 - [ ] TripoSR-Adapter mit vorhandener Offline-Worker-/Asset-Infrastruktur verbinden; keine zweite Download- oder Gateway-Implementierung schaffen.
