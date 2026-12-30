@@ -66,7 +66,9 @@ $probeJson = & $pythonCmd @pythonArgs -I $probeScript
 if ($LASTEXITCODE -eq 0) {
     try {
         $inventory = $probeJson | ConvertFrom-Json
-        $inventory | ConvertTo-Json -Depth 12 | Set-Content -Encoding UTF8 (Join-Path $hardwareDir 'inventory.json')
+        $inventoryTemp = Join-Path $hardwareDir 'inventory.json.tmp'
+        $inventory | ConvertTo-Json -Depth 12 | Set-Content -Encoding UTF8 $inventoryTemp
+        Move-Item -Force $inventoryTemp (Join-Path $hardwareDir 'inventory.json')
         Write-Host ('Hardware-Inventar erfasst: ' + $inventory.cpu + ' / ' + $inventory.arch) -ForegroundColor Cyan
     } catch { Write-Warning ('Hardware-Inventar konnte nicht gelesen werden: ' + $_.Exception.Message) }
 } else { Write-Warning 'Hardware-Probe fehlgeschlagen; Installation wird mit CPU-Fallback fortgesetzt.' }

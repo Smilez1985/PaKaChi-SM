@@ -64,28 +64,15 @@ Ein eigener Python-HTTP-Server oder Gradio ist dafür nicht nötig. Das bestehen
 - POSIX: dedizierte Prozessgruppe; Windows: Kindprozessbaum berücksichtigen. Node-Dokumentation weist darauf hin, dass das Beenden eines Elternprozesses nicht automatisch alle Kindprozesse beendet.
 - Absturz, ungültige Protokollnachricht, fehlender Readiness-Handshake und Timeout werden als `failed` angezeigt; es gibt keinen stillen Cloud-Fallback.
 
-## 4. Hardware-Probe und Framework-Wiederverwendung
+## 4. Eigenständige PaKaChi-Hardware-Probe
 
-Die PaKaChi-Adapterdatei `scripts/hardware-probe-adapter.mjs` liest Schema 2 des vorhandenen Framework-Skripts. Die Upstream-Probe `scripts/hardware_probe.py` ist standardbibliotheksbasiert, läuft ohne Netzwerk, Prompts, Paketinstallation oder Elevation und liefert ein JSON-Profil. Der untersuchte Upstream-Stand ist Version 3.4.0, Framework-Commit `7f101c787a1bd2fad03e58583f711c58dd3c1383`; die Datei `scripts/hardware_probe.py` hat den Git-Blob-SHA (Git-Objektkennung) `428827bc0db0070b9d433fe9837e0616a8df3675`; dies ist keine SHA-256-Prüfsumme. Der Framework-Ordner `orchestrator/runtime/hardware_probe.py` ist laut Upstream-Kommentar byte-identisch zur Skriptdatei. [Framework-Probe](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/scripts/hardware_probe.py) · [Schema 2](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/configs/hardware_probe_schema.yml) · [Framework-Lizenz](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/LICENSE.txt).
+Die Hardware-Probe ist eine eigenständige PaKaChi-Implementierung unter `scripts/hardware/probe.py`. Sie nutzt ausschließlich die Python-Standardbibliothek, führt keine Netzwerkzugriffe aus und installiert keine Pakete. Der Adapter löst nur diesen festen Pfad innerhalb des PaKaChi-Quellbaums auf. Die JSON-Ausgabe ist versioniert; unbekannte Werte bleiben `null`, System-RAM und GPU-VRAM werden getrennt geführt. Die Ermittlung von NVIDIA-GPU-Daten erfolgt nur über ein lokal verfügbares `nvidia-smi`; fehlende Daten werden nicht als GPU-Unterstützung interpretiert.
 
-Die Framework-Lizenz enthält MIT-Bedingungen plus ausdrückliche Attributionsanforderungen. Eine gebündelte Kopie muss deshalb den Copyright-/Lizenztext und einen klaren Herkunfts-/Versionshinweis mitführen. Die Probe darf nicht eigenständig nachgebaut werden; Änderungen sollen gegen die Upstream-Quelle und das Schema getestet werden.
+Der Installer richtet nur die für diese Probe erforderliche Python-Laufzeit ein und schreibt das erste Inventar nach `.pakachi/hardware/inventory.json`. Node.js/npm und weitere App-Abhängigkeiten folgen danach. Die dauerhafte Inventarverwaltung mit Hardware-/Capability-Fingerprints, atomarer Aktualisierung und gemeinsamem Zugriff von Installer, Runner und Benchmark ist ein separater nächster Implementierungsschritt.
 
-### Bereits erkannte CI-Regression
-
-Auf `develop` Commit `4e353e7aac5c583589a3b1d638f83e194aa4d930` schlägt Workflow [#50638087539](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50638087539) in `tests/hardware-probe-adapter.test.mjs` fehl. Die Testfixture legt das Framework im gemeinsamen Elternverzeichnis an und erwartet anschließend für einen anderen Root `null`; der Adapter findet das Geschwisterverzeichnis dort weiterhin korrekt. Das Fixture wurde in Commit `5e78b12` mit isolierten Elternverzeichnissen korrigiert. Die Schema-2-Probe wurde samt vollständiger Upstream-Lizenz unter `scripts/vendor/LLM_Cross-Compiler_Framework/` gebündelt; der Adapter priorisiert sie. Der Folgelauf [#50641183178](https://github.com/Smilez1985/PaKaChi-SM/actions/runs/50641183178) ist vollständig erfolgreich (inklusive Probe-Test, Browser-Test und TypeScript).
-
-### Installationsfester Abschluss
-
-- Probe im PaKaChi-Repository mit Upstream-Revision und Lizenz-/Attributionsdatei bündeln.
-- Adapter sucht zuerst die gebündelte Probe; explizit konfigurierte externe Probe bleibt möglich.
-- Schema-2-Feldvalidierung und Quellhash festhalten; RAM und VRAM niemals addieren.
-- CUDA-Empfehlung nur bei unterstützter PyTorch-CUDA-Runtime und ausreichend dediziertem, aktuell freiem VRAM.
-- Probe-Fehler sichtbar machen und CPU-Pfad verfügbar halten; keine falsche GPU-Unterstützungsbehauptung.
-- Die Hardware-Probe muss in einer frisch installierten PaKaChi-Instanz ohne separates Cross-Compiler-Repository funktionieren.
 
 ## 5. Runtime-Tuning: klare Trennung von TripoSR und llama.cpp
 
-Die Framework-Komponenten `profile.py`, `hardware.py`, `llama_server.py` und `server_policy.py` sind als Architekturvorbilder für validierte Hardwareprofile, erneute Ressourcenmessung, Prozessverwaltung und strikte Parameter-Allowlisten relevant. Der Framework-Server und dessen Builder-/GGML-Optionen gehören jedoch zu llama.cpp. TripoSR ist ein PyTorch-Modell und benötigt keinen llama.cpp-Server.
 
 Für TripoSR darf eine optionale Runtime-Policy nur bekannte, getestete TripoSR-Parameter freigeben, zum Beispiel `device`, `chunk-size` und `mc-resolution`. Tuning bleibt standardmäßig aus. Unbekannte Argumente und GGML-Flags werden abgewiesen. Vor jedem GPU-Auftrag wird freier VRAM neu geprüft; automatischer Wechsel auf CPU erfolgt nur nach expliziter Konfiguration/Bestätigung.
 
@@ -201,9 +188,6 @@ Regressionen decken private/reservierte IPv4- und IPv6-Ziele, gemischte DNS-Antw
 - [TripoSR CLI run.py](https://github.com/VAST-AI-Research/TripoSR/blob/main/run.py)
 - [TripoSR TSR implementation](https://github.com/VAST-AI-Research/TripoSR/blob/main/tsr/system.py)
 - [TripoSR Gradio app](https://github.com/VAST-AI-Research/TripoSR/blob/main/gradio_app.py)
-- [LLM Cross-Compiler Framework hardware probe](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/scripts/hardware_probe.py)
-- [Framework hardware schema](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/configs/hardware_probe_schema.yml)
-- [Framework LICENSE.txt](https://github.com/Smilez1985/LLM_Cross-Compiler_Framework/blob/main/LICENSE.txt)
 - [Node.js v24 child_process API](https://nodejs.org/download/release/latest-v24.x/docs/api/child_process.html)
 - [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
 - [Node.js HTTP API – Proxy security considerations](https://nodejs.org/api/http.html)
