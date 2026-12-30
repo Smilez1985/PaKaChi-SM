@@ -8,7 +8,7 @@ export function stableProfile(p){const {warnings,...rest}=p;return {...rest,gpus
 export async function refreshPaKaChiHardware({root=process.cwd(),probe=probePaKaChiHardware,readDynamicMetrics=readPaKaChiDynamicMetrics}={}){
  const raw=join(root,'.pakachi','hardware','probe.json');
  const run=async(signature=false)=>{const r=await probe({root,signature});if(!r.available)throw Error(r.reason);return r.hardware;};
- const result=await refreshHardwareInventory({root,readSignature:()=>run(true),probe:()=>run(false),readDynamicMetrics:()=>readDynamicMetrics({root})});
+ const result=await refreshHardwareInventory({root,readSignature:()=>run(true),probe:()=>run(false),initialProfile:async()=>parsePaKaChiHardwareProfile(JSON.parse((await readFile(raw,'utf8')).replace(/^\uFEFF/,''))),readDynamicMetrics:()=>readDynamicMetrics({root})});
  await rm(raw,{force:true});
  return result;
 }
