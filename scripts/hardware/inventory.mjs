@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {mkdir,readFile,rename,rm,stat,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,rename,rm,stat,utimes,writeFile} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
 
 const INVENTORY_SCHEMA=1;
@@ -48,10 +48,17 @@ async function acquireLock(lockPath,{waitMs=10000,staleMs=120000}={}){
  await mkdir(dirname(lockPath),{recursive:true});
  const started=Date.now();
  while(true){
-  try{await mkdir(lockPath);await writeFile(resolve(lockPath,'owner.json'),JSON.stringify({pid:process.pid,createdAt:Date.now(),token:randomUUID()}),{flag:'wx'});return async()=>rm(lockPath,{recursive:true,force:true});}
-  catch(error){
+  try{
+   await mkdir(lockPath);
+   const owner={pid:process.pid,createdAt:Date.now(),token:randomUUID()};
+   await writeFile(resolve(lockPath,'owner.json'),JSON.stringify(owner),{flag:'wx'});
+   let stopped=false,busy=false;
+   const heartbeat=setInterval(async()=>{if(stopped||busy)return;busy=true;try{const current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(current.token!==owner.token){stopped=true;clearInterval(heartbeat);return;}const now=new Date();await utimes(lockPath,now,now);}catch{stopped=true;clearInterval(heartbeat);}finally{busy=false;}},Math.max(25,Math.floor(staleMs/3)));
+   heartbeat.unref?.();
+   return async()=>{stopped=true;clearInterval(heartbeat);try{const current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(current.token===owner.token)await rm(lockPath,{recursive:true,force:true});}catch{}};
+  }catch(error){
    if(error.code!=='EEXIST')throw error;
-   try{const info=await stat(lockPath);if(Date.now()-info.mtimeMs>staleMs){await rm(lockPath,{recursive:true,force:true});continue;}}catch{}
+   try{const info=await stat(lockPath);if(Date.now()-info.mtimeMs>staleMs){const check=await stat(lockPath);if(check.mtimeMs===info.mtimeMs)await rm(lockPath,{recursive:true,force:true});continue;}}catch{}
    if(Date.now()-started>=waitMs)throw new Error('Zeitüberschreitung beim Warten auf die Hardware-Inventarsperre.');
    await sleep(50);
   }
@@ -74,7 +81,7 @@ function mergeDynamic(previous,next){
  * inventory exists. Dynamic metrics are refreshed independently on every call.
  */
 export async function refreshHardwareInventory({
- root=process.cwd(),file=resolve(root,DEFAULT_FILE),readSignature,probe,readDynamicMetrics,
+ root=process.cwd(),file=resolve(root,DEFAULT_FILE),readSignature,probe,readDynamicMetrics,initialProfile,
  waitMs=10000,staleLockMs=120000
 }={}){
  if(typeof readSignature!=='function'||typeof probe!=='function')throw new TypeError('readSignature und probe müssen Funktionen sein.');
@@ -85,7 +92,11 @@ export async function refreshHardwareInventory({
   const hardwareFingerprint=digest(signature.hardware),capabilityFingerprint=digest(signature.capabilities);
   const changed=!cached||cached.hardwareFingerprint!==hardwareFingerprint||cached.capabilityFingerprint!==capabilityFingerprint;
   let normalized=signature;
-  if(changed)normalized=normalizeProfile(await probe());
+  if(changed){
+   let seeded=false;
+   if(!cached&&initialProfile){try{const candidate=normalizeProfile(typeof initialProfile==='function'?await initialProfile():initialProfile);if(digest(candidate.hardware)===hardwareFingerprint&&digest(candidate.capabilities)===capabilityFingerprint){normalized=candidate;seeded=true;}}catch{}}
+   if(!seeded)normalized=normalizeProfile(await probe());
+  }
   const finalHardwareFingerprint=digest(normalized.hardware),finalCapabilityFingerprint=digest(normalized.capabilities);
   let dynamicRead=normalized.dynamic;
   if(readDynamicMetrics){try{dynamicRead=await readDynamicMetrics();}catch{dynamicRead=cached?.dynamic??{sampledAt:null,gpus:normalized.dynamic.gpus.map(g=>({...g,freeVramBytes:null}))};}}
