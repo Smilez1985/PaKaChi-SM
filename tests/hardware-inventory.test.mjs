@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {pathToFileURL} from 'node:url';
 import {refreshHardwareInventory,readHardwareInventory} from '../scripts/hardware/inventory.mjs';
 
 const GiB=1024**3;
@@ -60,12 +63,37 @@ test('corrupt inventory is replaced only after a successful probe',async t=>{
  assert.equal(inv.schema,1);assert.equal((await readHardwareInventory({file})).hardwareFingerprint,inv.hardwareFingerprint);
 });
 
-test('concurrent startup callers serialize and run only one full probe',async t=>{
- const {root,file}=await fixture(t);let probes=0;
- const options={root,file,readSignature:async()=>profile(),probe:async()=>{probes++;await new Promise(resolve=>setTimeout(resolve,80));return profile();}};
- const [a,b]=await Promise.all([refreshHardwareInventory(options),refreshHardwareInventory(options)]);
- assert.equal(probes,1);assert.equal(a.hardwareFingerprint,b.hardwareFingerprint);
- assert.equal((await readHardwareInventory({file})).hardwareFingerprint,a.hardwareFingerprint);
+test('concurrent probe is rejected while first measurement owns the lock',async t=>{
+ const {root,file}=await fixture(t);let probes=0,active=0,maxActive=0,started;
+ const entered=new Promise(resolve=>{started=resolve;});
+ const options={root,file,readSignature:async()=>profile(),probe:async()=>{probes++;active++;maxActive=Math.max(maxActive,active);started();try{await new Promise(resolve=>setTimeout(resolve,250));return profile();}finally{active--;}}};
+ const first=refreshHardwareInventory(options);await entered;
+ const before=Date.now();
+ await assert.rejects(refreshHardwareInventory(options),/Hardware-Probe läuft bereits/);
+ assert.ok(Date.now()-before<200,'parallel caller must not wait for measurement');
+ assert.equal(active,1);assert.equal(probes,1);assert.equal(maxActive,1);
+ const result=await first;assert.equal((await readHardwareInventory({file})).hardwareFingerprint,result.hardwareFingerprint);
+});
+
+test('real killed probe leaves prior inventory unchanged and next attempt recovers',async t=>{
+ const {root,file}=await fixture(t);
+ await refreshHardwareInventory({root,file,readSignature:async()=>profile(),probe:async()=>profile()});
+ const before=await readFile(file,'utf8');
+ const moduleUrl=new URL('../scripts/hardware/inventory.mjs',import.meta.url).href;
+ const changed=profile({cpu:'changed'});
+ const script=`import {refreshHardwareInventory} from ${JSON.stringify(moduleUrl)};
+ const profile=${JSON.stringify(changed)};
+ await refreshHardwareInventory({root:process.argv[1],file:process.argv[2],readSignature:async()=>profile,probe:async()=>{process.stdout.write('PROBE_STARTED\\n');await new Promise(()=>{});}});`;
+ const child=spawn(process.execPath,['--input-type=module','-e',script,root,file],{stdio:['ignore','pipe','pipe']});
+ t.after(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');});
+ let stderr='';child.stderr.on('data',chunk=>{stderr+=chunk;});
+ await Promise.race([new Promise((resolve,reject)=>{let output='';child.stdout.on('data',chunk=>{output+=chunk;if(output.includes('PROBE_STARTED'))resolve();});child.once('exit',()=>reject(new Error('child exited before probe: '+stderr)));}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('child did not enter probe: '+stderr)),5000))]);
+ assert.equal(await readFile(file,'utf8'),before);
+ const exited=once(child,'exit');child.kill('SIGKILL');await exited;
+ assert.equal(await readFile(file,'utf8'),before);
+ let probes=0;const recovered=await refreshHardwareInventory({root,file,readSignature:async()=>changed,probe:async()=>{probes++;return changed;}});
+ assert.equal(probes,1);assert.equal(recovered.hardware.cpu,'changed');
+ assert.equal((await readHardwareInventory({file})).hardwareFingerprint,recovered.hardwareFingerprint);
 });
 
 test('dynamic metric failure preserves prior measurements and inventory',async t=>{

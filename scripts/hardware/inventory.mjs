@@ -53,36 +53,41 @@ async function acquireLock(lockPath){
  const owner={pid:process.pid,createdAt:Date.now(),token:randomUUID()};
  const recovery=lockPath+'.recovery';
  const busy=()=>new Error('Hardware-Probe läuft bereits; paralleler Start wurde abgebrochen.');
- const claimRecovery=async()=>{
-  try{await mkdir(recovery);await writeFile(resolve(recovery,'owner.json'),JSON.stringify({pid:process.pid,token:randomUUID()}),{flag:'wx'});return true;}
-  catch(error){
-   if(error.code!=='EEXIST')throw error;
-   try{const current=JSON.parse(await readFile(resolve(recovery,'owner.json'),'utf8'));if(processIsGone(current.pid)){await rm(recovery,{recursive:true,force:true});return claimRecovery();}}catch{}
-   return false;
-  }
+ const readOwner=path=>readFile(resolve(path,'owner.json'),'utf8').then(JSON.parse);
+ // Publish only a fully written owner record; a crash before rename leaves no visible lock.
+ const publish=async(path,value)=>{
+  const temp=path+'.candidate.'+randomUUID();
+  await mkdir(temp);
+  try{
+   await writeFile(resolve(temp,'owner.json'),JSON.stringify(value),{flag:'wx'});
+   try{await rename(temp,path);return true;}
+   catch(error){
+    if(['EEXIST','ENOTEMPTY','EPERM','EACCES'].includes(error.code)){
+     try{await stat(path);return false;}catch(check){if(check.code!=='ENOENT')throw error;}
+    }
+    throw error;
+   }
+  }finally{await rm(temp,{recursive:true,force:true}).catch(()=>{});}
  };
- try{
-  await mkdir(lockPath);
-  await writeFile(resolve(lockPath,'owner.json'),JSON.stringify(owner),{flag:'wx'});
-  return async()=>{try{const current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(current.token===owner.token)await rm(lockPath,{recursive:true,force:true});}catch{}};
- }catch(error){
-  if(error.code!=='EEXIST')throw error;
- }
+ const releaseOwned=async(path,value)=>{
+  try{const current=await readOwner(path);if(current.token===value.token)await rm(path,{recursive:true,force:true});}
+  catch(error){if(error.code!=='ENOENT')throw error;}
+ };
+ if(await publish(lockPath,owner))return ()=>releaseOwned(lockPath,owner);
  let current;
- try{current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));}catch{throw busy();}
+ try{current=await readOwner(lockPath);}catch(error){if(error.code==='ENOENT')throw busy();throw error;}
  if(!processIsGone(current.pid))throw busy();
- if(!await claimRecovery())throw busy();
+ const guard={pid:process.pid,token:randomUUID()};
+ if(!await publish(recovery,guard))throw busy();
  try{
-  const check=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));
+  const check=await readOwner(lockPath);
   if(check.token!==current.token||!processIsGone(check.pid))throw busy();
   const quarantine=lockPath+'.dead.'+randomUUID();
   await rename(lockPath,quarantine);
   await rm(quarantine,{recursive:true,force:true});
-  await mkdir(lockPath);
-  await writeFile(resolve(lockPath,'owner.json'),JSON.stringify(owner),{flag:'wx'});
-  return async()=>{try{const latest=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(latest.token===owner.token)await rm(lockPath,{recursive:true,force:true});}catch{}};
- }catch(error){if(error.code==='ENOENT'||error instanceof SyntaxError)throw busy();throw error;}
- finally{await rm(recovery,{recursive:true,force:true});}
+  if(!await publish(lockPath,owner))throw busy();
+  return ()=>releaseOwned(lockPath,owner);
+ }finally{await releaseOwned(recovery,guard);}
 }
 async function atomicWrite(file,value){
  const target=resolve(file),temporary=target+'.'+randomUUID()+'.tmp';
