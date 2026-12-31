@@ -48,41 +48,41 @@ function processIsGone(pid){
  if(!Number.isSafeInteger(pid)||pid<=0)return false;
  try{process.kill(pid,0);return false;}catch(error){return error.code==='ESRCH';}
 }
-async function recoverDeadLock(lockPath,staleMs){
- const guard=lockPath+'.recovery';
- try{await mkdir(guard);}catch(error){if(error.code==='EEXIST')return false;throw error;}
+async function acquireLock(lockPath){
+ await mkdir(dirname(lockPath),{recursive:true});
+ const owner={pid:process.pid,createdAt:Date.now(),token:randomUUID()};
+ const recovery=lockPath+'.recovery';
+ const busy=()=>new Error('Hardware-Probe läuft bereits; paralleler Start wurde abgebrochen.');
+ const claimRecovery=async()=>{
+  try{await mkdir(recovery);await writeFile(resolve(recovery,'owner.json'),JSON.stringify({pid:process.pid,token:randomUUID()}),{flag:'wx'});return true;}
+  catch(error){
+   if(error.code!=='EEXIST')throw error;
+   try{const current=JSON.parse(await readFile(resolve(recovery,'owner.json'),'utf8'));if(processIsGone(current.pid)){await rm(recovery,{recursive:true,force:true});return claimRecovery();}}catch{}
+   return false;
+  }
+ };
  try{
-  const owner=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));
-  const info=await stat(lockPath);
-  if(!processIsGone(owner.pid)||Date.now()-info.mtimeMs<=staleMs)return false;
+  await mkdir(lockPath);
+  await writeFile(resolve(lockPath,'owner.json'),JSON.stringify(owner),{flag:'wx'});
+  return async()=>{try{const current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(current.token===owner.token)await rm(lockPath,{recursive:true,force:true});}catch{}};
+ }catch(error){
+  if(error.code!=='EEXIST')throw error;
+ }
+ let current;
+ try{current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));}catch{throw busy();}
+ if(!processIsGone(current.pid))throw busy();
+ if(!await claimRecovery())throw busy();
+ try{
   const check=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));
-  if(check.token!==owner.token||!processIsGone(check.pid))return false;
+  if(check.token!==current.token||!processIsGone(check.pid))throw busy();
   const quarantine=lockPath+'.dead.'+randomUUID();
   await rename(lockPath,quarantine);
   await rm(quarantine,{recursive:true,force:true});
-  return true;
- }catch(error){if(error.code==='ENOENT'||error instanceof SyntaxError)return false;throw error;}
- finally{await rm(guard,{recursive:true,force:true});}
-}
-async function acquireLock(lockPath,{waitMs=10000,staleMs=120000}={}){
- await mkdir(dirname(lockPath),{recursive:true});
- const started=Date.now();
- while(true){
-  try{
-   await mkdir(lockPath);
-   const owner={pid:process.pid,createdAt:Date.now(),token:randomUUID()};
-   await writeFile(resolve(lockPath,'owner.json'),JSON.stringify(owner),{flag:'wx'});
-   let stopped=false,busy=false;
-   const heartbeat=setInterval(async()=>{if(stopped||busy)return;busy=true;try{const current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(current.token!==owner.token){stopped=true;clearInterval(heartbeat);return;}const now=new Date();await utimes(lockPath,now,now);}catch{stopped=true;clearInterval(heartbeat);}finally{busy=false;}},Math.max(25,Math.floor(staleMs/3)));
-   heartbeat.unref?.();
-   return async()=>{stopped=true;clearInterval(heartbeat);try{const current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(current.token===owner.token)await rm(lockPath,{recursive:true,force:true});}catch{}};
-  }catch(error){
-   if(error.code!=='EEXIST')throw error;
-   if(await recoverDeadLock(lockPath,staleMs))continue;
-   if(Date.now()-started>=waitMs)throw new Error('Zeitüberschreitung beim Warten auf die Hardware-Inventarsperre.');
-   await sleep(50);
-  }
- }
+  await mkdir(lockPath);
+  await writeFile(resolve(lockPath,'owner.json'),JSON.stringify(owner),{flag:'wx'});
+  return async()=>{try{const latest=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(latest.token===owner.token)await rm(lockPath,{recursive:true,force:true});}catch{}};
+ }catch(error){if(error.code==='ENOENT'||error instanceof SyntaxError)throw busy();throw error;}
+ finally{await rm(recovery,{recursive:true,force:true});}
 }
 async function atomicWrite(file,value){
  const target=resolve(file),temporary=target+'.'+randomUUID()+'.tmp';
@@ -102,10 +102,9 @@ function mergeDynamic(previous,next){
  */
 export async function refreshHardwareInventory({
  root=process.cwd(),file=resolve(root,DEFAULT_FILE),readSignature,probe,readDynamicMetrics,initialProfile,
- waitMs=10000,staleLockMs=120000
 }={}){
  if(typeof readSignature!=='function'||typeof probe!=='function')throw new TypeError('readSignature und probe müssen Funktionen sein.');
- const target=resolve(file),release=await acquireLock(target+'.lock',{waitMs,staleMs:staleLockMs});
+ const target=resolve(file),release=await acquireLock(target+'.lock');
  try{
   const cached=await readInventory(target);
   const signature=normalizeProfile(await readSignature());
