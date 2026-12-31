@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm,utimes,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {refreshPaKaChiHardware,stableProfile} from '../scripts/hardware/refresh-inventory.mjs';
@@ -29,4 +29,22 @@ test('lock heartbeat prevents a long probe from being treated as stale',async t=
  assert.equal(maxActive,1);
  assert.deepEqual(results[0].hardware,results[1].hardware);
  assert.equal(results.filter(x=>x.probeRefreshed).length,1);
+});
+
+test('stale timestamp cannot evict a live owner',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'pk-live-lock-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const lock=join(root,'.pakachi','hardware','inventory.json.lock');await mkdir(lock,{recursive:true});
+ await writeFile(join(lock,'owner.json'),JSON.stringify({pid:process.pid,token:'live'}));
+ const old=new Date(Date.now()-10000);await utimes(lock,old,old);
+ const {refreshHardwareInventory}=await import('../scripts/hardware/inventory.mjs');
+ await assert.rejects(refreshHardwareInventory({root,waitMs:160,staleLockMs:40,readSignature:async()=>profile,probe:async()=>profile}),/Zeitüberschreitung/);
+});
+test('stale lock of dead process is recovered',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'pk-dead-lock-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const lock=join(root,'.pakachi','hardware','inventory.json.lock');await mkdir(lock,{recursive:true});
+ await writeFile(join(lock,'owner.json'),JSON.stringify({pid:2147483647,token:'dead'}));
+ const old=new Date(Date.now()-10000);await utimes(lock,old,old);
+ const {refreshHardwareInventory}=await import('../scripts/hardware/inventory.mjs');
+ const result=await refreshHardwareInventory({root,waitMs:1000,staleLockMs:40,readSignature:async()=>profile,probe:async()=>profile});
+ assert.equal(result.probeRefreshed,true);
 });

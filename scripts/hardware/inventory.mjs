@@ -44,6 +44,26 @@ async function readInventory(file){
  try{return validateInventory(JSON.parse(await readFile(file,'utf8')));}
  catch(error){if(error.code==='ENOENT')return null;return null;}
 }
+function processIsGone(pid){
+ if(!Number.isSafeInteger(pid)||pid<=0)return false;
+ try{process.kill(pid,0);return false;}catch(error){return error.code==='ESRCH';}
+}
+async function recoverDeadLock(lockPath,staleMs){
+ const guard=lockPath+'.recovery';
+ try{await mkdir(guard);}catch(error){if(error.code==='EEXIST')return false;throw error;}
+ try{
+  const owner=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));
+  const info=await stat(lockPath);
+  if(!processIsGone(owner.pid)||Date.now()-info.mtimeMs<=staleMs)return false;
+  const check=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));
+  if(check.token!==owner.token||!processIsGone(check.pid))return false;
+  const quarantine=lockPath+'.dead.'+randomUUID();
+  await rename(lockPath,quarantine);
+  await rm(quarantine,{recursive:true,force:true});
+  return true;
+ }catch(error){if(error.code==='ENOENT'||error instanceof SyntaxError)return false;throw error;}
+ finally{await rm(guard,{recursive:true,force:true});}
+}
 async function acquireLock(lockPath,{waitMs=10000,staleMs=120000}={}){
  await mkdir(dirname(lockPath),{recursive:true});
  const started=Date.now();
@@ -58,7 +78,7 @@ async function acquireLock(lockPath,{waitMs=10000,staleMs=120000}={}){
    return async()=>{stopped=true;clearInterval(heartbeat);try{const current=JSON.parse(await readFile(resolve(lockPath,'owner.json'),'utf8'));if(current.token===owner.token)await rm(lockPath,{recursive:true,force:true});}catch{}};
   }catch(error){
    if(error.code!=='EEXIST')throw error;
-   try{const info=await stat(lockPath);if(Date.now()-info.mtimeMs>staleMs){const check=await stat(lockPath);if(check.mtimeMs===info.mtimeMs)await rm(lockPath,{recursive:true,force:true});continue;}}catch{}
+   if(await recoverDeadLock(lockPath,staleMs))continue;
    if(Date.now()-started>=waitMs)throw new Error('Zeitüberschreitung beim Warten auf die Hardware-Inventarsperre.');
    await sleep(50);
   }
