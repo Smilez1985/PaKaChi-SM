@@ -57,7 +57,7 @@ test('full probe must match the preceding signature before inventory is committe
  const before=await readFile(file,'utf8');
  await assert.rejects(refreshHardwareInventory({
   root,file,
-  readSignature:async()=>original,
+  readSignature:async()=>profile({cpu:'signature changed before full probe'}),
   probe:async()=>profile({cpu:'different hardware observed by full probe'})
  }),/Hardware-Signatur änderte sich während der vollständigen Probe/);
  assert.equal(await readFile(file,'utf8'),before,'mismatched probe must not overwrite the last valid inventory');
