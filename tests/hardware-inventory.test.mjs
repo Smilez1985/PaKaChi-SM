@@ -63,6 +63,18 @@ test('corrupt inventory is replaced only after a successful probe',async t=>{
  assert.equal(inv.schema,1);assert.equal((await readHardwareInventory({file})).hardwareFingerprint,inv.hardwareFingerprint);
 });
 
+test('inventory filesystem read errors abort without starting a probe',async t=>{
+ const {root,file}=await fixture(t);await mkdir(file,{recursive:true});let probes=0,signatures=0;
+ await assert.rejects(refreshHardwareInventory({
+  root,file,
+  readSignature:async()=>{signatures++;return profile();},
+  probe:async()=>{probes++;return profile();}
+ }),{code:'EISDIR'});
+ assert.equal(signatures,0,'signature read must not run after an inventory filesystem error');
+ assert.equal(probes,0,'a filesystem error must not be treated as a missing inventory');
+ assert.equal((await (await import('node:fs/promises')).stat(file)).isDirectory(),true);
+});
+
 test('concurrent probe is rejected while first measurement owns the lock',async t=>{
  const {root,file}=await fixture(t);let probes=0,active=0,maxActive=0,started;
  const entered=new Promise(resolve=>{started=resolve;});

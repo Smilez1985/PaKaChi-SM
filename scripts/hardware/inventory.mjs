@@ -43,8 +43,14 @@ function validateInventory(value){
  return value;
 }
 async function readInventory(file){
- try{return validateInventory(JSON.parse(await readFile(file,'utf8')));}
- catch(error){if(error.code==='ENOENT')return null;return null;}
+ let raw;
+ try{raw=await readFile(file,'utf8');}
+ catch(error){if(error.code==='ENOENT')return null;throw error;}
+ let parsed;
+ try{parsed=JSON.parse(raw);}
+ catch{return null;}
+ try{return validateInventory(parsed);}
+ catch{return null;}
 }
 async function acquireLock(lockPath){
  await mkdir(dirname(lockPath),{recursive:true});
