@@ -1,6 +1,8 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {mkdir,readFile,rename,rm,stat,utimes,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,rename,rm,writeFile} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 const INVENTORY_SCHEMA=1;
 const DEFAULT_FILE='.pakachi/hardware/inventory.json';
@@ -44,50 +46,42 @@ async function readInventory(file){
  try{return validateInventory(JSON.parse(await readFile(file,'utf8')));}
  catch(error){if(error.code==='ENOENT')return null;return null;}
 }
-function processIsGone(pid){
- if(!Number.isSafeInteger(pid)||pid<=0)return false;
- try{process.kill(pid,0);return false;}catch(error){return error.code==='ESRCH';}
-}
 async function acquireLock(lockPath){
  await mkdir(dirname(lockPath),{recursive:true});
- const owner={pid:process.pid,createdAt:Date.now(),token:randomUUID()};
- const recovery=lockPath+'.recovery';
- const busy=()=>new Error('Hardware-Probe läuft bereits; paralleler Start wurde abgebrochen.');
- const readOwner=path=>readFile(resolve(path,'owner.json'),'utf8').then(JSON.parse);
- // Publish only a fully written owner record; a crash before rename leaves no visible lock.
- const publish=async(path,value)=>{
-  const temp=path+'.candidate.'+randomUUID();
-  await mkdir(temp);
-  try{
-   await writeFile(resolve(temp,'owner.json'),JSON.stringify(value),{flag:'wx'});
-   try{await rename(temp,path);return true;}
-   catch(error){
-    if(['EEXIST','ENOTEMPTY','EPERM','EACCES'].includes(error.code)){
-     try{await stat(path);return false;}catch(check){if(check.code!=='ENOENT')throw error;}
-    }
-    throw error;
-   }
-  }finally{await rm(temp,{recursive:true,force:true}).catch(()=>{});}
+ const helper=resolve(dirname(fileURLToPath(import.meta.url)),'inventory-lock.py');
+ const command=process.platform==='win32'?'py':'python3';
+ const args=process.platform==='win32'?['-3','-I',helper,lockPath]:['-I',helper,lockPath];
+ const child=spawn(command,args,{stdio:['pipe','pipe','pipe'],windowsHide:true});
+ let stderr='',buffer='',settled=false;
+ child.stderr.setEncoding('utf8');
+ child.stderr.on('data',chunk=>{stderr+=chunk;});
+ const exited=new Promise(resolveExit=>child.once('close',(code,signal)=>resolveExit({code,signal})));
+ const ready=new Promise((resolveReady,rejectReady)=>{
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data',chunk=>{
+   if(settled)return;
+   buffer+=chunk;
+   const newline=buffer.indexOf('\\n');
+   if(newline<0)return;
+   settled=true;
+   const status=buffer.slice(0,newline).trim();
+   if(status==='LOCKED')resolveReady();
+   else if(status==='BUSY')rejectReady(new Error('Hardware-Probe läuft bereits; paralleler Start wurde abgebrochen.'));
+   else rejectReady(new Error('Hardware-Sperre konnte nicht übernommen werden: '+(status||stderr.trim()||'unbekannte Antwort')));
+  });
+  child.once('error',error=>{if(!settled){settled=true;rejectReady(error);}});
+  exited.then(({code,signal})=>{if(!settled){settled=true;rejectReady(new Error('Hardware-Sperrprozess wurde vor der Sperrübernahme beendet ('+(signal??code)+'): '+stderr.trim()));}});
+ });
+ try{await ready;}
+ catch(error){child.stdin.destroy();await exited;throw error;}
+ let released=false;
+ return async()=>{
+  if(released)return;
+  released=true;
+  child.stdin.end();
+  const result=await exited;
+  if(result.code!==0)throw new Error('Hardware-Sperrprozess wurde unerwartet beendet ('+(result.signal??result.code)+'): '+stderr.trim());
  };
- const releaseOwned=async(path,value)=>{
-  try{const current=await readOwner(path);if(current.token===value.token)await rm(path,{recursive:true,force:true});}
-  catch(error){if(error.code!=='ENOENT')throw error;}
- };
- if(await publish(lockPath,owner))return ()=>releaseOwned(lockPath,owner);
- let current;
- try{current=await readOwner(lockPath);}catch(error){if(error.code==='ENOENT')throw busy();throw error;}
- if(!processIsGone(current.pid))throw busy();
- const guard={pid:process.pid,token:randomUUID()};
- if(!await publish(recovery,guard))throw busy();
- try{
-  const check=await readOwner(lockPath);
-  if(check.token!==current.token||!processIsGone(check.pid))throw busy();
-  const quarantine=lockPath+'.dead.'+randomUUID();
-  await rename(lockPath,quarantine);
-  await rm(quarantine,{recursive:true,force:true});
-  if(!await publish(lockPath,owner))throw busy();
-  return ()=>releaseOwned(lockPath,owner);
- }finally{await releaseOwned(recovery,guard);}
 }
 async function atomicWrite(file,value){
  const target=resolve(file),temporary=target+'.'+randomUUID()+'.tmp';
@@ -109,7 +103,7 @@ export async function refreshHardwareInventory({
  root=process.cwd(),file=resolve(root,DEFAULT_FILE),readSignature,probe,readDynamicMetrics,initialProfile,
 }={}){
  if(typeof readSignature!=='function'||typeof probe!=='function')throw new TypeError('readSignature und probe müssen Funktionen sein.');
- const target=resolve(file),release=await acquireLock(target+'.lock');
+ const target=resolve(file),lockFile=resolve(dirname(target),'..','locks','hardware-inventory.lock'),release=await acquireLock(lockFile);
  try{
   const cached=await readInventory(target);
   const signature=normalizeProfile(await readSignature());

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
-import {join} from 'node:path';
+import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -72,6 +72,7 @@ test('concurrent probe is rejected while first measurement owns the lock',async 
  await assert.rejects(refreshHardwareInventory(options),/Hardware-Probe läuft bereits/);
  assert.ok(Date.now()-before<200,'parallel caller must not wait for measurement');
  assert.equal(active,1);assert.equal(probes,1);assert.equal(maxActive,1);
+ await assert.rejects(import('node:fs/promises').then(fs=>fs.readdir(dirname(file))),{code:'ENOENT'},'hardware inventory directory must remain untouched while the probe is running');
  const result=await first;assert.equal((await readHardwareInventory({file})).hardwareFingerprint,result.hardwareFingerprint);
 });
 
