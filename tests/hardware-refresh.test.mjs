@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir,mkdtemp,rm,utimes,writeFile} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {refreshPaKaChiHardware,stableProfile} from '../scripts/hardware/refresh-inventory.mjs';
@@ -19,18 +20,31 @@ test('concurrent hardware probe is rejected immediately',async t=>{
  await assert.rejects(refreshHardwareInventory(options),/Hardware-Probe läuft bereits/);
  await first;assert.equal(full,1);
 });
-test('a stale lock owned by a dead process is recovered on the next attempt',async t=>{
+test('an old lock file without an OS lock does not block the next refresh',async t=>{
  const root=await mkdtemp(join(tmpdir(),'pk-dead-lock-'));t.after(()=>rm(root,{recursive:true,force:true}));
- const lock=join(root,'.pakachi','hardware','inventory.json.lock');await mkdir(lock,{recursive:true});
- await writeFile(join(lock,'owner.json'),JSON.stringify({pid:2147483647,token:'dead'}));
+ const lock=join(root,'.pakachi','locks','hardware-inventory.lock');await mkdir(join(root,'.pakachi','locks'),{recursive:true});
+ await writeFile(lock,'stale lock-file bytes');
  const old=new Date(Date.now()-10000);await utimes(lock,old,old);
  const {refreshHardwareInventory}=await import('../scripts/hardware/inventory.mjs');
  const result=await refreshHardwareInventory({root,readSignature:async()=>profile,probe:async()=>profile});
  assert.equal(result.probeRefreshed,true);
 });
-test('a live owner is never evicted because its lock directory is old',async t=>{
+test('an active OS lock cannot be evicted because its lock file is old',async t=>{
  const root=await mkdtemp(join(tmpdir(),'pk-live-lock-'));t.after(()=>rm(root,{recursive:true,force:true}));
- const lock=join(root,'.pakachi','hardware','inventory.json.lock');await mkdir(lock,{recursive:true});
+ const {refreshHardwareInventory}=await import('../scripts/hardware/inventory.mjs');
+ const moduleUrl=new URL('../scripts/hardware/inventory.mjs',import.meta.url).href;
+ const script=`import {refreshHardwareInventory} from ${JSON.stringify(moduleUrl)};
+ const profile=${JSON.stringify(profile)};
+ await refreshHardwareInventory({root:process.argv[1],readSignature:async()=>profile,probe:async()=>{process.stdout.write('PROBE_STARTED\\n');await new Promise(()=>{});}});`;
+ const child=spawn(process.execPath,['--input-type=module','-e',script,root],{stdio:['ignore','pipe','pipe']});
+ t.after(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');});
+ let stderr='';child.stderr.on('data',chunk=>{stderr+=chunk;});
+ await Promise.race([new Promise((resolve,reject)=>{let output='';child.stdout.on('data',chunk=>{output+=chunk;if(output.includes('PROBE_STARTED'))resolve();});child.once('exit',()=>reject(new Error('child exited before probe: '+stderr)));}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('child did not enter probe: '+stderr)),5000))]);
+ const lock=join(root,'.pakachi','locks','hardware-inventory.lock');const old=new Date(Date.now()-10000);await utimes(lock,old,old);
+ await assert.rejects(refreshHardwareInventory({root,readSignature:async()=>profile,probe:async()=>profile}),/Hardware-Probe läuft bereits/);
+ assert.equal(await (await import('node:fs/promises')).readFile(lock).then(x=>x.length>0),true);
+ child.kill('SIGKILL');await new Promise(resolve=>child.once('exit',resolve));
+});
  await writeFile(join(lock,'owner.json'),JSON.stringify({pid:process.pid,token:'live'}));
  const old=new Date(Date.now()-10000);await utimes(lock,old,old);
  const {refreshHardwareInventory}=await import('../scripts/hardware/inventory.mjs');
