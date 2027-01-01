@@ -45,8 +45,3 @@ test('an active OS lock cannot be evicted because its lock file is old',async t=
  assert.equal(await (await import('node:fs/promises')).readFile(lock).then(x=>x.length>0),true);
  child.kill('SIGKILL');await new Promise(resolve=>child.once('exit',resolve));
 });
- await writeFile(join(lock,'owner.json'),JSON.stringify({pid:process.pid,token:'live'}));
- const old=new Date(Date.now()-10000);await utimes(lock,old,old);
- const {refreshHardwareInventory}=await import('../scripts/hardware/inventory.mjs');
- await assert.rejects(refreshHardwareInventory({root,readSignature:async()=>profile,probe:async()=>profile}),/Hardware-Probe läuft bereits/);
-});
