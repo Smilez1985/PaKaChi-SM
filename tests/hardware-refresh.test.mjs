@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdir,mkdtemp,rm,utimes,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm,stat,utimes,writeFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -42,6 +42,6 @@ test('an active OS lock cannot be evicted because its lock file is old',async t=
  await Promise.race([new Promise((resolve,reject)=>{let output='';child.stdout.on('data',chunk=>{output+=chunk;if(output.includes('PROBE_STARTED'))resolve();});child.once('exit',()=>reject(new Error('child exited before probe: '+stderr)));}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('child did not enter probe: '+stderr)),5000))]);
  const lock=join(root,'.pakachi','locks','hardware-inventory.lock');const old=new Date(Date.now()-10000);await utimes(lock,old,old);
  await assert.rejects(refreshHardwareInventory({root,readSignature:async()=>profile,probe:async()=>profile}),/Hardware-Probe läuft bereits/);
- assert.equal(await (await import('node:fs/promises')).readFile(lock).then(x=>x.length>0),true);
+ const lockState=await stat(lock);assert.equal(lockState.isFile(),true);assert.ok(Math.abs(lockState.mtimeMs-old.getTime())<2000);
  child.kill('SIGKILL');await new Promise(resolve=>child.once('exit',resolve));
 });
