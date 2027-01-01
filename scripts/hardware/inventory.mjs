@@ -119,7 +119,12 @@ export async function refreshHardwareInventory({
   if(changed){
    let seeded=false;
    if(!cached&&initialProfile){try{const candidate=normalizeProfile(typeof initialProfile==='function'?await initialProfile():initialProfile);if(digest(candidate.hardware)===hardwareFingerprint&&digest(candidate.capabilities)===capabilityFingerprint){normalized=candidate;seeded=true;}}catch{}}
-   if(!seeded)normalized=normalizeProfile(await probe());
+   if(!seeded){
+    normalized=normalizeProfile(await probe());
+    if(digest(normalized.hardware)!==hardwareFingerprint||digest(normalized.capabilities)!==capabilityFingerprint){
+     throw new Error('Hardware-Signatur änderte sich während der vollständigen Probe; Inventar wurde nicht geschrieben.');
+    }
+   }
   }
   const finalHardwareFingerprint=digest(normalized.hardware),finalCapabilityFingerprint=digest(normalized.capabilities);
   let dynamicRead=normalized.dynamic;

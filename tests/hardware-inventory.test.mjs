@@ -51,6 +51,19 @@ test('probe failure preserves the previous valid inventory',async t=>{
  assert.equal(await readFile(file,'utf8'),before);assert.equal((await readHardwareInventory({file})).hardwareFingerprint,first.hardwareFingerprint);
 });
 
+test('full probe must match the preceding signature before inventory is committed',async t=>{
+ const {root,file}=await fixture(t);const original=profile();
+ const first=await refreshHardwareInventory({root,file,readSignature:async()=>original,probe:async()=>original});
+ const before=await readFile(file,'utf8');
+ await assert.rejects(refreshHardwareInventory({
+  root,file,
+  readSignature:async()=>original,
+  probe:async()=>profile({cpu:'different hardware observed by full probe'})
+ }),/Hardware-Signatur änderte sich während der vollständigen Probe/);
+ assert.equal(await readFile(file,'utf8'),before,'mismatched probe must not overwrite the last valid inventory');
+ assert.equal((await readHardwareInventory({file})).hardwareFingerprint,first.hardwareFingerprint);
+});
+
 test('unknown measurements remain null rather than zero',async t=>{
  const {root,file}=await fixture(t);const unknown=profile({ramBytes:null,gpus:[]});
  const inv=await refreshHardwareInventory({root,file,readSignature:async()=>unknown,probe:async()=>unknown});
