@@ -45,3 +45,25 @@ test('an active OS lock cannot be evicted because its lock file is old',async t=
  const lockState=await stat(lock);assert.equal(lockState.isFile(),true);assert.ok(Math.abs(lockState.mtimeMs-old.getTime())<2000);
  child.kill('SIGKILL');await new Promise(resolve=>child.once('exit',resolve));
 });
+
+test('refresh entry points share the same OS lock and central inventory',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'pk-shared-inventory-lock-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const {refreshHardwareInventory,readHardwareInventory}=await import('../scripts/hardware/inventory.mjs');
+ let enterProbe,releaseProbe;
+ const entered=new Promise(resolve=>{enterProbe=resolve;});
+ const gate=new Promise(resolve=>{releaseProbe=resolve;});
+ const probe=async({signature})=>{
+  if(signature)return {available:true,hardware:profile};
+  enterProbe();await gate;return {available:true,hardware:profile};
+ };
+ const first=refreshPaKaChiHardware({root,probe,readDynamicMetrics:async()=>({sampledAt:'shared-test',gpus:[]})});
+ await entered;
+ await assert.rejects(refreshHardwareInventory({root,readSignature:async()=>profile,probe:async()=>profile}),/Hardware-Probe läuft bereits/);
+ releaseProbe();
+ const written=await first;
+ assert.equal(written.probeRefreshed,true);
+ const reused=await refreshHardwareInventory({root,readSignature:async()=>profile,probe:async()=>{throw new Error('central inventory should have been reused');}});
+ assert.equal(reused.probeRefreshed,false);
+ assert.equal(reused.hardwareFingerprint,written.hardwareFingerprint);
+ assert.equal((await readHardwareInventory({root})).hardwareFingerprint,written.hardwareFingerprint);
+});
