@@ -61,7 +61,7 @@ async function acquireLock(lockPath){
   child.stdout.on('data',chunk=>{
    if(settled)return;
    buffer+=chunk;
-   const newline=buffer.indexOf('\\n');
+   const newline=buffer.indexOf('\n');
    if(newline<0)return;
    settled=true;
    const status=buffer.slice(0,newline).trim();
