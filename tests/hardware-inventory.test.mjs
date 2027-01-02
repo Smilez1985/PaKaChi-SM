@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
-import {pathToFileURL} from 'node:url';
+import {pathToFileURL,fileURLToPath} from 'node:url';
 import {refreshHardwareInventory,readHardwareInventory} from '../scripts/hardware/inventory.mjs';
 
 const GiB=1024**3;
@@ -202,7 +202,7 @@ test('OS lock helper performs atomic replacement while retaining exclusive owner
  await mkdir(dirname(file),{recursive:true});
  await writeFile(file,'old inventory');
  await writeFile(temporary,'new inventory');
- owner.child.stdin.write(JSON.stringify({op:'commit',temporary,target:file})+'\\n');
+ owner.child.stdin.write(JSON.stringify({op:'commit',temporary,target:file})+'\n');
  assert.equal(await owner.next(),'COMMITTED');
  assert.equal(await readFile(file,'utf8'),'new inventory');
  const contender=start();t.after(()=>{if(contender.child.exitCode===null&&contender.child.signalCode===null)contender.child.kill('SIGKILL');});
