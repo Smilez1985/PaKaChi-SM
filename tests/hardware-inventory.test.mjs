@@ -5,6 +5,7 @@ import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {createInterface} from 'node:readline';
 import {pathToFileURL} from 'node:url';
 import {refreshHardwareInventory,readHardwareInventory} from '../scripts/hardware/inventory.mjs';
 
@@ -162,21 +163,58 @@ test('lost OS lock during a probe prevents inventory commit',async t=>{
  assert.equal((await readHardwareInventory({file})).hardwareFingerprint,first.hardwareFingerprint);
 });
 
-test('lock loss after staging but before atomic rename removes the staged file',async t=>{
+test('lock helper rejects a staged inventory commit after ownership loss and cleanup preserves old data',async t=>{
  const {root,file}=await fixture(t);
  const first=await refreshHardwareInventory({root,file,readSignature:async()=>profile(),probe:async()=>profile()});
  const before=await readFile(file,'utf8');
- let checks=0,released=false;
+ let checks=0,commits=0,released=false;
  await assert.rejects(refreshHardwareInventory({
   root,file,readSignature:async()=>profile({cpu:'changed'}),probe:async()=>profile({cpu:'changed'}),
   acquireLockImpl:async()=>({
-   assertHeld(){checks++;if(checks===2)throw new Error('lock lost before rename');},
+   assertHeld(){checks++;},
+   async commit(){commits++;throw new Error('lock helper exited before commit');},
    async release(){released=true;}
   })
- }),/lock lost before rename/);
- assert.equal(checks,2,'ownership must be checked again after the temporary file is staged');
- assert.equal(released,true);
- assert.equal(await readFile(file,'utf8'),before);
- assert.deepEqual(await readdir(dirname(file)),['inventory.json'],'staged temporary file must be removed');
+ }),/lock helper exited before commit/);
+ assert.equal(checks,1,'lock must be checked before staging');
+ assert.equal(commits,1,'replacement must be delegated to the lock owner');
+ assert.equal(released,true,'lock cleanup must still run after failed commit');
+ assert.equal(await readFile(file,'utf8'),before,'failed lock-owned commit must preserve the previous inventory');
+ assert.deepEqual(await readdir(dirname(file)),['inventory.json'],'staged temporary file must be removed after commit failure');
  assert.equal((await readHardwareInventory({file})).hardwareFingerprint,first.hardwareFingerprint);
+});
+
+test('OS lock helper performs atomic replacement while retaining exclusive ownership',async t=>{
+ const {root,file}=await fixture(t);
+ const lockPath=join(root,'.pakachi','locks','inventory.lock');
+ const helper=new URL('../scripts/hardware/inventory-lock.py',import.meta.url);
+ const command=process.platform==='win32'?'py':'python3';
+ const args=process.platform==='win32'?['-3','-I',fileURLToPath(helper),lockPath]:['-I',fileURLToPath(helper),lockPath];
+ const start=()=>{
+  const child=spawn(command,args,{stdio:['pipe','pipe','pipe'],windowsHide:true});
+  const lines=createInterface({input:child.stdout});
+  const exited=once(child,'exit');
+  return {child,lines,exited,next:()=>new Promise(resolve=>lines.once('line',resolve))};
+ };
+ const owner=start();t.after(()=>{if(owner.child.exitCode===null&&owner.child.signalCode===null)owner.child.kill('SIGKILL');});
+ assert.equal(await owner.next(),'LOCKED');
+ const temporary=file+'.staged';
+ await mkdir(dirname(file),{recursive:true});
+ await writeFile(file,'old inventory');
+ await writeFile(temporary,'new inventory');
+ owner.child.stdin.write(JSON.stringify({op:'commit',temporary,target:file})+'\\n');
+ assert.equal(await owner.next(),'COMMITTED');
+ assert.equal(await readFile(file,'utf8'),'new inventory');
+ const contender=start();t.after(()=>{if(contender.child.exitCode===null&&contender.child.signalCode===null)contender.child.kill('SIGKILL');});
+ assert.equal(await contender.next(),'BUSY','lock must remain held after the atomic replacement');
+ const [busyCode]=await contender.exited;
+ assert.equal(busyCode,73);
+ owner.child.stdin.end();
+ const [ownerCode]=await owner.exited;
+ assert.equal(ownerCode,0);
+ const recovered=start();t.after(()=>{if(recovered.child.exitCode===null&&recovered.child.signalCode===null)recovered.child.kill('SIGKILL');});
+ assert.equal(await recovered.next(),'LOCKED','a subsequent owner must acquire the lock after release');
+ recovered.child.stdin.end();
+ const [recoveredCode]=await recovered.exited;
+ assert.equal(recoveredCode,0);
 });

@@ -1,7 +1,8 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {mkdir,readFile,rename,rm,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 
 const INVENTORY_SCHEMA=1;
@@ -58,48 +59,48 @@ async function acquireLock(lockPath){
  const command=process.platform==='win32'?'py':'python3';
  const args=process.platform==='win32'?['-3','-I',helper,lockPath]:['-I',helper,lockPath];
  const child=spawn(command,args,{stdio:['pipe','pipe','pipe'],windowsHide:true});
- let stderr='',buffer='',settled=false,closedResult=null;
+ let stderr='',closedResult=null;
  child.stderr.setEncoding('utf8');
  child.stderr.on('data',chunk=>{stderr+=chunk;});
  const exited=new Promise(resolveExit=>child.once('close',(code,signal)=>{closedResult={code,signal};resolveExit(closedResult);}));
- const ready=new Promise((resolveReady,rejectReady)=>{
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data',chunk=>{
-   if(settled)return;
-   buffer+=chunk;
-   const newline=buffer.indexOf('\n');
-   if(newline<0)return;
-   settled=true;
-   const status=buffer.slice(0,newline).trim();
-   if(status==='LOCKED')resolveReady();
-   else if(status==='BUSY')rejectReady(new Error('Hardware-Probe läuft bereits; paralleler Start wurde abgebrochen.'));
-   else rejectReady(new Error('Hardware-Sperre konnte nicht übernommen werden: '+(status||stderr.trim()||'unbekannte Antwort')));
-  });
-  child.once('error',error=>{if(!settled){settled=true;rejectReady(error);}});
-  exited.then(({code,signal})=>{if(!settled){settled=true;rejectReady(new Error('Hardware-Sperrprozess wurde vor der Sperrübernahme beendet ('+(signal??code)+'): '+stderr.trim()));}});
- });
- try{await ready;}
- catch(error){child.stdin.destroy();await exited;throw error;}
- const assertHeld=()=>{
-  if(closedResult)throw new Error('Hardware-Sperre ging während der Probe verloren ('+(closedResult.signal??closedResult.code)+'): '+stderr.trim());
+ const lines=[],waiters=[];
+ const output=createInterface({input:child.stdout});
+ output.on('line',line=>{const waiter=waiters.shift();if(waiter)waiter.resolve(line);else lines.push(line);});
+ const nextLine=()=>{
+  if(lines.length)return Promise.resolve(lines.shift());
+  if(closedResult)return Promise.reject(new Error('Hardware-Sperrprozess wurde beendet ('+(closedResult.signal??closedResult.code)+'): '+stderr.trim()));
+  return new Promise((resolveLine,rejectLine)=>waiters.push({resolve:resolveLine,reject:rejectLine}));
  };
- assertHeld();
+ exited.then(({code,signal})=>{const error=new Error('Hardware-Sperrprozess wurde beendet ('+(signal??code)+'): '+stderr.trim());while(waiters.length)waiters.shift().reject(error);});
+ child.once('error',error=>{while(waiters.length)waiters.shift().reject(error);});
+ let status;
+ try{status=(await nextLine()).trim();}
+ catch(error){child.stdin.destroy();await exited;throw error;}
+ if(status==='BUSY'){child.stdin.destroy();await exited;throw new Error('Hardware-Probe läuft bereits; paralleler Start wurde abgebrochen.');}
+ if(status!=='LOCKED'){child.stdin.destroy();await exited;throw new Error('Hardware-Sperre konnte nicht übernommen werden: '+(status||stderr.trim()||'unbekannte Antwort'));}
+ const assertHeld=()=>{if(closedResult)throw new Error('Hardware-Sperre ging während der Probe verloren ('+(closedResult.signal??closedResult.code)+'): '+stderr.trim());};
  let released=false;
  return {
   assertHeld,
+  commit:async(temporary,target)=>{
+   assertHeld();
+   const command=JSON.stringify({op:'commit',temporary:resolve(temporary),target:resolve(target)});
+   await new Promise((resolveWrite,rejectWrite)=>child.stdin.write(command+'\n',error=>error?rejectWrite(error):resolveWrite()));
+   const response=(await nextLine()).trim();
+   if(response!=='COMMITTED')throw new Error('Atomarer Inventar-Commit durch Lock-Helfer fehlgeschlagen: '+response);
+  },
   release:async()=>{
    if(released)return;
-   released=true;
-   child.stdin.end();
-   const result=await exited;
+   released=true;child.stdin.end();
+   const result=await exited;output.close();
    if(result.code!==0)throw new Error('Hardware-Sperrprozess wurde unerwartet beendet ('+(result.signal??result.code)+'): '+stderr.trim());
   }
  };
 }
-async function atomicWrite(file,value,beforeCommit=()=>{}){
+async function atomicWrite(file,value,commit){
  const target=resolve(file),temporary=target+'.'+randomUUID()+'.tmp';
  await mkdir(dirname(target),{recursive:true});
- try{await writeFile(temporary,JSON.stringify(value,null,2)+'\n',{encoding:'utf8',flag:'wx',mode:0o600});beforeCommit();await rename(temporary,target);}
+ try{await writeFile(temporary,JSON.stringify(value,null,2)+'\n',{encoding:'utf8',flag:'wx',mode:0o600});await commit(temporary,target);}
  catch(error){await rm(temporary,{force:true}).catch(()=>{});throw error;}
 }
 function mergeDynamic(previous,next){
@@ -144,7 +145,7 @@ export async function refreshHardwareInventory({
    updatedAt:new Date().toISOString(),probeRefreshed:changed
   };
   lock.assertHeld();
-  await atomicWrite(target,inventory,lock.assertHeld);
+  await atomicWrite(target,inventory,lock.commit);
   return inventory;
  } finally {await lock.release();}
 }

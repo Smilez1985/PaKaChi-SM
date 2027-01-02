@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Hold an OS-managed, crash-released exclusive lock for PaKaChi inventory refresh."""
+"""Hold the OS lock and perform inventory replacement before releasing ownership."""
+import json
 import os
 import sys
 
@@ -12,7 +13,7 @@ def main():
             import msvcrt
             handle.seek(0, os.SEEK_END)
             if handle.tell() == 0:
-                handle.write(b"\\0")
+                handle.write(b"\0")
                 handle.flush()
             handle.seek(0)
             try:
@@ -31,7 +32,19 @@ def main():
             unlock = lambda: fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         print("LOCKED", flush=True)
         try:
-            sys.stdin.buffer.read(1)
+            for raw in sys.stdin:
+                try:
+                    command = json.loads(raw)
+                    if command.get("op") != "commit":
+                        raise ValueError("Unbekannter Lock-Befehl.")
+                    temporary = os.path.abspath(command["temporary"])
+                    target = os.path.abspath(command["target"])
+                    if os.path.dirname(temporary) != os.path.dirname(target):
+                        raise ValueError("Temporäre Datei muss im Zielverzeichnis liegen.")
+                    os.replace(temporary, target)
+                    print("COMMITTED", flush=True)
+                except Exception as error:
+                    print("ERROR:" + str(error), flush=True)
         finally:
             unlock()
     return 0
