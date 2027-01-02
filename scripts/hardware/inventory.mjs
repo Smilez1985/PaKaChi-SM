@@ -96,10 +96,10 @@ async function acquireLock(lockPath){
   }
  };
 }
-async function atomicWrite(file,value){
+async function atomicWrite(file,value,beforeCommit=()=>{}){
  const target=resolve(file),temporary=target+'.'+randomUUID()+'.tmp';
  await mkdir(dirname(target),{recursive:true});
- try{await writeFile(temporary,JSON.stringify(value,null,2)+'\n',{encoding:'utf8',flag:'wx',mode:0o600});await rename(temporary,target);}
+ try{await writeFile(temporary,JSON.stringify(value,null,2)+'\n',{encoding:'utf8',flag:'wx',mode:0o600});beforeCommit();await rename(temporary,target);}
  catch(error){await rm(temporary,{force:true}).catch(()=>{});throw error;}
 }
 function mergeDynamic(previous,next){
@@ -144,7 +144,7 @@ export async function refreshHardwareInventory({
    updatedAt:new Date().toISOString(),probeRefreshed:changed
   };
   lock.assertHeld();
-  await atomicWrite(target,inventory);
+  await atomicWrite(target,inventory,lock.assertHeld);
   return inventory;
  } finally {await lock.release();}
 }

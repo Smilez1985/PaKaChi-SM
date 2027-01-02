@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawn} from 'node:child_process';
@@ -159,5 +159,24 @@ test('lost OS lock during a probe prevents inventory commit',async t=>{
  }),/Hardware-Sperre ging während der Probe verloren/);
  assert.equal(released,true,'lock cleanup must still run after lock loss');
  assert.equal(await readFile(file,'utf8'),before,'a probe without its OS lock must never commit');
+ assert.equal((await readHardwareInventory({file})).hardwareFingerprint,first.hardwareFingerprint);
+});
+
+test('lock loss after staging but before atomic rename removes the staged file',async t=>{
+ const {root,file}=await fixture(t);
+ const first=await refreshHardwareInventory({root,file,readSignature:async()=>profile(),probe:async()=>profile()});
+ const before=await readFile(file,'utf8');
+ let checks=0,released=false;
+ await assert.rejects(refreshHardwareInventory({
+  root,file,readSignature:async()=>profile({cpu:'changed'}),probe:async()=>profile({cpu:'changed'}),
+  acquireLockImpl:async()=>({
+   assertHeld(){checks++;if(checks===2)throw new Error('lock lost before rename');},
+   async release(){released=true;}
+  })
+ }),/lock lost before rename/);
+ assert.equal(checks,2,'ownership must be checked again after the temporary file is staged');
+ assert.equal(released,true);
+ assert.equal(await readFile(file,'utf8'),before);
+ assert.deepEqual(await readdir(dirname(file)),['inventory.json'],'staged temporary file must be removed');
  assert.equal((await readHardwareInventory({file})).hardwareFingerprint,first.hardwareFingerprint);
 });
