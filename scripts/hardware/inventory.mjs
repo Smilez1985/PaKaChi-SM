@@ -58,10 +58,10 @@ async function acquireLock(lockPath){
  const command=process.platform==='win32'?'py':'python3';
  const args=process.platform==='win32'?['-3','-I',helper,lockPath]:['-I',helper,lockPath];
  const child=spawn(command,args,{stdio:['pipe','pipe','pipe'],windowsHide:true});
- let stderr='',buffer='',settled=false;
+ let stderr='',buffer='',settled=false,closedResult=null;
  child.stderr.setEncoding('utf8');
  child.stderr.on('data',chunk=>{stderr+=chunk;});
- const exited=new Promise(resolveExit=>child.once('close',(code,signal)=>resolveExit({code,signal})));
+ const exited=new Promise(resolveExit=>child.once('close',(code,signal)=>{closedResult={code,signal};resolveExit(closedResult);}));
  const ready=new Promise((resolveReady,rejectReady)=>{
   child.stdout.setEncoding('utf8');
   child.stdout.on('data',chunk=>{
@@ -80,13 +80,20 @@ async function acquireLock(lockPath){
  });
  try{await ready;}
  catch(error){child.stdin.destroy();await exited;throw error;}
+ const assertHeld=()=>{
+  if(closedResult)throw new Error('Hardware-Sperre ging während der Probe verloren ('+(closedResult.signal??closedResult.code)+'): '+stderr.trim());
+ };
+ assertHeld();
  let released=false;
- return async()=>{
-  if(released)return;
-  released=true;
-  child.stdin.end();
-  const result=await exited;
-  if(result.code!==0)throw new Error('Hardware-Sperrprozess wurde unerwartet beendet ('+(result.signal??result.code)+'): '+stderr.trim());
+ return {
+  assertHeld,
+  release:async()=>{
+   if(released)return;
+   released=true;
+   child.stdin.end();
+   const result=await exited;
+   if(result.code!==0)throw new Error('Hardware-Sperrprozess wurde unerwartet beendet ('+(result.signal??result.code)+'): '+stderr.trim());
+  }
  };
 }
 async function atomicWrite(file,value){
@@ -106,10 +113,11 @@ function mergeDynamic(previous,next){
  * inventory exists. Dynamic metrics are refreshed independently on every call.
  */
 export async function refreshHardwareInventory({
- root=process.cwd(),file=resolve(root,DEFAULT_FILE),readSignature,probe,readDynamicMetrics,initialProfile,
+ root=process.cwd(),file=resolve(root,DEFAULT_FILE),readSignature,probe,readDynamicMetrics,initialProfile,acquireLockImpl=acquireLock,
 }={}){
  if(typeof readSignature!=='function'||typeof probe!=='function')throw new TypeError('readSignature und probe müssen Funktionen sein.');
- const target=resolve(file),lockFile=resolve(dirname(target),'..','locks','hardware-inventory.lock'),release=await acquireLock(lockFile);
+ if(typeof acquireLockImpl!=='function')throw new TypeError('acquireLockImpl muss eine Funktion sein.');
+ const target=resolve(file),lockFile=resolve(dirname(target),'..','locks','hardware-inventory.lock'),lock=await acquireLockImpl(lockFile);
  try{
   const cached=await readInventory(target);
   const signature=normalizeProfile(await readSignature());
@@ -135,9 +143,10 @@ export async function refreshHardwareInventory({
    dynamic:mergeDynamic(cached?.dynamic,dynamicRead),
    updatedAt:new Date().toISOString(),probeRefreshed:changed
   };
+  lock.assertHeld();
   await atomicWrite(target,inventory);
   return inventory;
- } finally {await release();}
+ } finally {await lock.release();}
 }
 
 export async function readHardwareInventory({root=process.cwd(),file=resolve(root,DEFAULT_FILE)}={}){

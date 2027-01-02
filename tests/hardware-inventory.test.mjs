@@ -141,3 +141,23 @@ test('bootstrap profile with a mismatched fingerprint is ignored',async t=>{
  const inv=await refreshHardwareInventory({root,file,readSignature:async()=>profile(),initialProfile:profile({cpu:'wrong'}),probe:async()=>{probes++;return profile();}});
  assert.equal(probes,1);assert.equal(inv.hardware.cpu,'CPU A');
 });
+
+test('lost OS lock during a probe prevents inventory commit',async t=>{
+ const {root,file}=await fixture(t);
+ const base={root,file,readSignature:async()=>profile(),probe:async()=>profile()};
+ const first=await refreshHardwareInventory(base);
+ const before=await readFile(file,'utf8');
+ let released=false;
+ await assert.rejects(refreshHardwareInventory({
+  ...base,
+  readSignature:async()=>profile({cpu:'changed'}),
+  probe:async()=>profile({cpu:'changed'}),
+  acquireLockImpl:async()=>({
+   assertHeld(){throw new Error('Hardware-Sperre ging während der Probe verloren (SIGKILL)');},
+   async release(){released=true;}
+  })
+ }),/Hardware-Sperre ging während der Probe verloren/);
+ assert.equal(released,true,'lock cleanup must still run after lock loss');
+ assert.equal(await readFile(file,'utf8'),before,'a probe without its OS lock must never commit');
+ assert.equal((await readHardwareInventory({file})).hardwareFingerprint,first.hardwareFingerprint);
+});
